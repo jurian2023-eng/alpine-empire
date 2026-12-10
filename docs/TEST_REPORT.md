@@ -1,4 +1,4 @@
-# Testbericht – Phase 02
+# Testbericht – Phase 02 und 02.1 (Live-Alpha)
 
 **Datum:** 2026-12-10 · **Version:** 0.2.0
 
@@ -124,8 +124,61 @@ Auf „Niedrig“ fallen im Vergleich zu „Hoch“ rund 42 % weniger Draw Calls
   - Ansichtswahl, die durch das Info-Fenster schien
   - Beschriftung der Verbesserung im Info-Fenster
 
-## 7. Nicht durchgeführt / Einschränkungen
+## 7. Phase 02.1 – CI und Live-Prüfung der veröffentlichten Version
 
+### GitHub-CI
+- Die CI war seit Phase 01 **rot**, was in den Berichten zu Phase 01 und 02 nicht erkannt wurde.
+- Ursache: Zwei parallele Browser teilten sich auf dem GitHub-Runner die Software-Grafik; Seiten reagierten zeitweise nicht mehr.
+- Korrektur: ein Worker, 2 Wiederholungen mit Trace, Artefakt-Upload bei Fehlern; Kamerafahrten laufen nach Echtzeit.
+- Ergebnis: **81 / 81** bei Push und PR (Commits a7b4c60 und 7db1106), ohne dass Wiederholungen nötig waren.
+- Ein Push-Lauf scheiterte einmal schon beim Installieren der Browser (Infrastruktur, vor jedem Test) und wurde neu gestartet.
+
+### Veröffentlichung
+- URL: https://jurian2023-eng.github.io/alpine-empire/
+- Deploys: Run 48587587986 (v0.2.0-alpha) und Run 48607027581 (v0.2.1-alpha, Commit 965164f)
+- Live-Version laut `version.json`: `0.2.1-alpha-aa3754e84d`
+
+### HTTP-Prüfung (curl)
+- `/`, `index.html`, `sw.js`, `version.json`, `manifest.webmanifest` und alle Icons liefern 200 mit korrekten MIME-Typen.
+- `/alpine-empire` ohne Schrägstrich antwortet mit 301 auf `/alpine-empire/`.
+- HTTPS mit HSTS, keine Anmeldung nötig.
+- Alle **14 Dateien der Service-Worker-Precache-Liste** liefern 200.
+- `index.html` enthält nur relative Pfade (`./`).
+
+### Gefundener und behobener Fehler (Patch 0.2.1-alpha)
+**WebKit: Die Seite lud beim ersten Besuch gelegentlich von selbst neu.**
+- **Nachweis:** 2 / 12 und 2 / 16 Erstbesuche gegen die Live-Seite, belegt mit einem Ereignisprotokoll: `state installed ctrl=true` → `controllerchange` → `beforeunload`.
+- **Ursache:** WebKit meldet `installed` des ersten Service Workers teils erst, wenn er die Seite schon steuert; die Erstinstallation galt dadurch als Update.
+- **Nach dem Patch:** **0 / 30** Erstbesuche mit Neuladen.
+- **Grenze des Nachweises:** Lokal liess sich der Wettlauf auch mit künstlicher Latenz nicht auslösen; der Nachweis stammt aus der Live-Umgebung.
+
+### Komplette Testsuite gegen die Live-Seite (`LIVE_URL=… npx playwright test`, v0.2.1-alpha)
+
+| Engine | Ergebnis |
+|---|---|
+| Chromium (desktop, iphone, ipad) | ✅ **81 bestanden**, 6 übersprungen, 0 fehlgeschlagen |
+| WebKit 26.6 Linux (webkit-iphone, webkit-ipad) und Firefox 155 | ✅ **76 bestanden**, 11 übersprungen, 0 fehlgeschlagen |
+
+**Übersprungene Tests:**
+- 2 Tests pro Profil (Offline-Start mit eigenem Server, simuliertes neues Deployment) brauchen den lokalen Testserver. Für die Live-Seite ersetzt sie `live.spec.ts`: erster Besuch online, Browser-Neustart mit **vollständig gekapptem Netz** (toter Proxy, nachgeprüft). Ergebnis: Das Spiel startet aus dem Cache, der Spielstand ist da, die Einnahmen laufen weiter. Das gilt für Chromium in allen 3 Profilen und für WebKit in beiden Profilen.
+- In Firefox: 3D-Tests (kein WebGL 2 im Container) und Service-Worker-Tests (in Playwright-Firefox nicht verfügbar).
+
+**Live in allen Engines geprüft:**
+- Erreichbarkeit und Laden aller Ressourcen ohne Fehler (keine fehlgeschlagenen Anfragen, keine JS-Fehler)
+- Manifest (`start_url`/`scope` = `./`); kein Update-Hinweis und kein Neuladen beim Erstbesuch
+- Spielstart, 3D-Welt (Chromium und WebKit) und 2D-Ersatzansicht
+- Automatische Einnahmen, Ausbau-Käufe, Speichern, Neuladen, Offline-Fortschritt ohne Doppel-Gutschrift
+- Mehrere Tabs, Export/Import, Migration v1 → v2
+- Kamera und Antippen (Touch-Emulation), Info-Fenster mit Kaufschutz
+- Tag-Nacht rein optisch, Layout im Hoch- und Querformat
+
+**Hinweis zu Firefox im Container:** Playwright-Firefox vertraut dem TLS-Proxy des Cloud-Containers nicht (`SEC_ERROR_UNKNOWN_ISSUER`, eigener Zertifikatsspeicher). Für Live-Läufe in Firefox ist deshalb `ignoreHTTPSErrors` gesetzt. Für die Website selbst ist das nicht relevant; Chromium und WebKit prüfen das Zertifikat normal.
+
+**Live-Screenshots:** `docs/screenshots/phase-02-1/live-*.jpg` (Desktop, iPad quer, Smartphone hoch, Info-Fenster).
+
+## 8. Nicht durchgeführt / Einschränkungen
+
+- **Kein Test auf dem iPhone 12 des Auftraggebers** (iOS 18.7.8) – er folgt durch den Auftraggeber.
 - **Keine Tests auf echten Geräten:** weder iPhone, iPad, Mac noch Android. **Die Kompatibilität mit iOS/iPadOS 18 ist nicht nachgewiesen.** Abgesichert ist nur, was sich prüfen liess: Build-Ziel es2020, keine APIs jenseits von Safari 18 und die Testläufe mit Playwright-WebKit.
 - PWA-Installation („Zum Home-Bildschirm“) und Offline-Start auf iOS sind nicht getestet.
 - Echte GPU-Leistung und Akkuverbrauch sind nicht gemessen.
