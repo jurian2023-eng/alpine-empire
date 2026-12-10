@@ -136,7 +136,7 @@ function Sheet({ id }: { id: FacilityId }) {
       {preview && upgradeId ? (
         <dl className="card__effects">
           <div>
-            <dt>{isNew ? 'Nach dem Bau' : 'Verbesserung'}</dt>
+            <dt>{isNew ? `${PRIMARY[upgradeId].label} nach dem Bau` : PRIMARY[upgradeId].label}</dt>
             <dd>
               {PRIMARY[upgradeId].format(preview.before)} <span className="arrow">→</span> <strong>{PRIMARY[upgradeId].format(preview.after)}</strong>
             </dd>

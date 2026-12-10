@@ -146,6 +146,7 @@ function WorldControls() {
   const view = useAppStore((s) => s.cameraView);
   const dayNight = useAppStore((s) => s.settings.dayNight);
   const chairBuilt = useAppStore((s) => s.game.upgrades.chairlift > 0);
+  const sheetOpen = useAppStore((s) => s.selectedFacility !== null);
   const [open, setOpen] = useState(false);
   const [hour, setHour] = useState(() => currentHour(dayNight));
 
@@ -159,7 +160,7 @@ function WorldControls() {
   const night = isNightHour(hour);
 
   return (
-    <div className="world-controls">
+    <div className={sheetOpen ? 'world-controls world-controls--sheet' : 'world-controls'}>
       <button
         className="world-chip"
         onClick={() => gameController.updateSettings({ dayNight: dayNight === 'cycle' ? 'day' : 'cycle' })}

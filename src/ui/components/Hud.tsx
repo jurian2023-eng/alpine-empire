@@ -19,10 +19,10 @@ export function Hud() {
       </div>
       <div className="hud__grid">
         <Kpi icon="trend" label="Netto / Std" testId="hud-net" value={formatSignedCHF(eco.netPerHour)} tone={eco.netPerHour >= 0 ? 'good' : 'bad'} />
-        <Kpi icon="users" label="Besucher / Std" testId="hud-visitors" value={formatNumber(eco.visitorsPerHour)} />
+        <Kpi icon="users" label="Besucher" unit="/ Std" testId="hud-visitors" value={formatNumber(eco.visitorsPerHour)} />
         <Kpi
           icon="gauge"
-          label="Kapazität / Std"
+          label="Kapazität" unit="/ Std"
           testId="hud-capacity"
           value={formatNumber(eco.capacity)}
           meter={Math.min(1, util)}
@@ -44,6 +44,7 @@ export function Hud() {
 function Kpi({
   icon,
   label,
+  unit,
   value,
   suffix,
   meter,
@@ -52,6 +53,7 @@ function Kpi({
 }: {
   icon: string;
   label: string;
+  unit?: string;
   value: string;
   suffix?: string;
   meter?: number;
@@ -62,7 +64,10 @@ function Kpi({
     <div className={`kpi ${tone ? `kpi--${tone}` : ''}`} data-testid={testId}>
       <Icon name={icon} size={16} className="kpi__icon" />
       <div className="kpi__body">
-        <span className="kpi__label">{label}</span>
+        <span className="kpi__label">
+          {label}
+          {unit ? <span className="kpi__unit"> {unit}</span> : null}
+        </span>
         <span className="kpi__value">
           {value}
           {suffix ? <span className="kpi__suffix">{suffix}</span> : null}

@@ -138,6 +138,13 @@ h3 {
   z-index: 2;
 }
 
+/* Phone portrait: the facility sheet covers the lower half – hide the chips behind it. */
+@media (orientation: portrait) and (max-width: 699px) {
+  .world-controls--sheet {
+    display: none;
+  }
+}
+
 .world-chip {
   display: inline-flex;
   align-items: center;
@@ -374,6 +381,8 @@ h3 {
 .kpi__label {
   font-size: 9px;
   letter-spacing: 0.08em;
+  /* Room above cap height, otherwise overflow:hidden clips umlaut dots (Ä, Ö). */
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -454,6 +463,12 @@ h3 {
   .kpi__label {
     font-size: 8.5px;
     letter-spacing: 0.04em;
+    /* Short labels fit – no ellipsis, which also clipped umlaut dots in Chromium. */
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .kpi__unit {
+    display: none;
   }
   .kpi__value {
     font-size: 13px;
