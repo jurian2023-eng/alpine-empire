@@ -49,7 +49,7 @@ Legende:
 - Die Meldung „This browser isn't supported“ auf dem iPhone 12 (iOS 18.7.8) kam aus der Claude-Artifact-Vorschau, nicht aus dem Spiel. Das Spiel selbst ist auf iOS 18 ausgelegt, braucht keine Artifact-Laufzeit und wird für die Abnahme über GitHub Pages empfohlen.
 - In der Artifact-Vorschau registriert sich kein Service Worker (Sandbox). Offline und Updates lassen sich dort nicht prüfen.
 - Echte Bildraten auf Mobilgeräten sind unbekannt. Im Container rendert SwiftShader in Software (≈ 10 FPS); dieser Wert ist nicht aussagekräftig.
-- WebKit-Tests im Container sind gelegentlich instabil (Timeout beim ersten Klick auf dem iPad-Profil). Bei einer Wiederholung bestehen sie.
+- WebKit-Tests im Container waren in einem früheren Lauf gelegentlich instabil (Timeout beim ersten Klick auf dem iPad-Profil). Im letzten vollständigen Lauf bestanden alle 54 WebKit-Tests.
 - Firefox (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht, 3D-Tests werden übersprungen.
 - Das Three.js-Chunk ist ≈ 600 kB gross (150 kB gzip) und wird erst nach dem Startbildschirm geladen.
 - Kein Sound (Phase 08).

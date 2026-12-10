@@ -238,6 +238,8 @@ test.describe('responsive layout', () => {
     for (const id of ['hud-money', 'hud-net', 'hud-visitors', 'hud-capacity', 'hud-snow', 'hud-reputation']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
+    // measure the resting position, not a frame of the slide-in animation
+    await page.getByTestId('panel').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const panel = await page.getByTestId('panel').boundingBox();
     const nav = await page.locator('.nav').boundingBox();
     expect(panel && nav).toBeTruthy();

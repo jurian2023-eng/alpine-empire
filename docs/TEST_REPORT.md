@@ -24,8 +24,8 @@ Alle genannten Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurd
 | TypeScript (strict) + Build | `npm run build` | ✅ 0 Fehler, Build erfolgreich |
 | Unit-Tests | `npm test` | ✅ **73 / 73** bestanden (9 Dateien) |
 | Balancing | `npm run balance` | ✅ 8 / 8 |
-| Browser-Tests Chromium | `npm run test:e2e` | siehe Abschnitt 3 |
-| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | siehe Abschnitt 4 |
+| Browser-Tests Chromium | `npm run test:e2e` | ✅ **81 / 81** bestanden (27 Tests × 3 Profile), 12.1 Min. |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | WebKit ✅ **54 / 54**; Firefox 20 bestanden, 6 übersprungen, 1 Testfehler (behoben, siehe Abschnitt 4) |
 
 ## 2. Unit-Tests (Vitest 5.1.2)
 
@@ -51,7 +51,7 @@ Alle genannten Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurd
 Profile: **desktop** 1366×820 · **iphone** (iPhone-13-Emulation, Touch) · **ipad** (iPad gen 7, Touch).
 
 - **Phase-01-Regression:** 16 Tests × 3 = 48, alle grün.
-- **Phase 02:** 10 neue Tests × 3 = 30.
+- **Phase 02:** 10 neue Tests in `phase02.spec.ts` und 1 neuer Mehrtab-Test in `game.spec.ts`, also 11 × 3 = 33.
 
 | Neuer Test (Phase 02) | Prüft |
 |---|---|
@@ -66,7 +66,11 @@ Profile: **desktop** 1366×820 · **iphone** (iPhone-13-Emulation, Touch) · **i
 | Offline-Start | Erster Besuch, **Server wird real abgeschaltet**, Neustart: 3D-Spiel läuft aus dem Service-Worker-Cache |
 | Update | neue SW-Version → Hinweis „Update verfügbar“ → Speichern → Wechsel, Spielstand bleibt erhalten |
 
-**Letzter Chromium-Lauf (nach den letzten UI-Korrekturen):** _wird unten nachgetragen_
+| Mehrere Tabs (neu) | Ein Tab auf dem Startbildschirm wird durch Speichervorgänge anderer Tabs nicht pausiert und übernimmt erst mit «Weiterspielen» |
+
+**Letzter vollständiger Chromium-Lauf** (Stand Commit 171eac7): **81 / 81 bestanden**, 12.1 Min.
+
+**Gefundener Fehler:** Im vorletzten Lauf scheiterte «pauses a second tab» auf dem iPad-Profil, in Wiederholungen 3 von 6 Mal. Ursache war ein **echter Fehler im Spiel**, nicht im Test: Speicherte der aktive Tab, während der zweite Tab noch auf dem Startbildschirm stand, pausierte sich der zweite Tab selbst. Der Fehler ist behoben (siehe Changelog). Der neue Test schlägt ohne die Korrektur fehl und besteht mit ihr. Danach bestanden die Persistenz-Tests 60 / 60 Mal (4 Wiederholungen × 3 Profile).
 
 ## 4. Browser-Tests WebKit und Firefox
 
@@ -80,7 +84,10 @@ Verlauf:
    - Klickfläche der 2D-Ansicht zu klein.
    - Hochformat-Ausschnitt der 2D-Ansicht abgeschnitten.
 2. Zweiter Lauf: 68 bestanden, 6 übersprungen, 4 fehlgeschlagen.
-3. Dritter Lauf: **70 bestanden, 6 übersprungen, 2 fehlgeschlagen**. Beide Fehler betreffen webkit-ipad: Timeout beim ersten Klick auf „Spiel starten“ („element was detached“). Die Wiederholung mit `--repeat-each 3` bestand 6 / 6, die Fehler sind also instabil, nicht reproduzierbar.
+3. Dritter Lauf: 70 bestanden, 6 übersprungen, 2 fehlgeschlagen. Beide Fehler betrafen webkit-ipad: Timeout beim ersten Klick auf „Spiel starten“. Die Wiederholung mit `--repeat-each 3` bestand 6 / 6.
+4. **Letzter vollständiger Lauf** (Stand Commit 171eac7): **74 bestanden, 6 übersprungen, 1 fehlgeschlagen**.
+   - WebKit: alle **54 / 54** Tests bestanden.
+   - Firefox: Der Layout-Test mass das Ausbau-Panel während seiner Einblend-Animation (1 px über dem Rand). Das war ein Fehler im Test. Er wartet jetzt das Ende der Animation ab. Danach bestand der Test in WebKit und Firefox 6 / 6 (2 Wiederholungen) und in Chromium 3 / 3.
 
 Übersprungen sind 6 Tests in Firefox: Die 3D-Tests laufen nicht, weil Firefox im Container kein WebGL 2 hat; der Service-Worker-Test läuft dort nicht. **Das Spiel startet in Firefox automatisch in 2D, die übrigen Firefox-Tests sind grün.**
 

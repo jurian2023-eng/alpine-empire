@@ -45,6 +45,8 @@ Neue Upgrade-IDs: `SAVE_VERSION` erhöhen und Migration ergänzen (so in Phase 0
 - `src/game` muss DOM-frei bleiben (Unit-Tests laufen in Node; `robustness.test.ts` prüft das).
 - Service Worker ist nur im Produktions-Build aktiv. In Tests: Offline über abgeschalteten Server testen – Playwrights Offline-Emulation blockiert in WebKit auch den Service Worker.
 - Testhook: Cookie `ae_sw_rev=N` lässt `serve-dist.mjs` eine neue SW-Version ausliefern.
+- Mehrere Tabs: Ein Tab auf dem Startbildschirm übernimmt fremde Spielstände (`adoptStoredSave`) und beansprucht den Spielstand erst mit `save(true)` bei «Weiterspielen»/«Neues Spiel».
+- Messungen von Panels in Tests erst nach Ende der Einblend-Animation (`getAnimations()`), sonst Sub-Pixel-Überstand in Firefox.
 - Debug: `window.__alpine.info()` / `breakdown()` liefern Draw Calls, Dreiecke, Kamera usw.
 
 ## Veröffentlichung (wenn von der Projektleitung freigegeben)
