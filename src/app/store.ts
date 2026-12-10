@@ -1,0 +1,66 @@
+import { create } from 'zustand';
+import { computeEconomy } from '../game/economy';
+import type { OfflineResult } from '../game/offline';
+import { createInitialState } from '../game/state';
+import type { Economy, GameState } from '../game/types';
+import type { Settings } from './settings';
+import { defaultSettings } from './settings';
+
+export type AppPhase = 'loading' | 'title' | 'intro' | 'playing' | 'error';
+export type PanelId = 'resort' | 'build' | 'finance' | 'settings';
+export type RenderMode = '3d' | '2d';
+
+export interface Toast {
+  id: number;
+  kind: 'success' | 'info' | 'warning' | 'error';
+  text: string;
+}
+
+export interface AppState {
+  phase: AppPhase;
+  game: GameState;
+  economy: Economy;
+  settings: Settings;
+  panel: PanelId;
+  offlineReport: OfflineResult | null;
+  /** Another tab/window took over the save – this one is paused. */
+  suspended: boolean;
+  fatalError: string | null;
+  hasExistingSave: boolean;
+  renderMode: RenderMode;
+  renderError: string | null;
+  lastSavedAt: number | null;
+  saveError: string | null;
+  toasts: Toast[];
+  /** Increments on every purchase – lets the renderer play feedback effects. */
+  purchaseFx: { id: string; n: number } | null;
+}
+
+const initialGame = createInitialState(Date.now());
+
+export const useAppStore = create<AppState>(() => ({
+  phase: 'loading',
+  game: initialGame,
+  economy: computeEconomy(initialGame),
+  settings: defaultSettings(),
+  panel: 'resort',
+  offlineReport: null,
+  suspended: false,
+  fatalError: null,
+  hasExistingSave: false,
+  renderMode: '3d',
+  renderError: null,
+  lastSavedAt: null,
+  saveError: null,
+  toasts: [],
+  purchaseFx: null,
+}));
+
+let toastId = 0;
+export function pushToast(kind: Toast['kind'], text: string, ttl = 3200): void {
+  const id = ++toastId;
+  useAppStore.setState((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text }] }));
+  window.setTimeout(() => {
+    useAppStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  }, ttl);
+}

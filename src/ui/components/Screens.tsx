@@ -1,0 +1,214 @@
+import { useState } from 'react';
+import { gameController } from '../../app/gameController';
+import { useAppStore } from '../../app/store';
+import { BALANCE } from '../../game/config/balance';
+import { formatCHF, formatDuration, formatNumber, formatSignedCHF } from '../../game/format';
+import { Emblem, Icon } from './Icon';
+import { ConfirmDialog, Modal } from './Modal';
+
+export const RESORT_NAME = 'Arvenalp';
+
+export function TitleScreen() {
+  const hasSave = useAppStore((s) => s.hasExistingSave);
+  const [confirmNew, setConfirmNew] = useState(false);
+  return (
+    <div className="title-screen" data-testid="title-screen">
+      <div className="title-screen__inner">
+        <Emblem size={76} />
+        <h1 className="title-screen__logo">
+          ALPINE <span>EMPIRE</span>
+        </h1>
+        <p className="title-screen__subtitle">Idle Ski Resort Manager</p>
+        <div className="title-screen__actions">
+          {hasSave ? (
+            <>
+              <button className="btn btn--gold btn--large" onClick={() => gameController.continueGame()} data-testid="continue-game" data-autofocus>
+                Weiterspielen
+              </button>
+              <button className="btn btn--ghost" onClick={() => setConfirmNew(true)} data-testid="new-game">
+                Neues Skigebiet
+              </button>
+            </>
+          ) : (
+            <button className="btn btn--gold btn--large" onClick={() => gameController.continueGame()} data-testid="start-game">
+              Skigebiet übernehmen
+            </button>
+          )}
+        </div>
+        <p className="title-screen__foot">Keine Werbung · Keine Echtgeldkäufe · Fortschritt auch offline</p>
+      </div>
+      <span className="title-screen__version">v{__APP_VERSION__}</span>
+      {confirmNew ? (
+        <ConfirmDialog
+          title="Neues Skigebiet gründen?"
+          text={<p>Dein bisheriger Fortschritt wird gelöscht. Dies kann nicht rückgängig gemacht werden.</p>}
+          confirmLabel="Neu beginnen"
+          danger
+          onCancel={() => setConfirmNew(false)}
+          onConfirm={() => {
+            setConfirmNew(false);
+            gameController.resetGame();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const INTRO_STEPS = [
+  {
+    icon: 'mountain',
+    title: `Willkommen auf der ${RESORT_NAME}`,
+    text: `Die Gemeinde vertraut dir ihr kleines Skigebiet an: eine Anfängerpiste, einen Schlepplift und eine Talstation. Dein Ziel: ein Wintersport-Imperium.`,
+  },
+  {
+    icon: 'coins',
+    title: 'Dein Skigebiet arbeitet für dich',
+    text: `Gäste reisen automatisch an, kaufen Skipässe und fahren Ski. Einnahmen minus Betriebskosten landen auf deinem Konto – auch wenn das Spiel geschlossen ist (bis ${formatDuration(BALANCE.offline.maxSeconds)}).`,
+  },
+  {
+    icon: 'lift',
+    title: 'Dein erster Schritt',
+    text: 'Am Schlepplift bildet sich eine Warteschlange – er ist der Engpass. Öffne «Ausbau» und erhöhe seine Förderleistung.',
+  },
+];
+
+export function IntroDialog() {
+  const [step, setStep] = useState(0);
+  const s = INTRO_STEPS[step];
+  const last = step === INTRO_STEPS.length - 1;
+  return (
+    <Modal labelledBy="intro-title" className="modal--intro">
+      <div className="intro__icon">
+        <Icon name={s.icon} size={34} />
+      </div>
+      <h2 id="intro-title" className="modal__title">{s.title}</h2>
+      <p className="modal__text">{s.text}</p>
+      <div className="intro__dots" aria-hidden="true">
+        {INTRO_STEPS.map((_, i) => (
+          <span key={i} className={i === step ? 'is-on' : ''} />
+        ))}
+      </div>
+      <div className="modal__actions">
+        {step > 0 ? (
+          <button className="btn btn--ghost" onClick={() => setStep(step - 1)}>
+            Zurück
+          </button>
+        ) : (
+          <button className="btn btn--ghost" onClick={() => gameController.finishIntro()} data-testid="intro-skip">
+            Überspringen
+          </button>
+        )}
+        <button
+          className="btn btn--gold"
+          data-autofocus
+          data-testid="intro-next"
+          onClick={() => (last ? gameController.finishIntro() : setStep(step + 1))}
+        >
+          {last ? 'Los geht’s' : 'Weiter'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function OfflineReportDialog() {
+  const report = useAppStore((s) => s.offlineReport);
+  if (!report) return null;
+  const r = report.report;
+  return (
+    <Modal labelledBy="offline-title" className="modal--report" onClose={() => gameController.dismissOfflineReport()}>
+      <div className="report" data-testid="offline-report">
+        <div className="report__head">
+          <Icon name="clock" size={28} />
+          <div>
+            <h2 id="offline-title" className="modal__title">Willkommen zurück!</h2>
+            <p className="report__sub">
+              Du warst <strong data-testid="offline-elapsed">{formatDuration(report.elapsedMs / 1000)}</strong> abwesend.
+              {report.capped ? <> Angerechnet wurden maximal {formatDuration(report.creditedSeconds)}.</> : null}
+            </p>
+          </div>
+        </div>
+        <dl className="report__rows">
+          <div>
+            <dt>Besucher</dt>
+            <dd data-testid="offline-visitors">{formatNumber(Math.floor(r.visitors))}</dd>
+          </div>
+          <div>
+            <dt>Bruttoeinnahmen</dt>
+            <dd className="is-good">{formatCHF(r.gross)}</dd>
+          </div>
+          <div>
+            <dt>Betriebskosten</dt>
+            <dd className="is-bad">−{formatCHF(r.costs)}</dd>
+          </div>
+          <div className="report__net">
+            <dt>Nettogewinn</dt>
+            <dd data-testid="offline-net">{formatSignedCHF(r.net)}</dd>
+          </div>
+        </dl>
+        <button className="btn btn--gold btn--large" onClick={() => gameController.dismissOfflineReport()} data-autofocus data-testid="offline-close">
+          Einnahmen verbuchen
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function SuspendedOverlay() {
+  return (
+    <Modal labelledBy="suspended-title" className="modal--small">
+      <h2 id="suspended-title" className="modal__title">In einem anderen Fenster aktiv</h2>
+      <p className="modal__text">
+        ALPINE EMPIRE wurde in einem anderen Tab oder Fenster geöffnet. Um doppelte Einnahmen und Datenverlust zu vermeiden, ist dieses Fenster pausiert.
+      </p>
+      <div className="modal__actions">
+        <button className="btn btn--gold" onClick={() => window.location.reload()} data-autofocus>
+          Hier weiterspielen
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function ErrorScreen() {
+  const error = useAppStore((s) => s.fatalError);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Modal labelledBy="error-title" className="modal--small">
+      <h2 id="error-title" className="modal__title">Spielstand kann nicht geladen werden</h2>
+      <p className="modal__text">{error}</p>
+      <p className="modal__text">Bitte lade die neueste Version des Spiels. Dein Spielstand bleibt unverändert gespeichert.</p>
+      <div className="modal__actions">
+        <button className="btn btn--danger-ghost" onClick={() => setConfirm(true)}>
+          Neu beginnen
+        </button>
+        <button className="btn btn--gold" onClick={() => window.location.reload()} data-autofocus>
+          Neu laden
+        </button>
+      </div>
+      {confirm ? (
+        <ConfirmDialog
+          title="Spielstand überschreiben?"
+          text={<p>Der vorhandene Spielstand wird gelöscht.</p>}
+          confirmLabel="Löschen und neu beginnen"
+          danger
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => {
+            useAppStore.setState({ phase: 'title', fatalError: null });
+            gameController.resetGame();
+          }}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+export function LoadingScreen() {
+  return (
+    <div className="loading" role="status">
+      <Emblem size={64} />
+      <span>Skigebiet wird geladen …</span>
+    </div>
+  );
+}
