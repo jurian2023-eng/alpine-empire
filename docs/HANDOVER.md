@@ -44,3 +44,7 @@ Neue Upgrade-IDs brauchen keine Save-Migration (fehlende Stufen werden als 0 nor
 3. Actions → „Deploy to GitHub Pages“ → *Run workflow*.
 4. URL: `https://<github-benutzer>.github.io/alpine-empire/`.
 Spieler benötigen danach nur diesen Link – kein Konto, kein Abo.
+
+## Private Vorschau (Phase 01)
+Der Production-Build von Phase 01 wurde als **private** Claude-Artifact-Vorschau hochgeladen (nur für das Konto des Auftraggebers sichtbar, keine öffentliche Veröffentlichung): https://claude.ai/artifact/9qXgyB6ZxethVuQCgyVn9m
+Einschränkungen in dieser Vorschau-Umgebung (Sandbox): Spielstand-Export (Datei-Download) funktioniert dort nicht; lokale Speicherung kann je nach App eingeschränkt sein. Die Darstellung in der Vorschau-Umgebung wurde nicht automatisiert geprüft.
