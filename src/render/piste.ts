@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { HeightField } from './heightfield';
-import { pisteCenterCurve, PISTE_WIDTH } from './layout';
-import { mat } from './materials';
+import { pisteCurve, type PisteLayout } from './layout';
+import { mat, PALETTE } from './materials';
+import { mergeStatic } from './merge';
+import { box, lampMaterial } from './parts';
 import { Polyline } from './path';
 
 /** Corduroy texture for groomed snow. */
@@ -13,34 +15,48 @@ function corduroyTexture(strength: number): THREE.CanvasTexture {
   if (ctx) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 128, 64);
-    ctx.fillStyle = `rgba(140, 175, 215, ${0.12 + strength * 0.25})`;
+    ctx.fillStyle = `rgba(140, 175, 215, ${0.1 + strength * 0.26})`;
     for (let i = 0; i < 64; i += 4) ctx.fillRect(6, i, 116, 2);
     // soft edges where groomed snow meets powder
-    ctx.fillStyle = 'rgba(120, 155, 200, 0.35)';
-    ctx.fillRect(0, 0, 4, 64);
-    ctx.fillRect(124, 0, 4, 64);
+    const grad = ctx.createLinearGradient(0, 0, 10, 0);
+    grad.addColorStop(0, 'rgba(120,155,200,0.45)');
+    grad.addColorStop(1, 'rgba(120,155,200,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 10, 64);
+    const grad2 = ctx.createLinearGradient(128, 0, 118, 0);
+    grad2.addColorStop(0, 'rgba(120,155,200,0.45)');
+    grad2.addColorStop(1, 'rgba(120,155,200,0)');
+    ctx.fillStyle = grad2;
+    ctx.fillRect(118, 0, 10, 64);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
 /**
- * The beginner piste: a ribbon that follows the terrain, edge markers and
- * an arc-length parametrised centre line that skiers and the groomer follow.
+ * A piste: a ribbon that follows the terrain, coloured edge markers,
+ * floodlight masts and an arc-length parametrised centre line that skiers
+ * and groomers follow.
  */
 export class Piste {
   readonly group = new THREE.Group();
   readonly center: Polyline; // ground-level centre line, top → bottom
+  readonly width: number;
+  /** Lamp head positions (for the night glow layer). */
+  readonly lamps: THREE.Vector3[] = [];
   private material: THREE.MeshStandardMaterial;
   private texture: THREE.CanvasTexture;
   private normals: THREE.Vector2[] = [];
+  private slopes: number[] = [];
 
-  constructor(private hf: HeightField) {
-    const curve = pisteCenterCurve();
-    const samples = 140;
+  constructor(private hf: HeightField, readonly layout: PisteLayout, floodlights: boolean) {
+    this.width = layout.width;
+    const curve = pisteCurve(layout);
+    const samples = Math.round(curve.getLength() / 0.9);
     const pts = curve.getSpacedPoints(samples);
     const centre: THREE.Vector3[] = [];
     for (let i = 0; i <= samples; i++) {
@@ -52,6 +68,12 @@ export class Piste {
       centre.push(new THREE.Vector3(p.x, hf.heightAt(p.x, p.z), p.z));
     }
     this.center = new Polyline(centre);
+    for (let i = 0; i < centre.length; i++) {
+      const a = centre[Math.max(0, i - 2)];
+      const b = centre[Math.min(centre.length - 1, i + 2)];
+      const run = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      this.slopes.push(Math.max(0, (a.y - b.y) / run));
+    }
 
     this.texture = corduroyTexture(0);
     this.material = new THREE.MeshStandardMaterial({
@@ -59,15 +81,23 @@ export class Piste {
       roughness: 0.6,
       emissive: new THREE.Color('#ffffff'),
       emissiveIntensity: 0.08,
-      flatShading: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
     });
+    this.material.userData.owned = true;
     const mesh = new THREE.Mesh(this.buildRibbon(pts), this.material);
     mesh.receiveShadow = true;
     this.group.add(mesh);
     this.group.add(this.buildMarkers(pts));
+    if (floodlights) this.group.add(this.buildFloodlights(pts));
+  }
+
+  private widthAt(i: number, count: number): number {
+    // beginner piste widens at the bottom where beginners gather
+    const t = i / count;
+    if (this.layout.id === 'beginner') return this.width * (1 + 0.25 * Math.max(0, (t - 0.75) * 4));
+    return this.width * (1 + 0.15 * Math.sin(t * 9));
   }
 
   private buildRibbon(pts: THREE.Vector3[]): THREE.BufferGeometry {
@@ -79,8 +109,7 @@ export class Piste {
     for (let i = 0; i < pts.length; i++) {
       if (i > 0) along += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
       const n = this.normals[i];
-      // slightly wider at the bottom where beginners gather
-      const width = PISTE_WIDTH * (1 + 0.25 * Math.max(0, (i / pts.length - 0.75) * 4));
+      const width = this.widthAt(i, pts.length);
       for (let j = 0; j <= across; j++) {
         const o = (j / across - 0.5) * width;
         const x = pts[i].x + n.x * o;
@@ -108,13 +137,13 @@ export class Piste {
   private buildMarkers(pts: THREE.Vector3[]): THREE.InstancedMesh {
     const geo = new THREE.CylinderGeometry(0.06, 0.06, 1.4, 5);
     geo.translate(0, 0.7, 0);
-    const mesh = new THREE.InstancedMesh(geo, mat('#2f6fd6'), 80);
+    const mesh = new THREE.InstancedMesh(geo, mat(this.layout.marker), 140);
     const m = new THREE.Matrix4();
     let n = 0;
-    for (let i = 4; i < pts.length - 4 && n < 78; i += 7) {
+    for (let i = 4; i < pts.length - 4 && n < 138; i += 8) {
       for (const side of [-1, 1]) {
         const nn = this.normals[i];
-        const o = side * (PISTE_WIDTH / 2 + 0.5);
+        const o = side * (this.widthAt(i, pts.length) / 2 + 0.5);
         const x = pts[i].x + nn.x * o;
         const z = pts[i].z + nn.y * o;
         m.makeTranslation(x, this.hf.heightAt(x, z), z);
@@ -126,11 +155,42 @@ export class Piste {
     return mesh;
   }
 
+  /** Floodlight masts for night skiing along one side of the piste. */
+  private buildFloodlights(pts: THREE.Vector3[]): THREE.Group {
+    const g = new THREE.Group();
+    const step = Math.round(22 / 0.9);
+    for (let i = Math.round(step / 2); i < pts.length - 4; i += step) {
+      const nn = this.normals[i];
+      const o = (this.widthAt(i, pts.length) / 2 + 2.2) * (i % 2 ? 1 : -1);
+      const x = pts[i].x + nn.x * o;
+      const z = pts[i].z + nn.y * o;
+      const y = this.hf.heightAt(x, z);
+      g.add(box(0.18, 7, 0.18, PALETTE.steelDark, x, y + 3.5, z));
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.4), lampMaterial());
+      head.position.set(x - nn.x * Math.sign(o) * 0.3, y + 7, z - nn.y * Math.sign(o) * 0.3);
+      g.add(head);
+      this.lamps.push(head.position.clone());
+    }
+    return mergeStatic(g);
+  }
+
   /** Lateral normal (x,z) at a distance along the centre line. */
   normalAt(d: number, out: THREE.Vector2): THREE.Vector2 {
     const t = Math.min(1, Math.max(0, d / this.center.length));
     const i = Math.round(t * (this.normals.length - 1));
     return out.copy(this.normals[i]);
+  }
+
+  /** Gradient (drop per metre) at distance d. */
+  slopeAt(d: number): number {
+    const t = Math.min(1, Math.max(0, d / this.center.length));
+    return this.slopes[Math.round(t * (this.slopes.length - 1))];
+  }
+
+  /** Usable half width at distance d (for skier turns). */
+  halfWidthAt(d: number): number {
+    const t = Math.min(1, Math.max(0, d / this.center.length));
+    return this.widthAt(Math.round(t * this.normals.length), this.normals.length) / 2;
   }
 
   /** Grooming level changes the corduroy contrast. */
@@ -140,6 +200,11 @@ export class Piste {
     this.material.map = this.texture;
     this.material.needsUpdate = true;
     old.dispose();
+  }
+
+  /** Floodlit at night: the ribbon brightens slightly. */
+  setNight(night: number): void {
+    this.material.emissiveIntensity = 0.04 + night * 0.17;
   }
 
   dispose(): void {

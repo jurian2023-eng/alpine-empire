@@ -1,4 +1,5 @@
 import type { KeyValueStorage } from '../game/save/storage';
+import type { DayNightMode } from '../shared/timeOfDay';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
@@ -10,6 +11,8 @@ export interface Settings {
   /** Caps rendering at 30 fps to save battery. */
   batterySaver: boolean;
   showFps: boolean;
+  /** 'cycle' = visual day–night cycle, 'day' = always daylight. Purely cosmetic. */
+  dayNight: DayNightMode;
 }
 
 export const SETTINGS_KEY = 'alpine-empire.settings';
@@ -32,6 +35,7 @@ export function defaultSettings(): Settings {
     snowEffects: true,
     batterySaver: false,
     showFps: false,
+    dayNight: 'cycle',
   };
 }
 
@@ -48,6 +52,7 @@ export function loadSettings(storage: KeyValueStorage | null): Settings {
       snowEffects: typeof data.snowEffects === 'boolean' ? data.snowEffects : defaults.snowEffects,
       batterySaver: typeof data.batterySaver === 'boolean' ? data.batterySaver : defaults.batterySaver,
       showFps: typeof data.showFps === 'boolean' ? data.showFps : defaults.showFps,
+      dayNight: data.dayNight === 'cycle' || data.dayNight === 'day' ? data.dayNight : defaults.dayNight,
     };
   } catch {
     return defaults;

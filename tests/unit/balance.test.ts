@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UPGRADE_ORDER } from '../../src/game/config/upgrades';
+import { UPGRADES, UPGRADE_ORDER } from '../../src/game/config/upgrades';
 import { computeEconomy } from '../../src/game/economy';
 import { formatDuration } from '../../src/game/format';
 import { stepMutable, emptyReport } from '../../src/game/simulation';
@@ -59,6 +59,12 @@ describe('balancing', () => {
     for (const n of [1, 2, 3, 5, 10, 15, 20, 30, 40, 50, 60]) {
       console.log(`purchase #${n}: ${Number.isFinite(timeOf(n)) ? formatDuration(timeOf(n)) : 'not reached'}`);
     }
+    for (const id of ['chairlift', 'blue_piste'] as const) {
+      const times = run.purchases.filter((p) => p.id === id).map((p) => formatDuration(p.t));
+      console.log(`${id} levels bought at: ${times.join(', ') || 'never'}`);
+    }
+    const maxedAt = run.purchases.length ? run.purchases[run.purchases.length - 1].t : 0;
+    console.log('last purchase at', formatDuration(maxedAt), 'total purchases', run.purchases.length);
     console.log('levels after 10h', run.state.upgrades);
     console.log('net/h after 10h', Math.round(eco.netPerHour), 'visitors/h', Math.round(eco.visitorsPerHour), 'rep', run.state.reputation.toFixed(1));
     console.log('min net/h', Math.round(run.minNet));
@@ -78,6 +84,26 @@ describe('balancing', () => {
 
   it('content lasts beyond the first session (not everything maxed after 3 h)', () => {
     expect(run.purchases.filter((p) => p.t <= 3 * 3600).length).toBeLessThan(60);
+  });
+
+  it('the chairlift is the first larger investment (bought after 30 min, within 2 h)', () => {
+    const first = run.purchases.find((p) => p.id === 'chairlift');
+    expect(first).toBeDefined();
+    expect(first!.t).toBeGreaterThan(30 * 60);
+    expect(first!.t).toBeLessThan(2 * 3600);
+  });
+
+  it('the blue piste follows the chairlift', () => {
+    const chair = run.purchases.find((p) => p.id === 'chairlift');
+    const blue = run.purchases.find((p) => p.id === 'blue_piste');
+    expect(blue && chair && blue.t >= chair.t).toBe(true);
+  });
+
+  it('full expansion takes longer than five hours of play', () => {
+    const totalLevels = Object.values(run.state.upgrades).reduce((a, b) => a + b, 0);
+    const maxLevels = UPGRADE_ORDER.reduce((sum, id) => sum + UPGRADES[id].maxLevel, 0);
+    const doneAt = totalLevels === maxLevels ? run.purchases[run.purchases.length - 1].t : Infinity;
+    expect(doneAt).toBeGreaterThan(5 * 3600);
   });
 
   it('the resort never operates at a loss for an efficient player', () => {

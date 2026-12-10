@@ -12,6 +12,8 @@ export const UPGRADE_IDS = [
   'kiosk',
   'marketing',
   'parking',
+  'chairlift',
+  'blue_piste',
 ] as const;
 
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -60,6 +62,15 @@ export interface GameState {
 
 export type Bottleneck = 'lift' | 'parking' | 'demand';
 
+export type LiftId = 'tbar' | 'chairlift';
+
+/** Uphill capacity of one lift (visitors per hour it can serve). */
+export interface LiftCapacity {
+  id: LiftId;
+  label: string;
+  capacity: number;
+}
+
 export interface CostItem {
   id: 'staff' | 'energy' | 'maintenance' | 'marketing' | 'goods';
   label: string;
@@ -74,7 +85,11 @@ export interface RevenueItem {
 
 /** Derived, instantaneous economic snapshot of a game state. */
 export interface Economy {
+  /** Sum of all lifts – each visitor is counted once, whichever lift he uses. */
   liftCapacity: number; // visitors / hour
+  lifts: LiftCapacity[];
+  /** Number of open pistes. */
+  pistes: number;
   parkingCapacity: number; // visitors / hour
   capacity: number; // min of all capacities
   demand: number; // visitors / hour wanting to come

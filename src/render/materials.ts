@@ -22,9 +22,38 @@ export function mat(color: string, opts: { emissive?: string; emissiveIntensity?
   return m;
 }
 
+/**
+ * Materials that glow at night (windows, lamps, headlights). The daylight
+ * controller scales their emissive intensity between day and night values.
+ */
+interface NightLit {
+  material: THREE.MeshStandardMaterial;
+  day: number;
+  night: number;
+}
+const nightLit = new Map<string, NightLit>();
+
+export function litMat(color: string, emissive: string, day: number, night: number): THREE.MeshStandardMaterial {
+  const key = `lit|${color}|${emissive}|${day}|${night}`;
+  let entry = nightLit.get(key);
+  if (!entry) {
+    const material = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(emissive), emissiveIntensity: day, flatShading: true, roughness: 0.6 });
+    entry = { material, day, night };
+    nightLit.set(key, entry);
+  }
+  return entry.material;
+}
+
+/** 0 = full daylight, 1 = night. */
+export function setNightLevel(level: number): void {
+  for (const e of nightLit.values()) e.material.emissiveIntensity = e.day + (e.night - e.day) * level;
+}
+
 export function disposeMaterialCache(): void {
   for (const m of cache.values()) m.dispose();
   cache.clear();
+  for (const e of nightLit.values()) e.material.dispose();
+  nightLit.clear();
 }
 
 export const PALETTE = {
@@ -43,4 +72,7 @@ export const PALETTE = {
   ice: '#9fd6f5',
   red: '#c8352e',
   asphalt: '#59606a',
+  plaster: '#e9e2d3',
+  green: '#2f5d46',
+  orange: '#e8742c',
 };

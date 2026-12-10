@@ -11,12 +11,19 @@ export interface QualityPreset {
   snowflakes: number;
   sprayParticles: number;
   distantPeaks: number;
+  powerPreference: 'low-power' | 'default' | 'high-performance';
+  horizonSteps: number;
+  horizonStride: number;
+  stars: number;
+  treeSegments: number;
+  rocks: number;
+  traffic: number;
 }
 
 export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
   low: {
-    terrainSegments: 84,
-    trees: 260,
+    terrainSegments: 120,
+    trees: 1500,
     maxSkiers: 36,
     shadows: false,
     shadowMapSize: 512,
@@ -25,10 +32,17 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     snowflakes: 350,
     sprayParticles: 120,
     distantPeaks: 16,
+    powerPreference: 'low-power',
+    horizonSteps: 7,
+    horizonStride: 4,
+    stars: 260,
+    treeSegments: 5,
+    rocks: 24,
+    traffic: 3,
   },
   medium: {
-    terrainSegments: 104,
-    trees: 560,
+    terrainSegments: 160,
+    trees: 2800,
     maxSkiers: 80,
     shadows: true,
     shadowMapSize: 1024,
@@ -37,10 +51,17 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     snowflakes: 900,
     sprayParticles: 260,
     distantPeaks: 24,
+    powerPreference: 'default',
+    horizonSteps: 9,
+    horizonStride: 2,
+    stars: 500,
+    treeSegments: 6,
+    rocks: 45,
+    traffic: 6,
   },
   high: {
-    terrainSegments: 124,
-    trees: 900,
+    terrainSegments: 200,
+    trees: 4200,
     maxSkiers: 150,
     shadows: true,
     shadowMapSize: 2048,
@@ -49,5 +70,12 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     snowflakes: 1800,
     sprayParticles: 480,
     distantPeaks: 32,
+    powerPreference: 'high-performance',
+    horizonSteps: 12,
+    horizonStride: 1,
+    stars: 800,
+    treeSegments: 7,
+    rocks: 70,
+    traffic: 9,
   },
 };

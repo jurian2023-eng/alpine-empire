@@ -128,3 +128,73 @@ describe('save system', () => {
     expect(readSaveSessionId(null)).toBeNull();
   });
 });
+
+describe('Phase 01 → Phase 02 save compatibility (v1 → v2)', () => {
+  // Exactly the envelope format Phase 01 (v0.1.0) wrote to localStorage.
+  const phase01State = {
+    version: 1,
+    createdAt: NOW - 3 * 86_400_000,
+    lastTickAt: NOW - 60_000,
+    simTime: 12_345,
+    money: 48_765.25,
+    reputation: 71.5,
+    snowDepth: 63.2,
+    upgrades: { lift_capacity: 5, piste_grooming: 3, snowmaking: 2, ticket_office: 4, kiosk: 2, marketing: 2, parking: 1 },
+    stats: { totalVisitors: 9876.5, totalRevenue: 400_000, totalCosts: 120_000, upgradesBought: 19, onlineSeconds: 7200, offlineSeconds: 3600 },
+    tutorial: { introSeen: true, firstUpgradeDone: true },
+  };
+  // checksum as computed by Phase 01 (same FNV-1a over the state JSON)
+  const envelopeText = () => {
+    const stateJson = JSON.stringify(phase01State);
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < stateJson.length; i++) {
+      hash ^= stateJson.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return JSON.stringify({
+      format: 'alpine-empire-save',
+      version: 1,
+      appVersion: '0.1.0',
+      savedAt: NOW - 60_000,
+      sessionId: 's-old',
+      checksum: (hash >>> 0).toString(16).padStart(8, '0'),
+      state: phase01State,
+    });
+  };
+
+  it('loads a Phase 01 save with all progress and the new facilities unbuilt', () => {
+    expect(SAVE_VERSION).toBe(2);
+    const parsed = parseSave(envelopeText(), NOW);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.migratedFrom).toBe(1);
+    const s = parsed.state;
+    expect(s.version).toBe(2);
+    expect(s.money).toBe(phase01State.money);
+    expect(s.reputation).toBe(phase01State.reputation);
+    expect(s.simTime).toBe(phase01State.simTime);
+    expect(s.lastTickAt).toBe(phase01State.lastTickAt);
+    expect(s.stats).toEqual(phase01State.stats);
+    expect(s.upgrades).toEqual({ ...phase01State.upgrades, chairlift: 0, blue_piste: 0 });
+  });
+
+  it('a migrated save is written back as version 2 and reloads unchanged', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(SAVE_KEYS.main, envelopeText());
+    const first = loadGame(storage, NOW);
+    expect(first.kind).toBe('loaded');
+    if (first.kind !== 'loaded') return;
+    expect(saveGame(storage, first.state, META).ok).toBe(true);
+    // the Phase 01 save becomes the backup, the new main save is v2
+    expect(JSON.parse(storage.getItem(SAVE_KEYS.backup) ?? '{}').version).toBe(1);
+    expect(JSON.parse(storage.getItem(SAVE_KEYS.main) ?? '{}').version).toBe(2);
+    const second = loadGame(storage, NOW);
+    expect(second.kind === 'loaded' && second.state).toEqual(first.state);
+  });
+
+  it('rejects saves from a newer game version instead of corrupting them', () => {
+    const parsed = parseSave(JSON.stringify({ ...phase01State, version: 3 }), NOW);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.tooNew).toBe(true);
+  });
+});

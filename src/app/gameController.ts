@@ -15,10 +15,11 @@ import {
 import { getBrowserStorage, MemoryStorage, type KeyValueStorage } from '../game/save/storage';
 import { advance } from '../game/simulation';
 import { createInitialState } from '../game/state';
+import type { FacilityId } from '../game/facilities';
 import type { GameState, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
 import { loadSettings, saveSettings, type Settings } from './settings';
-import { pushToast, useAppStore, type PanelId } from './store';
+import { pushToast, useAppStore, type CameraView, type PanelId } from './store';
 
 const TICK_MS = 250;
 const AUTOSAVE_MS = 10_000;
@@ -217,7 +218,22 @@ export class GameController {
   }
 
   setPanel(panel: PanelId): void {
-    useAppStore.setState({ panel });
+    useAppStore.setState(panel === 'resort' ? { panel } : { panel, selectedFacility: null });
+  }
+
+  /** Opens the info sheet of a facility (from a tap in the world or a menu). */
+  selectFacility(id: FacilityId | null): void {
+    useAppStore.setState({ selectedFacility: id });
+  }
+
+  /** From a management menu: close the panel, select and frame the facility. */
+  showFacility(id: FacilityId): void {
+    useAppStore.setState({ panel: 'resort', selectedFacility: id, focusRequest: { id, n: (useAppStore.getState().focusRequest?.n ?? 0) + 1 } });
+  }
+
+  setCameraView(view: CameraView): void {
+    const n = (useAppStore.getState().cameraRequest?.n ?? 0) + 1;
+    useAppStore.setState({ cameraRequest: { view, n }, cameraView: view });
   }
 
   updateSettings(patch: Partial<Settings>): void {

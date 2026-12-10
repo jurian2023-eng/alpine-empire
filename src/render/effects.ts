@@ -147,3 +147,43 @@ export class CannonSpray {
     this.texture.dispose();
   }
 }
+
+/** Soft additive halos around lamps, visible at dusk and night. One draw call. */
+export class GlowLayer {
+  readonly points: THREE.Points;
+  private material: THREE.PointsMaterial;
+  private texture = flakeTexture();
+
+  constructor(positions: THREE.Vector3[]) {
+    const pos = new Float32Array(Math.max(1, positions.length) * 3);
+    positions.forEach((p, i) => pos.set([p.x, p.y, p.z], i * 3));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setDrawRange(0, positions.length);
+    this.material = new THREE.PointsMaterial({
+      size: 3.2,
+      map: this.texture,
+      color: '#ffcf86',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      fog: false,
+    });
+    this.points = new THREE.Points(geo, this.material);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+  }
+
+  setNight(night: number): void {
+    this.material.opacity = Math.max(0, night - 0.15) * 0.85;
+    this.points.visible = night > 0.2;
+  }
+
+  dispose(): void {
+    this.points.geometry.dispose();
+    this.material.dispose();
+    this.texture.dispose();
+  }
+}

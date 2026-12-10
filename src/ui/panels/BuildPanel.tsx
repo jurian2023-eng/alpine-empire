@@ -2,27 +2,12 @@ import { memo, useMemo } from 'react';
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
 import { UPGRADES, UPGRADE_ORDER } from '../../game/config/upgrades';
-import { formatCHF, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
-import type { Economy, GameState, UpgradeId } from '../../game/types';
+import { formatCHF, formatNumber, formatSignedCHF } from '../../game/format';
+import type { GameState, UpgradeId } from '../../game/types';
 import { getUpgradeInfo, previewUpgrade, type UpgradeInfo, type UpgradePreview } from '../../game/upgrades';
 import { Icon } from '../components/Icon';
+import { FACILITY_OF, PRIMARY } from '../metrics';
 
-interface Metric {
-  label: string;
-  format: (eco: Economy) => string;
-  value: (eco: Economy) => number;
-}
-
-/** The headline metric each upgrade improves – shown as "before → after". */
-const PRIMARY: Record<UpgradeId, Metric> = {
-  lift_capacity: { label: 'Förderleistung', value: (e) => e.liftCapacity, format: (e) => `${formatNumber(e.liftCapacity)} P./Std` },
-  piste_grooming: { label: 'Zufriedenheit', value: (e) => e.satisfaction, format: (e) => formatPercent(e.satisfaction) },
-  snowmaking: { label: 'Schneehöhe (Ziel)', value: (e) => e.snowTarget, format: (e) => `${Math.round(e.snowTarget)} cm` },
-  ticket_office: { label: 'Ticketpreis', value: (e) => e.ticketPrice, format: (e) => formatCHF(e.ticketPrice) },
-  kiosk: { label: 'Umsatz pro Gast', value: (e) => e.revenuePerVisitor, format: (e) => formatCHF(e.revenuePerVisitor) },
-  marketing: { label: 'Nachfrage', value: (e) => e.demand, format: (e) => `${formatNumber(e.demand)} /Std` },
-  parking: { label: 'Parkplatz-Kapazität', value: (e) => e.parkingCapacity, format: (e) => `${formatNumber(e.parkingCapacity)} /Std` },
-};
 
 interface CardModel {
   id: UpgradeId;
@@ -95,6 +80,8 @@ const UpgradeCard = memo(function UpgradeCard({ model, money, badge, tutorial }:
   const affordable = info.status === 'available';
   const progress = info.cost ? Math.max(0, Math.min(1, money / info.cost)) : 1;
   const req = def.requires;
+  const isNew = def.kind === 'facility' && info.level === 0;
+  const facility = FACILITY_OF[model.id];
 
   return (
     <article
@@ -177,7 +164,7 @@ const UpgradeCard = memo(function UpgradeCard({ model, money, badge, tutorial }:
               <>Gesperrt · {formatCHF(info.cost ?? 0)}</>
             ) : affordable ? (
               <>
-                <Icon name="up" size={16} /> Ausbauen · {formatCHF(info.cost ?? 0)}
+                <Icon name={isNew ? 'build' : 'up'} size={16} /> {isNew ? 'Bauen' : 'Ausbauen'} · {formatCHF(info.cost ?? 0)}
               </>
             ) : (
               <>Fehlen {formatCHF(info.missingMoney)} · {formatCHF(info.cost ?? 0)}</>
@@ -188,6 +175,11 @@ const UpgradeCard = memo(function UpgradeCard({ model, money, badge, tutorial }:
       <details className="card__details">
         <summary>Details</summary>
         <p>{def.description}</p>
+        {facility ? (
+          <button className="link-btn" onClick={() => gameController.showFacility(facility)} data-testid={`show-${model.id}`}>
+            <Icon name="camera" size={14} /> In der Welt zeigen
+          </button>
+        ) : null}
       </details>
     </article>
   );

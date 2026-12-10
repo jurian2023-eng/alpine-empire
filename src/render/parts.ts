@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, PALETTE } from './materials';
+import { litMat, mat, PALETTE } from './materials';
 
 /** Low-level mesh helpers used by the procedural builders. */
 
@@ -45,12 +45,19 @@ export function snowyRoof(width: number, depth: number, height: number): THREE.G
   return g;
 }
 
+/** Warm window – glows brighter at night (see setNightLevel). */
 export function windowPane(w: number, h: number, lit = true): THREE.Mesh {
-  const m = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, 0.08),
-    lit ? mat(PALETTE.windowWarm, { emissive: '#ffb347', emissiveIntensity: 0.9 }) : mat('#2c3e55'),
-  );
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), lit ? windowMaterial() : mat('#2c3e55'));
   return m;
+}
+
+export function windowMaterial(): THREE.MeshStandardMaterial {
+  return litMat(PALETTE.windowWarm, '#ffb347', 0.55, 2.2);
+}
+
+/** Lamp head material (street lamps, station lights). */
+export function lampMaterial(): THREE.MeshStandardMaterial {
+  return litMat('#fff4d6', '#ffd58a', 0.1, 3.2);
 }
 
 /** Canvas based sign texture (no external fonts). */
@@ -88,9 +95,12 @@ export function signTexture(text: string, opts: { bg?: string; fg?: string; widt
   return tex;
 }
 
+/** Signs use a lit standard material so they darken at night like the world. */
 export function signBoard(text: string, w: number, h: number, opts?: Parameters<typeof signTexture>[1]): THREE.Mesh {
   const tex = signTexture(text, opts);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  const material = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.25, roughness: 0.8 });
+  material.userData.sign = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
   return m;
 }
 
@@ -100,8 +110,8 @@ export function disposeObject(obj: THREE.Object3D): void {
     const mesh = o as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-    if (material && !Array.isArray(material) && material instanceof THREE.MeshBasicMaterial) {
-      material.map?.dispose();
+    if (material && !Array.isArray(material) && (material instanceof THREE.MeshBasicMaterial || material.userData.sign || material.userData.owned)) {
+      (material as THREE.MeshBasicMaterial).map?.dispose();
       material.dispose();
     }
   });

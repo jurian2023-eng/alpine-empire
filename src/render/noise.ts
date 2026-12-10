@@ -47,3 +47,23 @@ export function fbm(x: number, y: number, octaves = 4, seed = 1): number {
   }
   return sum / norm; // -1..1
 }
+
+/** Ridged multifractal noise in 0 … 1 – sharp crests, typical for alpine ridges. */
+export function ridged(x: number, y: number, octaves = 4, seed = 1): number {
+  let amp = 0.5;
+  let freq = 1;
+  let sum = 0;
+  let norm = 0;
+  let weight = 1;
+  for (let i = 0; i < octaves; i++) {
+    let n = 1 - Math.abs(valueNoise(x * freq, y * freq, seed + i * 23) * 2 - 1);
+    n *= n;
+    n *= weight;
+    weight = Math.min(1, n * 1.6);
+    sum += n * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.1;
+  }
+  return sum / norm;
+}

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { HeightField } from './heightfield';
-import { LIFT_BOTTOM, LIFT_TOP, SPOTS } from './layout';
+import { SPOTS } from './layout';
+import { mergeStatic } from './merge';
 import { mat, PALETTE } from './materials';
-import { box, cylinder, signBoard, snowyRoof, windowPane } from './parts';
+import { box, cylinder, lampMaterial, signBoard, snowyRoof, windowPane } from './parts';
 
 /** Swiss chalet style valley station with warm lit windows. */
 export function buildTalstation(hf: HeightField): THREE.Group {
@@ -51,69 +52,7 @@ export function buildTalstation(hf: HeightField): THREE.Group {
   // chimney
   g.add(box(0.7, 2.2, 0.7, PALETTE.stoneDark, 2.6, 7.0, -1.2));
   g.add(box(0.85, 0.22, 0.85, PALETTE.snow, 2.6, 8.15, -1.2));
-  return g;
-}
-
-function bullWheelStation(height: number, roofColor: string): THREE.Group {
-  const g = new THREE.Group();
-  g.add(box(2.6, 0.5, 3.4, PALETTE.stoneDark, 0, 0.25, 0));
-  const mast = box(0.6, height, 0.6, PALETTE.steelDark, 0, height / 2, -0.9);
-  g.add(mast);
-  const arm = box(0.4, 0.4, 2.0, PALETTE.steel, 0, height, -0.2);
-  g.add(arm);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.09, 6, 18), mat(PALETTE.steelDark, { metalness: 0.4, roughness: 0.5 }));
-  wheel.rotation.x = Math.PI / 2;
-  wheel.position.set(0, height - 0.05, 0.4);
-  wheel.castShadow = true;
-  g.add(wheel);
-  // operator cabin
-  const cabin = new THREE.Group();
-  cabin.add(box(2.0, 2.0, 1.8, PALETTE.wood, 0, 1.0, 0));
-  const w = windowPane(1.3, 0.7);
-  w.position.set(0, 1.35, 0.92);
-  cabin.add(w);
-  const roof = snowyRoof(2.5, 2.4, 0.9);
-  roof.position.y = 2.0;
-  cabin.add(roof);
-  cabin.position.set(2.2, 0, 0.6);
-  g.add(cabin);
-  const stripe = box(2.64, 0.16, 3.44, roofColor, 0, 0.55, 0);
-  g.add(stripe);
-  return g;
-}
-
-export function buildLiftStations(hf: HeightField): THREE.Group {
-  const g = new THREE.Group();
-  const dir = new THREE.Vector2().subVectors(LIFT_TOP, LIFT_BOTTOM).normalize();
-  const angle = Math.atan2(dir.x, dir.y);
-
-  const valley = bullWheelStation(4.0, PALETTE.gold);
-  valley.position.set(LIFT_BOTTOM.x, hf.heightAt(LIFT_BOTTOM.x, LIFT_BOTTOM.y) - 0.1, LIFT_BOTTOM.y);
-  valley.rotation.y = angle + Math.PI;
-  g.add(valley);
-
-  const mountain = bullWheelStation(4.0, PALETTE.ice);
-  mountain.position.set(LIFT_TOP.x, hf.heightAt(LIFT_TOP.x, LIFT_TOP.y) - 0.1, LIFT_TOP.y);
-  mountain.rotation.y = angle;
-  g.add(mountain);
-
-  // mountain hut next to top station
-  const hut = new THREE.Group();
-  hut.add(box(4.2, 2.4, 3.2, PALETTE.wood, 0, 1.2, 0));
-  const roof = snowyRoof(5, 4.4, 1.6);
-  roof.position.y = 2.4;
-  hut.add(roof);
-  for (const wx of [-1.1, 1.1]) {
-    const w = windowPane(0.8, 0.7);
-    w.position.set(wx, 1.4, 1.62);
-    hut.add(w);
-  }
-  const hx = LIFT_TOP.x + 4.5;
-  const hz = LIFT_TOP.y - 2.5;
-  hut.position.set(hx, hf.heightAt(hx, hz) - 0.2, hz);
-  hut.rotation.y = 0.3;
-  g.add(hut);
-  return g;
+  return mergeStatic(g);
 }
 
 /** Ticket office – grows visibly with its upgrade level. */
@@ -146,7 +85,7 @@ export function buildTicketOffice(hf: HeightField, level: number): THREE.Group {
     const n = Math.min(4, 1 + Math.floor(level / 3));
     for (let i = 0; i < n; i++) g.add(box(0.2, 0.9, 0.7, PALETTE.steel, -w / 2 - 0.6 - i * 0.7, 0.45, 1.6));
   }
-  return g;
+  return mergeStatic(g);
 }
 
 /** Kiosk with umbrellas and tables – appears from level 1. */
@@ -181,7 +120,7 @@ export function buildKiosk(hf: HeightField, level: number): THREE.Group {
     g.add(box(0.9, 0.08, 0.9, PALETTE.woodDark, ux, 0.75, uz));
     g.add(box(0.12, 0.75, 0.12, PALETTE.woodDark, ux, 0.37, uz));
   }
-  return g;
+  return mergeStatic(g);
 }
 
 /** Marketing: brand flags and a billboard. Returns banners for waving animation. */
@@ -200,24 +139,27 @@ export function buildMarketing(hf: HeightField, level: number): { group: THREE.G
     g.add(pole);
     const geo = new THREE.PlaneGeometry(1.4, 0.9, 6, 1);
     geo.translate(0.7, 0, 0);
-    const banner = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, roughness: 0.9 }));
+    const bannerMat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, roughness: 0.9 });
+    bannerMat.userData.keep = true;
+    bannerMat.userData.owned = true;
+    const banner = new THREE.Mesh(geo, bannerMat);
     banner.position.set(fx + 0.06, base + 4.6, fz);
     banner.castShadow = true;
     g.add(banner);
     banners.push(banner);
   }
   if (level >= 4) {
-    const bx = 44;
-    const bz = 15;
+    const bx = SPOTS.billboard.x;
+    const bz = SPOTS.billboard.y;
     const by = hf.heightAt(bx, bz);
     g.add(box(0.3, 3.5, 0.3, PALETTE.steelDark, bx - 2.6, by + 1.75, bz));
     g.add(box(0.3, 3.5, 0.3, PALETTE.steelDark, bx + 2.6, by + 1.75, bz));
     const board = signBoard('ALPINE EMPIRE', 6.6, 2.0, { width: 1024, height: 310 });
     board.position.set(bx, by + 3.9, bz + 0.2);
-    board.rotation.y = -0.35;
+    board.rotation.y = -0.15;
     g.add(board);
   }
-  return { group: g, banners };
+  return { group: mergeStatic(g), banners };
 }
 
 /** Parking lot whose size depends on the parking level. */
@@ -242,12 +184,14 @@ export function buildParking(hf: HeightField, level: number): { group: THREE.Gro
       g.add(box(0.06, 0.02, 2.2, '#e8edf2', sx + 1.1, baseY + 0.19, sz));
     }
   }
-  // access road to the right edge of the map
-  const road = new THREE.Mesh(new THREE.BoxGeometry(70, 0.26, 4), mat(PALETTE.asphalt));
-  road.position.set(x + lotW / 2 + 34, baseY, z + 2);
-  road.receiveShadow = true;
-  g.add(road);
-  return { group: g, slots };
+  // lighting masts
+  for (const lx of [x - lotW / 2 + 1, x + lotW / 2 - 1]) {
+    g.add(box(0.14, 5, 0.14, PALETTE.steelDark, lx, baseY + 2.5, z + lotD - 3));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.4), lampMaterial());
+    head.position.set(lx, baseY + 5, z + lotD - 3);
+    g.add(head);
+  }
+  return { group: mergeStatic(g), slots };
 }
 
 export function buildCars(maxCars: number): THREE.InstancedMesh {

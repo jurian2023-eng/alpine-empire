@@ -1,6 +1,15 @@
 import { BALANCE } from './config/balance';
 import { UPGRADES } from './config/upgrades';
-import { UPGRADE_IDS, type Bottleneck, type CostItem, type Economy, type GameState, type RevenueItem, type UpgradeLevels } from './types';
+import {
+  UPGRADE_IDS,
+  type Bottleneck,
+  type CostItem,
+  type Economy,
+  type GameState,
+  type LiftCapacity,
+  type RevenueItem,
+  type UpgradeLevels,
+} from './types';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -23,8 +32,26 @@ export function snowQuality(depth: number): number {
   return clamp((depth - s.qualityLow) / s.qualityRange, s.qualityMin, 1);
 }
 
-export function liftCapacity(upgrades: UpgradeLevels): number {
+export function tbarCapacity(upgrades: UpgradeLevels): number {
   return BALANCE.liftBaseCapacity * (1 + UPGRADES.lift_capacity.effectPerLevel * upgrades.lift_capacity);
+}
+
+export function chairliftCapacity(upgrades: UpgradeLevels): number {
+  const level = upgrades.chairlift;
+  if (level <= 0) return 0;
+  return BALANCE.chairliftBaseCapacity + UPGRADES.chairlift.effectPerLevel * (level - 1);
+}
+
+/** Capacity per lift. Visitors are counted once at the resort entrance, the
+ *  lifts only limit how many of them can be served per hour. */
+export function liftCapacities(upgrades: UpgradeLevels): LiftCapacity[] {
+  const lifts: LiftCapacity[] = [{ id: 'tbar', label: 'Schlepplift', capacity: tbarCapacity(upgrades) }];
+  if (upgrades.chairlift > 0) lifts.push({ id: 'chairlift', label: 'Sesselbahn', capacity: chairliftCapacity(upgrades) });
+  return lifts;
+}
+
+export function liftCapacity(upgrades: UpgradeLevels): number {
+  return tbarCapacity(upgrades) + chairliftCapacity(upgrades);
 }
 
 export function parkingCapacity(upgrades: UpgradeLevels): number {
@@ -32,7 +59,11 @@ export function parkingCapacity(upgrades: UpgradeLevels): number {
 }
 
 export function ticketPrice(upgrades: UpgradeLevels): number {
-  return BALANCE.ticketBasePrice + UPGRADES.ticket_office.effectPerLevel * upgrades.ticket_office;
+  return (
+    BALANCE.ticketBasePrice +
+    UPGRADES.ticket_office.effectPerLevel * upgrades.ticket_office +
+    BALANCE.bluePiste.ticketPerLevel * upgrades.blue_piste
+  );
 }
 
 export function kioskSpend(upgrades: UpgradeLevels): number {
@@ -55,7 +86,8 @@ export function computeEconomy(
   const u = state.upgrades;
   const sat = BALANCE.satisfaction;
 
-  const lift = liftCapacity(u);
+  const lifts = liftCapacities(u);
+  const lift = lifts.reduce((sum, l) => sum + l.capacity, 0);
   const parking = parkingCapacity(u);
   const capacity = Math.min(lift, parking);
 
@@ -64,7 +96,9 @@ export function computeEconomy(
   const reputationFactor =
     BALANCE.reputationDemandBase + (clamp(state.reputation, 0, 100) / 100) * BALANCE.reputationDemandScale;
   const marketingFactor = 1 + UPGRADES.marketing.effectPerLevel * u.marketing;
-  const demand = BALANCE.baseDemand * reputationFactor * marketingFactor * snowDemand;
+  const pisteFactor =
+    1 + UPGRADES.blue_piste.effectPerLevel * u.blue_piste + (u.chairlift > 0 ? BALANCE.chairlift.demandBonus : 0);
+  const demand = BALANCE.baseDemand * reputationFactor * marketingFactor * pisteFactor * snowDemand;
 
   const visitorsPerHour = Math.min(demand, capacity);
   const utilization = capacity > 0 ? demand / capacity : 0;
@@ -77,7 +111,9 @@ export function computeEconomy(
     sat.base +
       UPGRADES.piste_grooming.effectPerLevel * u.piste_grooming +
       sat.snowWeight * (quality - 0.5) +
-      0.015 * u.kiosk -
+      0.015 * u.kiosk +
+      BALANCE.bluePiste.satisfactionPerLevel * u.blue_piste +
+      (u.chairlift > 0 ? BALANCE.chairlift.satisfaction : 0) -
       0.012 * u.ticket_office -
       congestion,
     sat.min,
@@ -105,6 +141,7 @@ export function computeEconomy(
       perHour:
         c.liftEnergyBase +
         UPGRADES.lift_capacity.upkeepPerLevel * u.lift_capacity +
+        UPGRADES.chairlift.upkeepPerLevel * u.chairlift +
         UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking,
     },
     {
@@ -115,7 +152,8 @@ export function computeEconomy(
         UPGRADES.piste_grooming.upkeepPerLevel * u.piste_grooming +
         UPGRADES.ticket_office.upkeepPerLevel * u.ticket_office +
         UPGRADES.kiosk.upkeepPerLevel * u.kiosk +
-        UPGRADES.parking.upkeepPerLevel * u.parking,
+        UPGRADES.parking.upkeepPerLevel * u.parking +
+        UPGRADES.blue_piste.upkeepPerLevel * u.blue_piste,
     },
     { id: 'marketing', label: 'Marketing', perHour: UPGRADES.marketing.upkeepPerLevel * u.marketing },
     { id: 'goods', label: 'Warenaufwand Kiosk', perHour: revenue[1].perHour * 0.3 },
@@ -124,6 +162,8 @@ export function computeEconomy(
 
   return {
     liftCapacity: lift,
+    lifts,
+    pistes: 1 + (u.blue_piste > 0 ? 1 : 0),
     parkingCapacity: parking,
     capacity,
     demand,

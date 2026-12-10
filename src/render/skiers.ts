@@ -1,114 +1,218 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HeightField } from './heightfield';
-import { LIFT_BOTTOM, SPOTS } from './layout';
-import type { LiftSystem } from './lift';
+import type { LiftRig } from './lifts';
+import { CAT_TRACK, SPOTS } from './layout';
+import { Polyline } from './path';
 import type { Piste } from './piste';
+import type { Carrier } from './ropeway';
 import { mulberry32 } from './noise';
 
-type Phase = 'arrive' | 'queue' | 'ride' | 'toPiste' | 'ski' | 'toQueue' | 'leave';
+type Phase = 'arrive' | 'queue' | 'ride' | 'walk' | 'track' | 'wait' | 'ski' | 'leave';
+type Skill = 0 | 1 | 2; // beginner, intermediate, expert
 
 interface Agent {
   phase: Phase;
   pos: THREE.Vector3;
   heading: number;
   lean: number;
+  skill: Skill;
   speed: number;
-  d: number; // distance on lift or piste
-  bar: number;
+  baseSpeed: number;
+  d: number;
   lateral: number;
   turnPhase: number;
-  turnFreq: number;
+  turnLength: number;
   turnAmp: number;
+  lift: LiftRig | null;
+  carrier: Carrier | null;
+  seat: number;
+  piste: Piste | null;
+  /** Where to go after walking (target position + next phase). */
   target: THREE.Vector3;
-  color: THREE.Color;
-  visible: boolean;
+  next: Phase;
+  nextPiste: Piste | null;
+  jacket: THREE.Color;
+  pants: THREE.Color;
   wantsLeave: boolean;
+  exit: THREE.Vector3;
+  seated: boolean;
 }
 
-const JACKETS = ['#d93a32', '#2f6fd6', '#f2b234', '#2aa38a', '#8a4fd1', '#ef6f2e', '#1d2f4f', '#e8e8ea', '#d6427d', '#4cb3e6'];
+const JACKETS = ['#d93a32', '#2f6fd6', '#f2b234', '#2aa38a', '#8a4fd1', '#ef6f2e', '#1d2f4f', '#e8e8ea', '#d6427d', '#4cb3e6', '#3c8d3a', '#b8322a'];
+const PANTS = ['#25303d', '#15181d', '#5b6470', '#1e3a66', '#e6e2da', '#7a2a24'];
 
-function paint(g: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry {
+function paint(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g;
+  const c = new THREE.Color(color);
   const count = ng.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) colors.set([color.r, color.g, color.b], i * 3);
+  for (let i = 0; i < count; i++) colors.set([c.r, c.g, c.b], i * 3);
   ng.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   ng.deleteAttribute('uv');
   return ng;
 }
 
-/** Skier made of a jacket mesh (instance coloured) and a detail mesh. */
-function skierGeometries(): { jacket: THREE.BufferGeometry; detail: THREE.BufferGeometry } {
-  const torso = new THREE.BoxGeometry(0.42, 0.5, 0.3);
-  torso.translate(0, 0.95, 0);
-  const armL = new THREE.BoxGeometry(0.12, 0.42, 0.14);
-  armL.translate(-0.27, 0.92, 0.05);
-  const armR = armL.clone();
-  armR.translate(0.54, 0, 0);
-  const jacket = mergeGeometries([torso, armL, armR].map((g) => g.toNonIndexed()));
+const strip = (g: THREE.BufferGeometry) => {
+  const ng = g.index ? g.toNonIndexed() : g;
+  ng.deleteAttribute('uv');
+  return ng;
+};
 
-  const pants = paint(new THREE.BoxGeometry(0.36, 0.55, 0.26).translate(0, 0.45, 0), new THREE.Color('#25303d'));
-  const head = paint(new THREE.IcosahedronGeometry(0.16, 0).translate(0, 1.36, 0), new THREE.Color('#e9c3a0'));
-  const helmet = paint(new THREE.SphereGeometry(0.17, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.4, 0), new THREE.Color('#1b2233'));
-  const goggles = paint(new THREE.BoxGeometry(0.26, 0.07, 0.06).translate(0, 1.38, 0.14), new THREE.Color('#d6ae5b'));
-  const skiL = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(-0.12, 0.03, 0.1), new THREE.Color('#c8352e'));
-  const skiR = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(0.12, 0.03, 0.1), new THREE.Color('#c8352e'));
-  const detail = mergeGeometries([pants, head, helmet, goggles, skiL, skiR]);
-  return { jacket, detail };
+interface Pose {
+  jacket: THREE.BufferGeometry;
+  pants: THREE.BufferGeometry;
+  detail: THREE.BufferGeometry;
+}
+
+/** Standing skier: jacket (instance colour), pants + helmet (instance colour), fixed details. */
+function standingPose(): Pose {
+  const torso = new THREE.BoxGeometry(0.42, 0.5, 0.3).translate(0, 0.95, 0);
+  const armL = new THREE.BoxGeometry(0.12, 0.42, 0.14).translate(-0.27, 0.92, 0.05);
+  const armR = new THREE.BoxGeometry(0.12, 0.42, 0.14).translate(0.27, 0.92, 0.05);
+  const jacket = mergeGeometries([torso, armL, armR].map(strip));
+  const legs = new THREE.BoxGeometry(0.36, 0.55, 0.26).translate(0, 0.45, 0);
+  const helmet = new THREE.SphereGeometry(0.17, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.4, 0);
+  const pants = mergeGeometries([legs, helmet].map(strip));
+  const head = paint(new THREE.IcosahedronGeometry(0.16, 0).translate(0, 1.36, 0), '#e9c3a0');
+  const goggles = paint(new THREE.BoxGeometry(0.26, 0.07, 0.06).translate(0, 1.38, 0.14), '#d6ae5b');
+  const skiL = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(-0.12, 0.03, 0.1), '#c8352e');
+  const skiR = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(0.12, 0.03, 0.1), '#c8352e');
+  const poleL = paint(new THREE.BoxGeometry(0.03, 0.9, 0.03).translate(-0.34, 0.6, 0.15), '#2b3138');
+  const poleR = paint(new THREE.BoxGeometry(0.03, 0.9, 0.03).translate(0.34, 0.6, 0.15), '#2b3138');
+  const detail = mergeGeometries([head, goggles, skiL, skiR, poleL, poleR]);
+  return { jacket, pants, detail };
+}
+
+/** Seated rider on a chair (origin = seat surface). */
+function seatedPose(): Pose {
+  const torso = new THREE.BoxGeometry(0.42, 0.5, 0.28).translate(0, 0.33, -0.05);
+  const armL = new THREE.BoxGeometry(0.12, 0.36, 0.14).translate(-0.27, 0.3, 0.02);
+  const armR = new THREE.BoxGeometry(0.12, 0.36, 0.14).translate(0.27, 0.3, 0.02);
+  const jacket = mergeGeometries([torso, armL, armR].map(strip));
+  const thighs = new THREE.BoxGeometry(0.36, 0.16, 0.48).translate(0, 0.08, 0.2);
+  const shins = new THREE.BoxGeometry(0.32, 0.48, 0.15).translate(0, -0.14, 0.42);
+  const helmet = new THREE.SphereGeometry(0.17, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.78, -0.04);
+  const pants = mergeGeometries([thighs, shins, helmet].map(strip));
+  const head = paint(new THREE.IcosahedronGeometry(0.16, 0).translate(0, 0.74, -0.04), '#e9c3a0');
+  const goggles = paint(new THREE.BoxGeometry(0.26, 0.07, 0.06).translate(0, 0.76, 0.1), '#d6ae5b');
+  const skiL = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(-0.12, -0.4, 0.62), '#c8352e');
+  const skiR = paint(new THREE.BoxGeometry(0.09, 0.04, 1.5).translate(0.12, -0.4, 0.62), '#c8352e');
+  const detail = mergeGeometries([head, goggles, skiL, skiR]);
+  return { jacket, pants, detail };
+}
+
+class PoseMeshes {
+  readonly jacket: THREE.InstancedMesh;
+  readonly pants: THREE.InstancedMesh;
+  readonly detail: THREE.InstancedMesh;
+  count = 0;
+
+  constructor(pose: Pose, max: number, materials: { cloth: THREE.Material; detail: THREE.Material }) {
+    this.jacket = new THREE.InstancedMesh(pose.jacket, materials.cloth, max);
+    this.pants = new THREE.InstancedMesh(pose.pants, materials.cloth, max);
+    this.detail = new THREE.InstancedMesh(pose.detail, materials.detail, max);
+    for (const m of this.meshes) {
+      m.castShadow = true;
+      m.frustumCulled = false;
+      m.count = 0;
+    }
+  }
+
+  get meshes(): THREE.InstancedMesh[] {
+    return [this.jacket, this.pants, this.detail];
+  }
+
+  set(i: number, m: THREE.Matrix4, jacket: THREE.Color, pants: THREE.Color): void {
+    this.jacket.setMatrixAt(i, m);
+    this.pants.setMatrixAt(i, m);
+    this.detail.setMatrixAt(i, m);
+    this.jacket.setColorAt(i, jacket);
+    this.pants.setColorAt(i, pants);
+  }
+
+  commit(n: number): void {
+    this.count = n;
+    for (const mesh of this.meshes) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    for (const m of this.meshes) m.geometry.dispose();
+  }
 }
 
 export interface SkierParams {
   desiredAgents: number;
 }
 
+export interface SkierWorld {
+  tbar: LiftRig;
+  chair: LiftRig | null;
+  beginner: Piste;
+  blue: Piste | null;
+}
+
+const SKILLS = [
+  { base: 2.5, amp: 0.62, turn: 10 },
+  { base: 3.7, amp: 0.5, turn: 8 },
+  { base: 5.0, amp: 0.34, turn: 6 },
+];
+
 /**
- * Visual visitor agents: arrive from the car park, queue at the T-bar, ride
- * up, ski down the piste in carving turns and repeat or leave. Purely
- * cosmetic – the economy is computed by the simulation, the agent count is
- * derived from it.
+ * Visual visitor agents. They arrive from the car park or the village, queue
+ * at a lift, ride up, ski down in smooth carving turns and repeat or leave.
+ * Purely cosmetic – the economy is computed by the simulation; the visible
+ * number of guests is derived from it (scaled down for performance).
  */
 export class SkierSystem {
   readonly group = new THREE.Group();
   private agents: Agent[] = [];
-  private queue: Agent[] = [];
-  private jackets: THREE.InstancedMesh;
-  private details: THREE.InstancedMesh;
+  private queues = new Map<LiftRig, Agent[]>();
+  private standing: PoseMeshes;
+  private seated: PoseMeshes;
   private rand = mulberry32(99);
   private spawnTimer = 0;
   private desired = 10;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
-  private one = new THREE.Vector3(1.25, 1.25, 1.25);
+  private scale = new THREE.Vector3(1.25, 1.25, 1.25);
   private v2 = new THREE.Vector2();
   private tmp = new THREE.Vector3();
-  private queueBase: THREE.Vector3;
-  private pisteStart: THREE.Vector3;
-  private spawnPoint: THREE.Vector3;
-  private exitPoint: THREE.Vector3;
+  private catTrack: Polyline;
+  private lastStart = new Map<Piste, number>();
+  private world: SkierWorld;
+  private parkingSpawn = new THREE.Vector3(SPOTS.parking.x - 6, 0, SPOTS.parking.y + 2);
+  private villageSpawn = new THREE.Vector3(-38, 0, 44);
 
-  constructor(
-    private hf: HeightField,
-    private lift: LiftSystem,
-    private piste: Piste,
-    private maxAgents: number,
-  ) {
-    const { jacket, detail } = skierGeometries();
-    this.jackets = new THREE.InstancedMesh(jacket, new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.7 }), maxAgents);
-    this.details = new THREE.InstancedMesh(detail, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }), maxAgents);
-    this.jackets.castShadow = true;
-    this.details.castShadow = true;
-    this.jackets.frustumCulled = false;
-    this.details.frustumCulled = false;
-    this.group.add(this.jackets, this.details);
-
-    this.queueBase = new THREE.Vector3(LIFT_BOTTOM.x, 0, LIFT_BOTTOM.y).addScaledVector(lift.perp, 0.75);
-    this.pisteStart = piste.center.points[0].clone();
-    this.spawnPoint = new THREE.Vector3(SPOTS.parking.x - 6, 0, SPOTS.parking.y - 2);
-    this.exitPoint = new THREE.Vector3(SPOTS.talstation.x, 0, SPOTS.talstation.y + 2);
-    // pre-populate so the resort looks alive immediately
+  constructor(private hf: HeightField, world: SkierWorld, private maxAgents: number) {
+    this.world = world;
+    const cloth = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.7 });
+    const detail = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 });
+    this.standing = new PoseMeshes(standingPose(), maxAgents, { cloth, detail });
+    this.seated = new PoseMeshes(seatedPose(), maxAgents, { cloth, detail });
+    this.group.add(...this.standing.meshes, ...this.seated.meshes);
+    this.catTrack = new Polyline(CAT_TRACK.map(([x, z]) => new THREE.Vector3(x, hf.heightAt(x, z), z)));
+    this.queues.set(world.tbar, []);
     for (let i = 0; i < 12; i++) this.spawn(true);
+  }
+
+  /** Lifts and pistes change when facilities are built. */
+  setWorld(world: SkierWorld): void {
+    const removedChair = this.world.chair && this.world.chair !== world.chair ? this.world.chair : null;
+    const removedBlue = this.world.blue && this.world.blue !== world.blue ? this.world.blue : null;
+    this.world = world;
+    if (world.chair && !this.queues.has(world.chair)) this.queues.set(world.chair, []);
+    if (removedChair) {
+      // riders of a removed lift (only on reset) simply leave
+      this.queues.delete(removedChair);
+      for (const a of this.agents) if (a.lift === removedChair) this.sendHome(a);
+    }
+    if (removedBlue) for (const a of this.agents) if (a.piste === removedBlue || a.nextPiste === removedBlue) this.sendHome(a);
   }
 
   setParams(p: SkierParams): void {
@@ -120,44 +224,103 @@ export class SkierSystem {
   }
 
   get queueLength(): number {
-    return this.queue.length;
+    let n = 0;
+    for (const q of this.queues.values()) n += q.length;
+    return n;
+  }
+
+  get ridingChair(): number {
+    return this.agents.filter((a) => a.phase === 'ride' && a.lift === this.world.chair).length;
+  }
+
+  private sendHome(a: Agent): void {
+    if (a.carrier) a.carrier.riders = Math.max(0, a.carrier.riders - 1);
+    for (const q of this.queues.values()) {
+      const i = q.indexOf(a);
+      if (i >= 0) q.splice(i, 1);
+    }
+    a.carrier = null;
+    a.lift = null;
+    a.piste = null;
+    a.nextPiste = null;
+    a.phase = 'leave';
+    a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
   }
 
   private spawn(prePopulate = false): void {
     if (this.agents.length >= this.maxAgents) return;
     const r = this.rand;
+    const fromVillage = r() < 0.3;
+    const origin = fromVillage ? this.villageSpawn : this.parkingSpawn;
+    const skill = (r() < 0.4 ? 0 : r() < 0.7 ? 1 : 2) as Skill;
     const a: Agent = {
       phase: 'arrive',
-      pos: this.spawnPoint.clone().add(new THREE.Vector3((r() - 0.5) * 4, 0, (r() - 0.5) * 3)),
+      pos: origin.clone().add(new THREE.Vector3((r() - 0.5) * 5, 0, (r() - 0.5) * 4)),
       heading: 0,
       lean: 0,
-      speed: 2.6 + r() * 1.8,
+      skill,
+      baseSpeed: SKILLS[skill].base * (0.85 + r() * 0.3),
+      speed: 0,
       d: 0,
-      bar: -1,
       lateral: 0,
       turnPhase: r() * Math.PI * 2,
-      turnFreq: 1.1 + r() * 0.9,
-      turnAmp: 0.9 + r() * 1.3,
+      turnLength: SKILLS[skill].turn * (0.85 + r() * 0.3),
+      turnAmp: SKILLS[skill].amp * (0.8 + r() * 0.4),
+      lift: null,
+      carrier: null,
+      seat: 0,
+      piste: null,
       target: new THREE.Vector3(),
-      color: new THREE.Color(JACKETS[Math.floor(r() * JACKETS.length)]),
-      visible: true,
+      next: 'queue',
+      nextPiste: null,
+      jacket: new THREE.Color(JACKETS[Math.floor(r() * JACKETS.length)]),
+      pants: new THREE.Color(PANTS[Math.floor(r() * PANTS.length)]),
       wantsLeave: false,
+      exit: origin.clone(),
+      seated: false,
     };
+    a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
     if (prePopulate) {
-      // place some skiers directly on the piste
       a.phase = 'ski';
-      a.d = r() * this.piste.center.length;
+      a.piste = this.world.beginner;
+      a.d = r() * this.world.beginner.center.length;
+      a.speed = a.baseSpeed;
+    } else {
+      this.chooseLift(a);
     }
     this.agents.push(a);
   }
 
-  private queueSlot(i: number, out: THREE.Vector3): THREE.Vector3 {
-    // straight line first, then a snake
-    const dir = SPOTS.queueDir;
+  /** Picks the lift with the shortest expected wait (plus walking distance). */
+  private chooseLift(a: Agent): void {
+    let best: LiftRig = this.world.tbar;
+    let bestScore = Infinity;
+    for (const lift of [this.world.tbar, this.world.chair]) {
+      if (!lift) continue;
+      const queue = this.queues.get(lift) ?? [];
+      const rate = (lift.seats * lift.rope.speed) / Math.max(1, lift.rope.spacing());
+      const walk = Math.hypot(a.pos.x - lift.queueBase.x, a.pos.z - lift.queueBase.z) / 2.2;
+      const score = queue.length / Math.max(0.05, rate) + walk + this.rand() * 6;
+      if (score < bestScore) {
+        bestScore = score;
+        best = lift;
+      }
+    }
+    a.lift = best;
+    a.phase = a.phase === 'ski' ? 'arrive' : a.phase;
+  }
+
+  private queueSlot(lift: LiftRig, i: number, out: THREE.Vector3): THREE.Vector3 {
+    const dir = lift.queueDir;
     const row = Math.floor(i / 8);
     const col = i % 8;
-    const along = 1.2 + (row % 2 === 0 ? col : 7 - col) * 0.62;
-    out.set(this.queueBase.x + dir.x * along + this.lift.perp.x * row * 0.9, 0, this.queueBase.z + dir.y * along + this.lift.perp.z * row * 0.9);
+    const along = 1.0 + (row % 2 === 0 ? col : 7 - col) * 0.62;
+    out.set(
+      lift.queueBase.x + dir.x * along + lift.rowDir.x * row * 0.9,
+      0,
+      lift.queueBase.z + dir.y * along + lift.rowDir.z * row * 0.9,
+    );
+    out.y = this.hf.heightAt(out.x, out.z);
     return out;
   }
 
@@ -169,16 +332,36 @@ export class SkierSystem {
     const step = Math.min(dist, speed * dt);
     a.pos.x += (dx / dist) * step;
     a.pos.z += (dz / dist) * step;
-    a.heading = Math.atan2(dx, dz);
+    a.heading = turnTowards(a.heading, Math.atan2(dx, dz), dt * 8);
+    a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
     return dist - step < 0.08;
   }
 
+  /** After skiing (or arriving): next lift or go home. */
+  private afterRun(a: Agent): void {
+    if (a.wantsLeave) {
+      a.phase = 'leave';
+      return;
+    }
+    this.chooseLift(a);
+    a.phase = 'arrive';
+  }
+
+  private startPiste(a: Agent, piste: Piste): void {
+    a.piste = piste;
+    a.phase = 'wait';
+    a.d = 0;
+    a.lateral = (this.rand() - 0.5) * piste.halfWidthAt(0);
+    a.speed = 0.5;
+  }
+
   update(dt: number, time: number): void {
-    // spawning / leaving towards the desired population
+    const w = this.world;
+    // population follows the simulation
     this.spawnTimer -= dt;
     if (this.agents.length < this.desired && this.spawnTimer <= 0) {
       this.spawn();
-      this.spawnTimer = 0.35 + this.rand() * 0.4;
+      this.spawnTimer = 0.3 + this.rand() * 0.35;
     }
     let surplus = this.agents.length - this.desired;
     for (const a of this.agents) {
@@ -189,138 +372,209 @@ export class SkierSystem {
       }
     }
 
-    // boarding at the valley station
-    const crossings = this.lift.update(dt);
-    for (const bar of crossings) {
-      let riders = 0;
-      while (riders < 2 && this.queue.length > 0) {
-        const a = this.queue[0];
-        this.queueSlot(0, this.tmp);
-        if (Math.hypot(a.pos.x - this.tmp.x, a.pos.z - this.tmp.z) > 1.2) break;
-        this.queue.shift();
-        a.phase = 'ride';
-        a.bar = bar;
-        a.d = this.lift.barDistance(bar);
-        if (a.d > this.lift.up.length) a.d = 0;
-        a.lateral = riders === 0 ? -0.22 : 0.22;
-        this.lift.setOccupied(bar, true);
-        riders++;
+    // boarding at the valley stations
+    for (const lift of [w.tbar, w.chair]) {
+      if (!lift) continue;
+      const queue = this.queues.get(lift);
+      if (!queue) continue;
+      const crossed = lift.update(dt);
+      for (const carrier of crossed) {
+        let seat = 0;
+        while (seat < lift.seats && queue.length > 0) {
+          const a = queue[0];
+          this.queueSlot(lift, 0, this.tmp);
+          if (Math.hypot(a.pos.x - this.tmp.x, a.pos.z - this.tmp.z) > 1.4) break;
+          queue.shift();
+          a.phase = 'ride';
+          a.carrier = carrier;
+          a.seat = seat;
+          a.seated = lift.id === 'chairlift';
+          carrier.riders++;
+          seat++;
+        }
       }
     }
 
-    const liftSpeed = this.lift.speed;
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
       switch (a.phase) {
         case 'arrive': {
-          const slot = this.queueSlot(this.queue.length, this.tmp);
           if (a.wantsLeave) {
             a.phase = 'leave';
             break;
           }
+          const lift = a.lift ?? w.tbar;
+          const queue = this.queues.get(lift);
+          if (!queue) {
+            a.lift = w.tbar;
+            break;
+          }
+          const slot = this.queueSlot(lift, queue.length, this.tmp);
           if (this.walkTo(a, slot, dt, 2.2)) {
             a.phase = 'queue';
-            this.queue.push(a);
+            queue.push(a);
           }
           a.lean = 0;
           break;
         }
         case 'queue': {
-          const idx = this.queue.indexOf(a);
-          this.walkTo(a, this.queueSlot(Math.max(0, idx), this.tmp), dt, 1.2);
-          a.heading = this.lift.uphillYaw;
+          const lift = a.lift ?? w.tbar;
+          const queue = this.queues.get(lift) ?? [];
+          const idx = queue.indexOf(a);
+          this.walkTo(a, this.queueSlot(lift, Math.max(0, idx), this.tmp), dt, 1.2);
+          a.heading = turnTowards(a.heading, lift.rope.uphillYaw, dt * 6);
           break;
         }
         case 'ride': {
-          a.d += liftSpeed * dt;
-          this.lift.riderPosition(a.d, a.lateral, a.pos);
-          a.heading = this.lift.uphillYaw;
-          a.lean = -0.12;
-          if (a.d >= this.lift.up.length) {
-            this.lift.setOccupied(a.bar, false);
-            a.phase = 'toPiste';
+          const lift = a.lift;
+          const carrier = a.carrier;
+          if (!lift || !carrier) {
+            this.sendHome(a);
+            break;
+          }
+          a.heading = lift.riderTransform(carrier, a.seat, a.pos);
+          a.lean = a.seated ? 0 : -0.12;
+          if (carrier.s >= lift.rope.up.length - 0.3 && carrier.s < lift.rope.up.length + 1) {
+            carrier.riders = Math.max(0, carrier.riders - 1);
+            a.carrier = null;
+            a.seated = false;
+            a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
+            // where to next?
+            if (lift.id === 'tbar') {
+              a.target.copy(w.beginner.center.points[0]);
+              a.next = 'wait';
+              a.nextPiste = w.beginner;
+            } else if (w.blue) {
+              a.target.copy(w.blue.center.points[0]);
+              a.next = 'wait';
+              a.nextPiste = w.blue;
+            } else {
+              a.target.copy(this.catTrack.points[0]);
+              a.next = 'track';
+              a.nextPiste = w.beginner;
+            }
+            a.phase = 'walk';
           }
           break;
         }
-        case 'toPiste': {
-          if (this.walkTo(a, this.pisteStart, dt, 2.4)) {
+        case 'walk': {
+          if (this.walkTo(a, a.target, dt, 2.4)) {
+            if (a.next === 'track') {
+              a.phase = 'track';
+              a.d = 0;
+              a.speed = 2.5;
+            } else if (a.nextPiste) {
+              this.startPiste(a, a.nextPiste);
+            } else this.afterRun(a);
+          }
+          break;
+        }
+        case 'track': {
+          a.speed += (3.2 - a.speed) * Math.min(1, dt);
+          a.d += a.speed * dt;
+          const prevX = a.pos.x;
+          const prevZ = a.pos.z;
+          this.catTrack.at(a.d, a.pos);
+          a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z) + 0.1;
+          a.heading = turnTowards(a.heading, Math.atan2(a.pos.x - prevX, a.pos.z - prevZ), dt * 6);
+          a.lean = 0;
+          if (a.d >= this.catTrack.length) this.startPiste(a, w.beginner);
+          break;
+        }
+        case 'wait': {
+          // spacing at the start: one skier at a time sets off
+          const piste = a.piste ?? w.beginner;
+          const last = this.lastStart.get(piste) ?? -10;
+          const gap = piste === w.blue ? 0.7 : 0.9;
+          if (time - last > gap) {
+            this.lastStart.set(piste, time);
             a.phase = 'ski';
-            a.d = 0;
+          } else {
+            this.skiPosition(a, piste, 0);
           }
           break;
         }
         case 'ski': {
+          const piste = a.piste ?? w.beginner;
           const prevX = a.pos.x;
           const prevZ = a.pos.z;
-          // slower on the steep upper section, faster on the run-out
+          // speed follows the gradient, blue piste skiers ride faster
+          const slope = piste.slopeAt(a.d);
+          const blueBoost = piste === w.blue ? 1.2 : 1;
+          const target = a.baseSpeed * blueBoost * THREE.MathUtils.clamp(0.6 + slope * 1.6, 0.55, 1.6);
+          a.speed += (target - a.speed) * Math.min(1, dt * 0.9);
           a.d += a.speed * dt;
-          a.turnPhase += a.turnFreq * dt * 2;
-          const seg = this.piste.center.at(a.d, a.pos);
-          void seg;
-          const n = this.piste.normalAt(a.d, this.v2);
-          const fade = Math.min(1, a.d / 6, (this.piste.center.length - a.d) / 5);
-          const off = Math.sin(a.turnPhase) * a.turnAmp * Math.max(0, fade);
-          a.pos.x += n.x * off;
-          a.pos.z += n.y * off;
+          // turn phase advances with distance → consistent turn shapes
+          a.turnPhase += ((a.speed * dt) / a.turnLength) * Math.PI * 2;
+          this.skiPosition(a, piste, dt);
           const dx = a.pos.x - prevX;
           const dz = a.pos.z - prevZ;
-          if (dx * dx + dz * dz > 1e-6) a.heading = Math.atan2(dx, dz);
-          a.lean = -Math.cos(a.turnPhase) * 0.35 * fade;
-          if (a.d >= this.piste.center.length) {
-            a.phase = a.wantsLeave ? 'leave' : 'toQueue';
+          if (dx * dx + dz * dz > 1e-6) a.heading = turnTowards(a.heading, Math.atan2(dx, dz), dt * 10);
+          a.lean = -Math.cos(a.turnPhase) * 0.32 * Math.min(1, a.speed / 3);
+          if (a.d >= piste.center.length - 0.5) {
             a.lean = 0;
-          }
-          break;
-        }
-        case 'toQueue': {
-          const slot = this.queueSlot(this.queue.length, this.tmp);
-          if (this.walkTo(a, slot, dt, 2.0)) {
-            a.phase = 'queue';
-            this.queue.push(a);
+            a.piste = null;
+            a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
+            this.afterRun(a);
           }
           break;
         }
         case 'leave': {
-          if (this.walkTo(a, this.exitPoint, dt, 2.0)) {
+          if (this.walkTo(a, a.exit, dt, 2.0)) {
             this.agents.splice(i, 1);
             continue;
           }
           break;
         }
       }
-      if (a.phase !== 'ride' && a.phase !== 'ski') a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
-      else if (a.phase === 'ski') a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z) + 0.1;
     }
+    this.render(time);
+  }
 
-    // write instances
+  /** Position on the piste: centre line + smooth lateral carving offset. */
+  private skiPosition(a: Agent, piste: Piste, dt: number): void {
+    piste.center.at(a.d, a.pos);
+    const n = piste.normalAt(a.d, this.v2);
+    const half = piste.halfWidthAt(a.d) - 0.6;
+    const fade = Math.min(1, a.d / 5, (piste.center.length - a.d) / 5);
+    const targetLat = Math.sin(a.turnPhase) * a.turnAmp * half * Math.max(0, fade);
+    a.lateral += (targetLat - a.lateral) * Math.min(1, dt * 4 + (dt === 0 ? 0 : 0));
+    const lat = THREE.MathUtils.clamp(a.lateral, -half, half);
+    a.pos.x += n.x * lat;
+    a.pos.z += n.y * lat;
+    a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z) + 0.1;
+  }
+
+  private render(time: number): void {
     const bob = Math.sin(time * 6) * 0.02;
+    let ns = 0;
+    let nc = 0;
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i];
       this.e.set(0, a.heading, a.lean, 'YXZ');
       this.q.setFromEuler(this.e);
       this.tmp.copy(a.pos);
       if (a.phase === 'queue' || a.phase === 'arrive') this.tmp.y += bob * (i % 2);
-      this.m.compose(this.tmp, this.q, this.one);
-      this.jackets.setMatrixAt(i, this.m);
-      this.details.setMatrixAt(i, this.m);
-      this.jackets.setColorAt(i, a.color);
+      this.m.compose(this.tmp, this.q, this.scale);
+      if (a.seated && a.phase === 'ride') this.seated.set(nc++, this.m, a.jacket, a.pants);
+      else this.standing.set(ns++, this.m, a.jacket, a.pants);
     }
-    this.jackets.count = this.agents.length;
-    this.details.count = this.agents.length;
-    this.jackets.instanceMatrix.needsUpdate = true;
-    this.details.instanceMatrix.needsUpdate = true;
-    if (this.jackets.instanceColor) this.jackets.instanceColor.needsUpdate = true;
-  }
-
-  /** Lift reconfiguration invalidates bar indices – riders keep moving freely. */
-  onLiftReconfigured(): void {
-    for (const a of this.agents) if (a.phase === 'ride') a.bar = -1;
+    this.standing.commit(ns);
+    this.seated.commit(nc);
   }
 
   dispose(): void {
-    this.jackets.geometry.dispose();
-    this.details.geometry.dispose();
-    (this.jackets.material as THREE.Material).dispose();
-    (this.details.material as THREE.Material).dispose();
+    this.standing.dispose();
+    this.seated.dispose();
+    const mats = new Set<THREE.Material>();
+    for (const m of [...this.standing.meshes, ...this.seated.meshes]) mats.add(m.material as THREE.Material);
+    mats.forEach((m) => m.dispose());
   }
+}
+
+function turnTowards(current: number, target: number, rate: number): number {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * Math.min(1, rate);
 }

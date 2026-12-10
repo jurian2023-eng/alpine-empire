@@ -64,7 +64,7 @@ describe('upgrades', () => {
   it('every upgrade has a visible economic effect', () => {
     const s = { ...createInitialState(NOW), money: 1e9 };
     // unlock everything one level so previews are meaningful
-    const unlocked = { ...s, upgrades: { ...s.upgrades, lift_capacity: 2, piste_grooming: 1, marketing: 1 } };
+    const unlocked = { ...s, upgrades: { ...s.upgrades, lift_capacity: 3, piste_grooming: 1, marketing: 1, chairlift: 1 } };
     const effects: Record<UpgradeId, (p: ReturnType<typeof previewUpgrade>) => boolean> = {
       lift_capacity: (p) => p.after.liftCapacity > p.before.liftCapacity,
       piste_grooming: (p) => p.after.satisfaction > p.before.satisfaction,
@@ -73,6 +73,8 @@ describe('upgrades', () => {
       kiosk: (p) => p.after.revenuePerVisitor > p.before.revenuePerVisitor,
       marketing: (p) => p.after.demand > p.before.demand,
       parking: (p) => p.after.parkingCapacity > p.before.parkingCapacity,
+      chairlift: (p) => p.after.liftCapacity > p.before.liftCapacity,
+      blue_piste: (p) => p.after.demand > p.before.demand && p.after.ticketPrice > p.before.ticketPrice,
     };
     for (const id of UPGRADE_IDS) {
       expect(effects[id](previewUpgrade(unlocked, id)), id).toBe(true);

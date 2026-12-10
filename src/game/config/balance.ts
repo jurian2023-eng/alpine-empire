@@ -14,6 +14,20 @@ export const BALANCE = {
   reputationDemandScale: 0.9,
 
   liftBaseCapacity: 420,
+  /** Capacity of the chairlift once built (level 1); expansions add effectPerLevel. */
+  chairliftBaseCapacity: 1100,
+  chairlift: {
+    /** A modern chairlift makes the resort more attractive (once built). */
+    demandBonus: 0.12,
+    /** Comfort: seated ride instead of a T-bar (once built). */
+    satisfaction: 0.03,
+  },
+  bluePiste: {
+    /** Satisfaction bonus per level – less crowding, more variety. */
+    satisfactionPerLevel: 0.035,
+    /** Ticket price bonus per level (larger ski area). */
+    ticketPerLevel: 3,
+  },
   parkingBaseCapacity: 700,
 
   ticketBasePrice: 28,

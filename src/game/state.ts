@@ -1,7 +1,8 @@
 import { BALANCE } from './config/balance';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
 
-export const SAVE_VERSION = 1;
+/** Save schema version – see save/migrations.ts for the history. */
+export const SAVE_VERSION = 2;
 
 export function emptyUpgrades(): UpgradeLevels {
   const levels = {} as UpgradeLevels;

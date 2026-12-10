@@ -6,7 +6,8 @@ import { SAVE_VERSION } from '../state';
  *
  * Version history:
  *  0 – pre-release prototype format (money/levels at top level, no stats)
- *  1 – Phase 01 format (GameState in envelope)
+ *  1 – Phase 01 format (GameState in envelope, 7 upgrades)
+ *  2 – Phase 02: new facilities `chairlift` and `blue_piste` (start unbuilt)
  */
 type RawState = Record<string, unknown>;
 
@@ -18,6 +19,16 @@ export const MIGRATIONS: Record<number, (raw: RawState) => RawState> = {
       ...rest,
       upgrades: (raw.upgrades as unknown) ?? levels ?? {},
       version: 1,
+    };
+  },
+  1: (raw) => {
+    // Phase 02 adds two facilities. Existing resorts start without them; all
+    // Phase 01 levels, money and statistics are kept unchanged.
+    const upgrades = raw.upgrades && typeof raw.upgrades === 'object' ? (raw.upgrades as Record<string, unknown>) : {};
+    return {
+      ...raw,
+      upgrades: { ...upgrades, chairlift: 0, blue_piste: 0 },
+      version: 2,
     };
   },
 };

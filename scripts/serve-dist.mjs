@@ -5,7 +5,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = process.env.DIST_DIR
+  ? (process.env.DIST_DIR.endsWith('/') ? process.env.DIST_DIR : process.env.DIST_DIR + '/')
+  : fileURLToPath(new URL('../dist/', import.meta.url));
 const base = process.env.BASE_PATH ?? '/alpine-empire/';
 const port = Number(process.env.PORT ?? 4174);
 const types = {

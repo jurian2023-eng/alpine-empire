@@ -4,6 +4,7 @@ import { NavBar } from './ui/components/NavBar';
 import { ResortStatus } from './ui/components/ResortStatus';
 import { ErrorScreen, IntroDialog, LoadingScreen, OfflineReportDialog, SuspendedOverlay, TitleScreen } from './ui/components/Screens';
 import { Toasts } from './ui/components/Toasts';
+import { FacilitySheet } from './ui/components/FacilitySheet';
 import { Icon } from './ui/components/Icon';
 import { gameController } from './app/gameController';
 import { BuildPanel } from './ui/panels/BuildPanel';
@@ -18,6 +19,7 @@ export function App() {
   const panel = useAppStore((s) => s.panel);
   const suspended = useAppStore((s) => s.suspended);
   const hasReport = useAppStore((s) => s.offlineReport !== null);
+  const hasSelection = useAppStore((s) => s.selectedFacility !== null);
   const playing = phase === 'playing';
 
   return (
@@ -27,7 +29,7 @@ export function App() {
         <>
           <Hud />
           {panel === 'resort' ? (
-            <ResortStatus />
+            hasSelection ? <FacilitySheet /> : <ResortStatus />
           ) : (
             <aside className="panel" aria-label={PANEL_TITLES[panel]} data-testid="panel">
               <div className="panel__head">

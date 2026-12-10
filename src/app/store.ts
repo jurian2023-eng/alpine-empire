@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { computeEconomy } from '../game/economy';
 import type { OfflineResult } from '../game/offline';
 import { createInitialState } from '../game/state';
+import type { FacilityId } from '../game/facilities';
 import type { Economy, GameState } from '../game/types';
 import type { Settings } from './settings';
 import { defaultSettings } from './settings';
@@ -9,6 +10,7 @@ import { defaultSettings } from './settings';
 export type AppPhase = 'loading' | 'title' | 'intro' | 'playing' | 'error';
 export type PanelId = 'resort' | 'build' | 'finance' | 'settings';
 export type RenderMode = '3d' | '2d';
+export type CameraView = 'overview' | 'village' | 'lift' | 'chairlift';
 
 export interface Toast {
   id: number;
@@ -34,6 +36,16 @@ export interface AppState {
   toasts: Toast[];
   /** Increments on every purchase – lets the renderer play feedback effects. */
   purchaseFx: { id: string; n: number } | null;
+  /** Facility whose info sheet is open (tapped in the world or opened from a menu). */
+  selectedFacility: FacilityId | null;
+  /** Active preset camera view; null after the player moved the camera freely. */
+  cameraView: CameraView | null;
+  /** Bumps when the UI requests a camera move (renderer follows). */
+  cameraRequest: { view: CameraView; n: number } | null;
+  /** Bumps when the UI wants the camera to frame a facility. */
+  focusRequest: { id: FacilityId; n: number } | null;
+  /** A new app version is waiting (service worker) – offer a reload. */
+  updateAvailable: boolean;
 }
 
 const initialGame = createInitialState(Date.now());
@@ -54,6 +66,11 @@ export const useAppStore = create<AppState>(() => ({
   saveError: null,
   toasts: [],
   purchaseFx: null,
+  selectedFacility: null,
+  cameraView: 'overview',
+  cameraRequest: null,
+  focusRequest: null,
+  updateAvailable: false,
 }));
 
 let toastId = 0;

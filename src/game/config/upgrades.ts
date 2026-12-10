@@ -2,6 +2,13 @@ import type { UpgradeId } from '../types';
 
 export type UpgradeCategory = 'infrastructure' | 'operations' | 'business';
 
+/**
+ * 'upgrade'  – improves something that already exists (level 0 = basic state).
+ * 'facility' – a new installation; level 0 means "not built yet", level 1 is
+ *              the construction, higher levels are expansions.
+ */
+export type UpgradeKind = 'upgrade' | 'facility';
+
 export interface UpgradeRequirement {
   id: UpgradeId;
   level: number;
@@ -14,6 +21,7 @@ export interface UpgradeDefinition {
   tagline: string;
   description: string;
   category: UpgradeCategory;
+  kind: UpgradeKind;
   baseCost: number;
   costGrowth: number;
   maxLevel: number;
@@ -33,6 +41,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Zusätzliche Bügel und ein stärkerer Antrieb erhöhen die Förderleistung. Ist der Lift der Engpass, kommen sofort mehr Gäste auf die Piste.',
     category: 'infrastructure',
+    kind: 'upgrade',
     baseCost: 450,
     costGrowth: 1.62,
     maxLevel: 10,
@@ -47,6 +56,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Eine Pistenraupe präpariert die Anfängerpiste. Bessere Pisten steigern Zufriedenheit, Ausgaben pro Gast und langfristig die Reputation.',
     category: 'operations',
+    kind: 'upgrade',
     baseCost: 300,
     costGrowth: 1.55,
     maxLevel: 8,
@@ -61,6 +71,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Technische Beschneiung hebt die Schneehöhe an. Mehr Schnee bedeutet bessere Pistenqualität und konstante Nachfrage.',
     category: 'infrastructure',
+    kind: 'upgrade',
     baseCost: 700,
     costGrowth: 1.6,
     maxLevel: 8,
@@ -76,6 +87,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Eine moderne Kasse mit attraktiven Tageskarten erlaubt einen höheren Ticketpreis. Leicht sinkende Zufriedenheit pro Stufe.',
     category: 'business',
+    kind: 'upgrade',
     baseCost: 550,
     costGrowth: 1.7,
     maxLevel: 10,
@@ -90,6 +102,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Ein Kiosk verkauft Getränke und Snacks. Jede Stufe erhöht die Ausgaben pro Besucher und steigert die Zufriedenheit leicht.',
     category: 'business',
+    kind: 'upgrade',
     baseCost: 900,
     costGrowth: 1.6,
     maxLevel: 10,
@@ -105,6 +118,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Werbekampagnen steigern die Nachfrage. Achtung: Ohne genügend Kapazität entstehen Warteschlangen und die Zufriedenheit sinkt.',
     category: 'business',
+    kind: 'upgrade',
     baseCost: 800,
     costGrowth: 1.65,
     maxLevel: 10,
@@ -120,6 +134,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     description:
       'Zusätzliche Parkfelder erhöhen die Zahl der Gäste, die pro Stunde anreisen können.',
     category: 'infrastructure',
+    kind: 'upgrade',
     baseCost: 1200,
     costGrowth: 1.65,
     maxLevel: 10,
@@ -127,6 +142,38 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     effectPerLevel: 0.45,
     upkeepPerLevel: 35,
     icon: 'parking',
+  },
+  chairlift: {
+    id: 'chairlift',
+    name: '4er-Sesselbahn Schwarzgrat',
+    tagline: 'Die erste grosse Investition',
+    description:
+      'Eine kuppelbare Vierersesselbahn vom Tal auf die Schulter des Schwarzgrats. Sie befördert zusätzlich zum Schlepplift Gäste bergwärts – jeder Gast wird nur einmal gezählt. Oben führt ein Ziehweg zur Anfängerpiste; die blaue Piste kann danach gebaut werden. Ausbaustufen fügen weitere Sessel hinzu.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 9500,
+    costGrowth: 2.15,
+    maxLevel: 5,
+    requires: { id: 'lift_capacity', level: 3 },
+    effectPerLevel: 380, // additional capacity per expansion level (see economy)
+    upkeepPerLevel: 210,
+    icon: 'chairlift',
+  },
+  blue_piste: {
+    id: 'blue_piste',
+    name: 'Blaue Piste Schwarzgrat',
+    tagline: 'Mehr Abwechslung am Berg',
+    description:
+      'Eine leichte, blau markierte Piste von der Bergstation der Sesselbahn ins Tal – ideal für Familien und Wiedereinsteiger. Ein grösseres Pistenangebot lockt mehr Gäste an, rechtfertigt einen höheren Tageskartenpreis und verteilt die Skifahrer. Ausbaustufen verbreitern und beschneien die Piste.',
+    category: 'operations',
+    kind: 'facility',
+    baseCost: 8000,
+    costGrowth: 2.6,
+    maxLevel: 3,
+    requires: { id: 'chairlift', level: 1 },
+    effectPerLevel: 0.13, // demand bonus per level (see economy)
+    upkeepPerLevel: 140,
+    icon: 'piste',
   },
 };
 
@@ -138,4 +185,6 @@ export const UPGRADE_ORDER: UpgradeId[] = [
   'kiosk',
   'marketing',
   'parking',
+  'chairlift',
+  'blue_piste',
 ];
