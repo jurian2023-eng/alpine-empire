@@ -39,7 +39,12 @@ export default defineConfig({
         // WebKit here is Playwright's Linux WebKit build – not Safari on iOS.
         { name: 'webkit-iphone', use: { ...devices['iPhone 13'] } },
         { name: 'webkit-ipad', use: { ...devices['iPad (gen 7)'] } },
-        { name: 'firefox', use: { browserName: 'firefox', viewport: { width: 1366, height: 820 } } },
+        {
+          name: 'firefox',
+          // Live runs in the cloud container: Playwright's Firefox does not trust the
+          // container's TLS-inspecting proxy (own certificate store) – not a site issue.
+          use: { browserName: 'firefox', viewport: { width: 1366, height: 820 }, ignoreHTTPSErrors: !!LIVE_URL },
+        },
       ]
     : [
         { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 820 } } },

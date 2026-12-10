@@ -2,6 +2,15 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.2.1-alpha] – 2026-12-10 – Phase 02.1: Patch nach Live-Prüfung
+
+### Behoben
+- **WebKit/Safari: Seite lud beim ersten Besuch gelegentlich von selbst neu.** Die Live-Prüfung hat das in 2 von 12 bzw. 2 von 16 Erstbesuchen nachgewiesen. Ursache: WebKit meldet den Zustand `installed` des allerersten Service Workers manchmal erst, wenn dieser die Seite schon steuert. Die Erstinstallation galt dadurch als «Update», und der Update-Neustart wurde ausgelöst. Jetzt gilt eine Installation nur als Update, wenn die Seite beim Auffinden des neuen Workers bereits gesteuert war, und die Seite lädt nur neu, wenn der Spieler auf «Aktualisieren» getippt hat.
+
+### Tests
+- `tests/e2e/live.spec.ts`: Prüfung der veröffentlichten Version (Ressourcen, Manifest, kein Neuladen beim Erstbesuch, Offline-Start bei komplett gekapptem Netz). Aufruf: `LIVE_URL=… npx playwright test`.
+- `scripts/serve-dist.mjs`: Test-Hook `DELAY_MS` für langsame Netze.
+
 ## [0.2.0-alpha] – 2026-12-10 – Phase 02.1: Alpha-Veröffentlichung
 Erste öffentliche Test-Alpha auf GitHub Pages: https://jurian2023-eng.github.io/alpine-empire/
 

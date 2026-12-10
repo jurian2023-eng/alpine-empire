@@ -10,6 +10,8 @@ import { useAppStore } from './store';
  */
 let waiting: ServiceWorker | null = null;
 let reloading = false;
+/** Set only by applyUpdate(): the page never reloads on its own. */
+let updateRequested = false;
 
 function markWaiting(worker: ServiceWorker | null): void {
   if (!worker) return;
@@ -23,9 +25,11 @@ export function registerServiceWorker(): void {
   // Service workers require a secure context (https or localhost).
   if (!window.isSecureContext) return;
 
-  // The update is applied by the new worker taking control – reload once.
+  // The update is applied by the new worker taking control – reload once,
+  // and only after the player asked for it (the first install also fires
+  // controllerchange via clients.claim()).
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading || !waiting) return;
+    if (reloading || !updateRequested) return;
     reloading = true;
     window.location.reload();
   });
@@ -38,9 +42,13 @@ export function registerServiceWorker(): void {
       reg.addEventListener('updatefound', () => {
         const worker = reg.installing;
         if (!worker) return;
+        // Only an *update* needs the hint: a page was already controlled when
+        // the new worker appeared. Checked here, not at 'installed' – WebKit may
+        // report the first worker as controller by then (clients.claim race).
+        const isUpdate = navigator.serviceWorker.controller !== null;
+        if (!isUpdate) return;
         worker.addEventListener('statechange', () => {
-          // only an *update* (a controller exists) needs the hint; the first install just works offline next time
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) markWaiting(worker);
+          if (worker.state === 'installed') markWaiting(worker);
         });
       });
       const check = () => {
@@ -61,6 +69,7 @@ export function registerServiceWorker(): void {
  */
 export function applyUpdate(): boolean {
   if (!waiting) return false;
+  updateRequested = true;
   waiting.postMessage({ type: 'SKIP_WAITING' });
   return true;
 }

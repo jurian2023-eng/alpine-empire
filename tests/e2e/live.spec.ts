@@ -22,6 +22,10 @@ test.describe('published build', () => {
       if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`);
     });
     page.on('pageerror', (e) => errors.push(e.message));
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations++;
+    });
     const response = await page.goto('./');
     expect(response?.status()).toBe(200);
     await page.getByTestId('start-game').click();
@@ -33,6 +37,10 @@ test.describe('published build', () => {
       return href ? ((await (await fetch(href)).json()) as { start_url: string; scope: string; display: string }) : null;
     });
     expect(manifest).toMatchObject({ start_url: './', scope: './' });
+    // first visit: the service worker installs silently – no update hint, no reload
+    await page.waitForTimeout(4000);
+    await expect(page.getByTestId('update-banner')).toHaveCount(0);
+    expect(navigations).toBe(1);
     expect(failed, failed.join('\n')).toEqual([]);
     expect(errors, errors.join('\n')).toEqual([]);
   });

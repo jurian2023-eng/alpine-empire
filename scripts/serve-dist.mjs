@@ -42,6 +42,9 @@ createServer(async (req, res) => {
       const rev = /(?:^|;\s*)ae_sw_rev=(\w+)/.exec(req.headers.cookie ?? '')?.[1];
       if (rev) body = Buffer.from(body.toString('utf8').replace(/const VERSION = '([^']*)';/, `const VERSION = '$1-rev${rev}';`));
     }
+    // Test hook: DELAY_MS=n delays every response by up to n ms (slow mobile network).
+    const delay = Number(process.env.DELAY_MS ?? 0);
+    if (delay > 0) await new Promise((r) => setTimeout(r, Math.random() * delay));
     // GitHub Pages sends max-age=600; mimic it except for sw.js (registered with updateViaCache: 'none')
     res.writeHead(200, {
       'content-type': types[extname(target)] ?? 'application/octet-stream',
