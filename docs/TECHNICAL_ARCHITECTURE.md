@@ -53,6 +53,14 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - Wetter (Naturschnee) ist eine deterministische Funktion der Simulationszeit `simTime` → Offline-Ergebnis ist reproduzierbar.
 - Live-Takt: `setInterval` 250 ms, rechnet immer bis `Date.now()` nach (keine Drift, kein Verlust bei gedrosselten Timern).
 
+### Phase 03 – Wirtschaftsanalyse
+- `economy.ts` rechnet den Gästefluss je Gästegruppe (`config/guests.ts`): Nachfrage → Wartezeit-Abschreckung (gedämpfter Fixpunkt) → Parkplatz → Lift.
+- `computeEconomy(state, mods)` akzeptiert `EconomyModifiers` (Nachfrage, Liftkapazität, Zufriedenheit, Kosten). Das ist die Andockstelle für künftiges Personal und Manager; heute immer `NO_MODIFIERS`.
+- `analysis.ts` (rein) berechnet Prognosen: `forecastUpgrade` und `forecastPrice` im **eingeschwungenen Zustand** (Ruf am Fixpunkt, Durchschnittsschnee), mit LRU-Cache. Dazu kommen `recommendUpgrade`, `findEnabler` («lohnt sich nach …») und `investmentOverview`.
+- `history.ts`: Verlauf in 15-Min.-Proben (max. 96) und Tagen (max. 14), ausgerichtet auf `simTime`. Er wird in `stepMutable` aufgezeichnet und ist deshalb online und offline identisch.
+- `progression.ts` + `config/progression.ts`: Ausbaustufen des Gebiets mit Zielen.
+- UI-Erklärtexte (`ui/explain.ts`) lesen nur diese Prognosen. Zahlen und Begründung stammen also aus derselben Rechnung.
+
 ## 4. Offline-Fortschritt & Doppel-Gutschrift-Schutz
 
 - Einziger Anker: `state.lastTickAt` (Wanduhr-Zeitstempel bis zu dem simuliert wurde).
@@ -66,7 +74,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 ```jsonc
 {
   "format": "alpine-empire-save",
-  "version": 2,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2)
+  "version": 3,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3)
   "appVersion": "0.2.0",
   "savedAt": 1765360000000,
   "sessionId": "s-…",
@@ -79,6 +87,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - Laden: Haupt → bei Fehler Backup (+ Hinweis) → sonst neues Spiel mit Hinweis. Ein Spielstand einer **neueren** Version wird nie überschrieben (Fehlerbildschirm).
 - `normalizeState()` validiert jedes Feld, klemmt Werte und ergänzt fehlende Felder.
 - Migrationen: `MIGRATIONS[n]` hebt Rohdaten von Version n auf n+1. **Phase 02:** v1 → v2 ergänzt `chairlift = 0` und `blue_piste = 0`. Ein Phase-01-Spielstand lädt mit allen Werten; beim nächsten Speichern wird er als v2 geschrieben, der v1-Stand bleibt als Backup (Unit-Test mit echtem Phase-01-Envelope, E2E-Test).
+- **Phase 03:** v2 → v3 ergänzt `pricing.ticketFactor = 1` und `history = null` (wird leer angelegt). `normalizeState()` klemmt den Preisfaktor und verwirft defekte Verlaufseinträge. Echte 0.2.1-alpha-Spielstände (lokal gespeichert und Export) liegen in `tests/fixtures/` und werden in Unit- und E2E-Tests migriert.
 - **Speicher voll** (`QuotaExceededError`): Zuerst wird das Backup geopfert, damit der aktuelle Stand passt; gelingt auch das nicht, erscheint eine klare Meldung mit Export-Empfehlung, und der Fehler wird protokolliert. Nach dem ersten erfolgreichen Speichern wird `navigator.storage.persist()` angefragt (Schutz vor automatischer Löschung, sofern der Browser zustimmt).
 
 ## 6. Rendering (Phase 02 – «Alpine World»)
@@ -120,19 +129,24 @@ src/
   main.tsx, App.tsx
   app/        gameController.ts, store.ts, settings.ts, pwa.ts, diagnostics.ts
   game/       types.ts, state.ts, economy.ts, simulation.ts, offline.ts,
-              upgrades.ts, facilities.ts, format.ts, config/{balance,upgrades}.ts,
+              upgrades.ts, facilities.ts, format.ts, analysis.ts, history.ts,
+              progression.ts, operations.ts,
+              config/{balance,upgrades,guests,progression}.ts,
               save/{saveSystem,migrations,storage}.ts
   shared/     timeOfDay.ts
   render/     GameRenderer.ts, camera.ts, daylight.ts, heightfield.ts, layout.ts,
               noise.ts, path.ts, ropeway.ts, lifts.ts, piste.ts, skiers.ts,
               vehicles.ts, village.ts, structures.ts, scenery.ts, effects.ts,
               materials.ts, merge.ts, parts.ts, quality.ts
-  ui/         components/ (u. a. FacilitySheet), panels/, world/, metrics.ts, styles/app.css
+  ui/         components/ (u. a. FacilitySheet, Chart), panels/, world/, metrics.ts, explain.ts, styles/app.css
 pwa/          sw.template.js
 tests/
-  unit/       economy, simulation, upgrades, facilities, offline, save, format, balance, robustness
-  e2e/        game.spec.ts (Phase-01-Regression), phase02.spec.ts, helpers.ts
-scripts/      serve-dist.mjs, capture-screenshots.mjs
+  unit/       economy, simulation, upgrades, facilities, offline, save, format, balance, robustness,
+              guests, analysis, history, progression, migration-021, offline-periods, longterm
+  fixtures/   echte 0.2.1-alpha-Spielstände
+  support/    strategies.ts (Langzeit-Strategien)
+  e2e/        game.spec.ts (Phase-01-Regression), phase02.spec.ts, phase03.spec.ts, live.spec.ts, helpers.ts
+scripts/      serve-dist.mjs, capture-screenshots.mjs, capture-ui-phase03.mjs
 public/       icon.svg, icon-192/512.png, icon-maskable-512.png, apple-touch-icon.png, manifest.webmanifest
 docs/         Projektdokumentation
 ```

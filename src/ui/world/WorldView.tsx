@@ -92,12 +92,29 @@ function ThreeWorld() {
           renderer.sync({ upgrades: s.game.upgrades, economy: s.economy, snowDepth: s.game.snowDepth });
         };
         sync();
+        // phone portrait: the bottom panel covers part of the world → shift the view above it
+        const measureInset = () => {
+          const host = containerRef.current;
+          const panel = document.querySelector<HTMLElement>('[data-testid="panel"]');
+          if (!host || !panel) return renderer.setBottomInset(0);
+          const c = host.getBoundingClientRect();
+          const r = panel.getBoundingClientRect();
+          renderer.setBottomInset(r.width >= c.width * 0.6 ? Math.max(0, c.bottom - r.top) : 0);
+        };
+        const insetTimers: number[] = [];
+        const scheduleInset = () => {
+          insetTimers.splice(0).forEach((t) => window.clearTimeout(t));
+          for (const ms of [0, 120, 320, 600]) insetTimers.push(window.setTimeout(measureInset, ms));
+        };
+        scheduleInset();
+        window.addEventListener('resize', scheduleInset);
         const initial = useAppStore.getState();
         renderer.setSelected(initial.selectedFacility);
         let lastFx = initial.purchaseFx?.n ?? 0;
         let lastCam = initial.cameraRequest?.n ?? 0;
         let lastFocus = initial.focusRequest?.n ?? 0;
-        unsubscribe = useAppStore.subscribe((s, prev) => {
+        const unsubStore = useAppStore.subscribe((s, prev) => {
+          if (s.panel !== prev.panel || s.panelExpanded !== prev.panelExpanded) scheduleInset();
           if (s.game !== prev.game || s.economy !== prev.economy) sync();
           if (s.settings !== prev.settings) {
             renderer.setEffects({ snowEffects: s.settings.snowEffects, batterySaver: s.settings.batterySaver, dayNight: s.settings.dayNight });
@@ -116,6 +133,11 @@ function ThreeWorld() {
             renderer.focusSelected();
           }
         });
+        unsubscribe = () => {
+          unsubStore();
+          window.removeEventListener('resize', scheduleInset);
+          insetTimers.forEach((t) => window.clearTimeout(t));
+        };
         setReady(true);
       })
       .catch((err) => {

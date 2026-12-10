@@ -46,6 +46,8 @@ export interface AppState {
   focusRequest: { id: FacilityId; n: number } | null;
   /** A new app version is waiting (service worker) – offer a reload. */
   updateAvailable: boolean;
+  /** Phones: management panel at full height instead of the compact half. */
+  panelExpanded: boolean;
 }
 
 const initialGame = createInitialState(Date.now());
@@ -71,6 +73,7 @@ export const useAppStore = create<AppState>(() => ({
   cameraRequest: null,
   focusRequest: null,
   updateAvailable: false,
+  panelExpanded: false,
 }));
 
 let toastId = 0;

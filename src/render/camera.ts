@@ -93,8 +93,10 @@ export class CameraRig {
   }
 
   private distanceFor(view: ViewDef): number {
-    // keep the framed width on narrow (portrait) screens
-    const factor = this.aspect >= 1.4 ? 1 : Math.min(2.1, 1.4 / Math.max(0.4, this.aspect));
+    // Narrow (portrait) screens: move back a little, but frame the resort
+    // itself rather than the whole panorama – otherwise buildings and lifts
+    // become tiny on phones (iPhone finding). Pinch-zoom still shows more.
+    const factor = this.aspect >= 1.4 ? 1 : Math.min(1.45, Math.sqrt(1.4 / Math.max(0.4, this.aspect)));
     return Math.min(this.controls.maxDistance, view.distance * factor);
   }
 

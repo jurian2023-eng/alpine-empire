@@ -218,7 +218,10 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
 
   const carShare = demand > 0 ? demands.reduce((s, d, k) => s + d * SEGMENTS[SEGMENT_IDS[k]].carShare, 0) / demand : 0.7;
   const carGuestsPerHour = visitorsBy.reduce((s, v, k) => s + v * SEGMENTS[SEGMENT_IDS[k]].carShare, 0);
-  const capacity = Math.min(lift, carShare > 0 ? parking / carShare : Infinity);
+  // Guests by bus/train never need a parking spot: the parking lot limits
+  // only the car guests of today's mix.
+  const nonCarDemand = demands.reduce((s, d, k) => s + d * (1 - SEGMENTS[SEGMENT_IDS[k]].carShare), 0);
+  const capacity = Math.min(lift, parking + nonCarDemand);
 
   // The bottleneck is the stage that turns away the most guests. Small losses
   // (< 2 % of the potential) do not count: then demand is the limit.

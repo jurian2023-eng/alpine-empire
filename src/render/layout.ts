@@ -336,13 +336,13 @@ interface Peak {
 
 /** Named summits: Gletscherhorn (left), Arvenhorn (centre), Schwarzgrat (right). */
 export const PEAKS: Peak[] = [
-  { x: -96, z: -98, h: 108, r: 92 }, // Gletscherhorn
-  { x: -6, z: -104, h: 92, r: 80 }, // Arvenhorn
-  { x: 88, z: -96, h: 84, r: 76 }, // Schwarzgrat
-  { x: 160, z: -40, h: 64, r: 64 },
-  { x: -168, z: -30, h: 70, r: 66 },
-  { x: 40, z: -165, h: 120, r: 80 },
-  { x: -50, z: -170, h: 132, r: 85 },
+  { x: -96, z: -98, h: 100, r: 100 }, // Gletscherhorn
+  { x: -6, z: -104, h: 86, r: 88 }, // Arvenhorn
+  { x: 88, z: -96, h: 80, r: 84 }, // Schwarzgrat
+  { x: 160, z: -40, h: 60, r: 70 },
+  { x: -168, z: -30, h: 66, r: 72 },
+  { x: 40, z: -165, h: 112, r: 90 },
+  { x: -50, z: -170, h: 122, r: 95 },
 ];
 
 /** Ridges between peaks: [peakA, peakB, saddle depth]. */
@@ -383,9 +383,17 @@ function peakShape(x: number, z: number, p: Peak): number {
   const phase = (p.x * 0.37 + p.z * 0.11) % (Math.PI * 2);
   const ang = Math.atan2(dz, dx) + phase;
   const arete = Math.pow(Math.abs(Math.cos(1.5 * ang)), 4);
-  const d = dist / (p.r * (0.7 + 0.42 * arete));
-  if (d >= 1) return 0;
-  return p.h * Math.pow(1 - d, 1.7);
+  const d0 = dist / (p.r * (0.86 + 0.24 * arete));
+  if (d0 >= 1) return 0;
+  // massive summit: a concave foot blended with a rounded shoulder profile,
+  // and a softened distance near the centre so the top is a rounded dome –
+  // no needle tip (iPhone finding: peaks looked too pointy and artificial)
+  const k = 0.22;
+  const d = (Math.sqrt(d0 * d0 + k * k) - k) / (Math.sqrt(1 + k * k) - k);
+  const t = 1 - d;
+  const foot = Math.pow(t, 1.45);
+  const shoulder = 1 - d * d;
+  return p.h * (0.55 * foot + 0.45 * shoulder * shoulder);
 }
 
 function ridgeShape(x: number, z: number, a: Peak, b: Peak, saddle: number): number {
@@ -437,8 +445,8 @@ export function naturalHeight(x: number, z: number): number {
   // stronger warp up high: summits lean and crests wander instead of straight pyramid edges
   const hx = wx + fbm(wx * 0.03, wz * 0.03, 2, 41) * 16 * alt;
   const hz = wz + fbm(wx * 0.03 + 3.1, wz * 0.03, 2, 43) * 16 * alt;
-  y += ridged(hx * 0.032, hz * 0.032, 4, 13) * 19 * alt;
-  y -= ridged(hx * 0.07 + 5.0, hz * 0.07, 2, 29) * 7 * alt * alt;
+  y += ridged(hx * 0.032, hz * 0.032, 4, 13) * 15 * alt;
+  y -= ridged(hx * 0.07 + 5.0, hz * 0.07, 2, 29) * 6 * alt * alt;
   y += fbm(wx * 0.06, wz * 0.06, 3, 17) * (1.2 + 4 * alt);
   return y;
 }

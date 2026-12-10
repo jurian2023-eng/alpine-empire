@@ -1,3 +1,4 @@
+import { withPriceFactor } from '../game/analysis';
 import { BALANCE } from '../game/config/balance';
 import { UPGRADES } from '../game/config/upgrades';
 import { computeEconomy } from '../game/economy';
@@ -224,6 +225,17 @@ export class GameController {
     this.publish();
     this.save();
     useAppStore.setState({ phase: 'playing', panel: 'build' });
+  }
+
+  /** Sets the ticket price relative to the reference price (takes effect immediately). */
+  setTicketFactor(factor: number): void {
+    this.tick();
+    const next = withPriceFactor(this.state, factor);
+    if (next.pricing.ticketFactor === this.state.pricing.ticketFactor) return;
+    this.state = next;
+    this.publish();
+    this.save();
+    pushToast('success', `Tageskarte neu: ${formatCHF(computeEconomy(this.state).ticketPrice)}`);
   }
 
   buyUpgrade(id: UpgradeId): boolean {

@@ -1,6 +1,6 @@
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
-import { formatPercent } from '../../game/format';
+import { formatNumber, formatPercent } from '../../game/format';
 import { Icon } from './Icon';
 
 /** Compact status line shown on the resort tab – explains the bottleneck. */
@@ -10,10 +10,10 @@ export function ResortStatus() {
   let text: string;
   let tone: 'warn' | 'ok' = 'ok';
   if (eco.bottleneck === 'lift') {
-    text = `Warteschlange am Schlepplift – Nachfrage ${formatPercent(eco.utilization)} der Kapazität.`;
+    text = `Warteschlange an den Liften – ca. ${Math.round(eco.waitMinutes)} Min. Wartezeit.`;
     tone = 'warn';
   } else if (eco.bottleneck === 'parking') {
-    text = 'Der Parkplatz ist voll – Gäste fahren wieder weg.';
+    text = `Der Parkplatz ist voll – ${formatNumber(eco.lostAtParking)} Gäste/Std fahren wieder weg.`;
     tone = 'warn';
   } else if (eco.snowQuality < 0.45) {
     text = 'Wenig Schnee – Schneekanonen sichern die Pistenqualität.';

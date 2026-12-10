@@ -5,8 +5,8 @@ Orientierung gemäss Master Development Order V1.0. Anpassungen werden begründe
 | Phase | Titel | Status |
 |---|---|---|
 | 01 | Foundation und spielbarer Vertical Slice | ✅ abgeschlossen |
-| 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen (Kontrollpunkt) |
-| 03 | Wirtschaft und Besuchersimulation | ⏳ wartet auf Freigabe |
+| 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen, live als 0.2.1-alpha |
+| 03 | Wirtschaft und Besuchersimulation | ✅ umgesetzt (0.3.0-alpha, Kontrollpunkt, nicht veröffentlicht) |
 | 04 | Infrastruktur, Fahrzeuge und Gebäude | geplant |
 | 05 | Personal und Automatisierung | geplant |
 | 06 | Dynamisches Wetter und Umwelt | geplant |
@@ -21,7 +21,28 @@ Projektgrundlage, reine Simulation, 7 Ausbauten, Offline-Fortschritt (24 h), ver
 ## Phase 02 – Ergebnis
 Gelände 2.0, Taldorf, Seilbahn-Architektur mit 4er-Sesselbahn, blaue Piste, Tag-Nacht-Zyklus, Kamera mit Ansichten, Anlagen-Info per Antippen, Offline-Start (Service Worker) mit Update-Hinweis, WebGL-2-Erkennung, Fehlerprotokoll, WebKit-/Firefox-Tests.
 
-## Empfehlungen für Phase 03 – Wirtschaft & Besucher
+## Phase 03 – Ergebnis
+- Gästesimulation mit 5 Gruppen und Gästefluss mit Engpass.
+- Einstellbarer Ticketpreis mit Prognose.
+- Einnahmen und Kosten nach Kategorien.
+- Investitionsanalyse auf jeder Karte.
+- Finanzen & Statistik mit Verlauf.
+- Spätspiel-Kosten.
+- Langzeitsimulation über 7 Strategien (`docs/BALANCING.md`).
+- iPhone-Befunde der Phase 02.2 behoben.
+
+Die Tageszeit bleibt rein optisch: keine Tageskurve der Nachfrage, weil dafür eine Entscheidung der Projektleitung nötig wäre.
+
+## Empfehlungen für Phase 04
+- **Neuer Inhalt ist der einzige ehrliche Weg zu wochenlanger Progression.** Heute ist das Gebiet nach 5–7 Tagen voll ausgebaut. Sinnvoll sind:
+  - rote und schwarze Pisten, damit die Gruppe «Erfahrene» wächst
+  - ein zweiter Sessel- oder Gondellift
+  - Restaurant/Hütte als zweite Ausgabenquelle
+- **Verwendung für Geld nach dem Vollausbau**, z. B. Erweiterungsgebiet oder Prestige-Investitionen.
+- Personal/Manager über die vorbereitete `EconomyModifiers`-Schnittstelle (Phase 05).
+- Echte Gerätemessungen: FPS, Akku, Offline-Fortschritt und PWA auf dem iPhone 12; dazu iPad und Android.
+
+## Frühere Empfehlungen für Phase 03 (umgesetzt bzw. entschieden)
 - Besuchersegmente (Anfänger, Familien, Könner) mit Pistenpräferenz (grün/blau, später rot/schwarz) – die Pisten- und Liftwahl der Agenten ist dafür vorbereitet.
 - Tageskurve der Nachfrage (Vormittag stark, Abend Nachtskifahren) – dafür müsste die Tageszeit spielrelevant werden; **Entscheidung der Projektleitung nötig**, weil Phase 02 sie ausdrücklich rein optisch hält.
 - Preisgestaltung als aktive Entscheidung, Finanzhistorie mit Verlaufsgrafik.
