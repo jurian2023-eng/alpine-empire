@@ -1,6 +1,6 @@
 # ALPINE EMPIRE – Technische Architektur
 
-Stand: Phase 01 · Version 0.1.0
+Stand: Phase 02 · Version 0.2.0
 
 ## 1. Technologie-Entscheidungen
 
@@ -28,15 +28,19 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 │   gameController.ts  – Uhr, Ticks, Speichern, Aktionen       │
 │   store.ts           – Zustand-Store (Snapshots für UI/3D)   │
 │   settings.ts        – Grafik-/Spieleinstellungen            │
+│   pwa.ts / diagnostics.ts – Service Worker, Fehlerprotokoll  │
 ├──────────────────────────────┬───────────────────────────────┤
 │ Simulation (rein, ohne DOM)  │ Rendering (Three.js)          │
 │ src/game/                    │ src/render/                   │
 │  economy.ts   Formeln        │  GameRenderer.ts  Szene/Loop  │
 │  simulation.ts Zeitschritt   │  heightfield/layout Gelände   │
-│  offline.ts   Offline-Calc   │  lift/piste/skiers/vehicles   │
-│  upgrades.ts  Käufe/Preview  │  structures/scenery/effects   │
-│  save/        Speichern      │  quality.ts  Qualitätsstufen  │
-│  config/      Balancing      │                               │
+│  offline.ts   Offline-Calc   │  ropeway/lifts  Seilbahnen    │
+│  upgrades.ts  Käufe/Preview  │  piste/skiers/vehicles        │
+│  facilities.ts Anlagen-Info  │  village/structures/scenery   │
+│  save/        Speichern      │  daylight/camera/effects      │
+│  config/      Balancing      │  quality.ts  Qualitätsstufen  │
+├──────────────────────────────┴───────────────────────────────┤
+│ src/shared/timeOfDay.ts – rein optische Tageszeit (UI + 3D)  │
 └──────────────────────────────┴───────────────────────────────┘
 ```
 
@@ -62,8 +66,8 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 ```jsonc
 {
   "format": "alpine-empire-save",
-  "version": 1,               // Schema-Version → save/migrations.ts
-  "appVersion": "0.1.0",
+  "version": 2,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2)
+  "appVersion": "0.2.0",
   "savedAt": 1765360000000,
   "sessionId": "s-…",
   "checksum": "a1b2c3d4",     // FNV-1a über JSON(state)
@@ -71,21 +75,25 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 }
 ```
 
-- Schlüssel: `alpine-empire.save` (Haupt), `.save.backup` (letzter gültiger Stand), `.save.corrupt` (aufbewahrter defekter Stand), `alpine-empire.settings`.
+- Schlüssel: `alpine-empire.save` (Haupt), `.save.backup` (letzter gültiger Stand), `.save.corrupt` (aufbewahrter defekter Stand), `alpine-empire.settings`, `alpine-empire.errors` (Fehlerprotokoll, max. 15 Einträge).
 - Laden: Haupt → bei Fehler Backup (+ Hinweis) → sonst neues Spiel mit Hinweis. Ein Spielstand einer **neueren** Version wird nie überschrieben (Fehlerbildschirm).
-- `normalizeState()` validiert jedes Feld, klemmt Werte und ergänzt fehlende Felder → neue Felder in späteren Versionen sind abwärtskompatibel.
-- Migrationen: `MIGRATIONS[n]` hebt Rohdaten von Version n auf n+1 (Beispiel/Test: Prototyp-Format v0).
+- `normalizeState()` validiert jedes Feld, klemmt Werte und ergänzt fehlende Felder.
+- Migrationen: `MIGRATIONS[n]` hebt Rohdaten von Version n auf n+1. **Phase 02:** v1 → v2 ergänzt `chairlift = 0` und `blue_piste = 0`. Ein Phase-01-Spielstand lädt mit allen Werten; beim nächsten Speichern wird er als v2 geschrieben, der v1-Stand bleibt als Backup (Unit-Test mit echtem Phase-01-Envelope, E2E-Test).
+- **Speicher voll** (`QuotaExceededError`): Zuerst wird das Backup geopfert, damit der aktuelle Stand passt; gelingt auch das nicht, erscheint eine klare Meldung mit Export-Empfehlung, und der Fehler wird protokolliert. Nach dem ersten erfolgreichen Speichern wird `navigator.storage.persist()` angefragt (Schutz vor automatischer Löschung, sofern der Browser zustimmt).
 
-## 6. Rendering
+## 6. Rendering (Phase 02 – «Alpine World»)
 
-- **Gelände:** `HeightField` sampelt eine analytische Höhenfunktion (Gauss-Gipfel + fBm-Rauschen, geglättet entlang Piste und Liftlinie) auf ein Raster. Das Mesh wird aus genau diesem Raster mit identischer Dreiecksteilung gebaut; `heightAt()` interpoliert exakt gleich → Objekte stehen exakt auf der Oberfläche. Farben pro Fläche anhand geglätteter Neigung (Fels/Schnee).
-- **Instancing:** Bäume, Skifahrer (2 Meshes), Liftbügel, Pistenmarkierungen, Autos.
-- **Dynamische Objekte:** Ticketkasse, Kiosk, Marketing, Parkplatz, Schneekanonen werden bei Stufenwechsel neu aufgebaut (selten, günstig).
-- **Effekte:** Schneefall (Intensität folgt dem Schneehöhen-Trend), Kanonen-Partikel, goldener Ring als Kauf-Feedback, wehende Fahnen.
-- **Qualitätsstufen** (`quality.ts`): Geländeauflösung, Baumanzahl, max. Skifahrer, Schatten (aus/1024/2048), Pixel-Ratio-Limit (1/1.5/2), Antialiasing, Partikelanzahl. Standard wird anhand Gerät (Touch, `deviceMemory`, Kerne) gewählt.
-- **Akkuschonung:** Render-Loop pausiert automatisch bei verstecktem Tab (rAF), optionaler 30-FPS-Modus; Simulation tickt nur 4×/s.
-- **Fehlerbehandlung:** WebGL-Erkennung vorab, `try/catch` um Renderer-Erstellung, `webglcontextlost` → automatischer Wechsel in die **2D-Ansicht** (SVG), die alle Ausbaustufen widerspiegelt. Three.js wird per dynamischem Import nachgeladen; UI und 2D-Ansicht funktionieren ohne.
-- **Kamera:** OrbitControls mit Grenzen (Winkel, Zoom, Pan-Bereich), Touch: 1 Finger drehen, 2 Finger zoomen/verschieben; Distanz passt sich dem Seitenverhältnis an; „Ansicht zurücksetzen“-Knopf.
+- **Gelände 2.0** (`layout.ts`, `heightfield.ts`): Analytische Höhenfunktion aus Talprofil, benannten Gipfeln mit drei Graten (Gletscherhorn, Arvenhorn, Schwarzgrat), Verbindungsgraten (glattes Maximum), ferneren Ketten (Ridged-Noise) und höhenabhängigem Detail mit Domain-Warp. Pisten-, Lift-, Ziehweg- und Strassenkorridore sowie Bauplätze werden geglättet bzw. abgeflacht. Das indizierte Mesh hat weiche Normalen; **Fels wird im Shader pro Pixel** aus der Neigung + Rauschen eingeblendet (statt pixeliger Einfärbung pro Dreieck), Schnee bleibt auf Simsen. Ein **Horizontring** setzt nahtlos am Rand an. `heightAt()` interpoliert exakt wie das Mesh → Objekte stehen auf der Oberfläche.
+- **Taldorf** (`village.ts`): Chalets mit Schneedächern und warmen Fenstern, Kirche, Pistenfahrzeug-Garage, Zufahrtsstrasse mit Abzweigungen, Fusswege, Zäune, Wegweiser, Strassenlampen, Ortsschild. Dekoration ist von Anlagen getrennt (eigene Gruppe, nicht antippbar, kein Einkommen). Statische Teile werden pro Material zu wenigen Draw Calls zusammengeführt (`merge.ts`).
+- **Seilbahn-Architektur** (`ropeway.ts`, `lifts.ts`): `RopeLoop` bewegt Fahrzeuge (Carrier) auf einer geschlossenen Bahn; Gäste halten eine **Referenz auf ihren Carrier** (Bügel/Sessel) statt einer eigenen Position → kein Versatz mehr nach Upgrades (Phase-01-Fehler behoben). Die Anzahl Carrier wird nur auf der leeren Rückfahrt angepasst. `LiftRig` ist die gemeinsame Schnittstelle von Schlepplift und **4er-Sesselbahn** (Tal-/Bergstation, automatisch platzierte Stützen, Seil, instanzierte Sessel, Ein-/Ausstieg) und ist für künftige Gondeln offen.
+- **Pisten/Skifahrer:** Pisten als Bänder mit Markierungen in Pistenfarbe (Schweizer Norm: blau = leicht; Übungsgelände grün), Präparierungsmuster und Flutlicht. Skifahrer: instanziert (stehend/sitzend je 3 Meshes, Kleidung pro Instanz gefärbt), Phasen Anreise → Warteschlange → Liftfahrt → Ausstieg → Ziehweg → Abfahrt mit Kurven, Geschwindigkeit nach Gefälle und Abstand → Abreise; Liftwahl nach Wartezeit. Sichtbare Anzahl = Gäste / Massstab (plausibel, aber reduziert).
+- **Fahrzeuge:** Pistenraupen fahren Präparationsrouten (nachts mit Scheinwerfern), Schneekanonen schwenken mit Partikeln, Autos fahren auf der Strasse, Parkplatzbelegung folgt den Besuchern.
+- **Tag-Nacht-Zyklus** (`daylight.ts`, `shared/timeOfDay.ts`): 24 Minuten pro Tag, Keyframes Nacht/Morgen/Tag/goldene Stunde/Dämmerung für Himmel, Nebel, Sonne/Mond, Hemisphärenlicht und Belichtung; nachts leuchten Fenster, Stationen, Lampen (`litMat`-Registry + additive Glow-Punkte), Sterne. **Rein optisch** – die Simulation kennt keine Tageszeit (Unit-Test prüft das). Option «Immer Tag».
+- **Kamera** (`camera.ts`): MapControls – 1 Finger/Maus links verschieben, 2 Finger Pinch-Zoom + begrenzte Drehung (±60°), Mausrad zoomt zum Cursor; Grenzen für Ziel, Abstand und Neigung, Kamera nie im Gelände. Vier Ansichten mit weichen Kamerafahrten (Gesamtgebiet, Talstation & Dorf, Schlepplift & Piste, Sesselbahn). Jede Benutzereingabe bricht eine Fahrt ab.
+- **Antippen:** Tap-Erkennung (≤ 10 px Bewegung, ≤ 500 ms, kein Mehrfinger-Gesten) + Raycast gegen unsichtbare Auswahlkörper (`userData.facility`), Verdeckung durch Berge wird berücksichtigt. Ein goldener Ring markiert die Auswahl. Das Info-Fenster (`FacilitySheet`) zeigt Name, Typ, Stufe, Kapazität, Betriebskosten, Nutzen, Ausbaukosten und Verbesserung; der Kaufknopf ist die ersten 450 ms gesperrt, damit der öffnende Tap nichts kauft.
+- **Qualitätsstufen** (`quality.ts`): Geländeauflösung (120/160/200), Bäume, Felsen, Sterne, Skifahrer, Verkehr, Schatten, Pixeldichte (1/1.5/2), Antialiasing, Partikel. Zusätzlich **dynamische Auflösung**: fällt die Bildrate unter 40 % des Ziels, sinkt die Renderauflösung schrittweise bis 60 % und erholt sich bei Reserve.
+- **Fehlerbehandlung:** Vorab-Erkennung **WebGL 2** (Three.js r187 rendert nur noch mit WebGL 2) – sonst automatisch 2D. `try/catch` um die Renderer-Erstellung, `webglcontextlost` → 2D-Ansicht. Three.js wird per dynamischem Import nachgeladen.
+- **Debug-Schnittstelle** `window.__alpine` (für Tests/Diagnose): `info()` (Frames, FPS, Draw Calls, Dreiecke, Kamera …), `breakdown()`, `setView()`, `setTimeOfDay()`, `select()`, `project()`, `pickAt()`. Verändert keinen Spielzustand ausser der Auswahl über den regulären Controller.
 
 ## 7. Responsive UI
 
@@ -95,37 +103,55 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - Kleine Querformat-Handys: einzeiliges HUD, Navigation links, Panel rechts.
 - Keine Hover-Abhängigkeit, Touch-Ziele ≥ 40 px, `prefers-reduced-motion` respektiert.
 
-## 8. Build & Hosting
+## 8. Build, Offline-Start & Hosting
 
-- `npm run build` → `dist/` (statisch, relative Pfade). Three.js als eigener Chunk, lazy geladen.
-- `scripts/serve-dist.mjs` bedient `dist/` unter `/alpine-empire/` – identisch zur GitHub-Pages-Projekt-URL; die Browser-Tests laufen dagegen.
-- `.github/workflows/ci.yml`: Typecheck, Unit-Tests, Build, Browser-Tests.
-- `.github/workflows/deploy-pages.yml`: Veröffentlichung auf GitHub Pages – **nur manuell** (`workflow_dispatch`), bis die Projektleitung freigibt.
-- PWA-Manifest + Icons vorhanden; ein Service Worker (echter Offline-Start) folgt bewusst später (siehe Roadmap), um Cache-Probleme während der aktiven Entwicklung zu vermeiden.
+- `npm run build` → `dist/` (statisch, relative Pfade). Three.js als eigener Chunk, lazy geladen. Build-Target `es2020` (Safari ≥ 14 syntaktisch; tatsächliche Mindestanforderung siehe §11).
+- **Service Worker** (`pwa/sw.template.js`, erzeugt vom Vite-Plugin in `vite.config.ts`): Precache-Liste = alle Dateien genau dieses Builds (inkl. Three.js-Chunk, Icons, Manifest). Cache-Name `alpine-empire-<version>-<inhalts-hash>`; jede Änderung ergibt einen neuen Cache. Cache-first für eigene Dateien, Navigation liefert das gecachte `index.html` dieses Builds. Installation mit `cache: 'reload'` (umgeht HTTP-Cache).
+- **Updates:** Registrierung nur im Produktions-Build, in sicherem Kontext, mit `updateViaCache: 'none'`; Prüfung beim Sichtbarwerden und alle 30 Min. Eine neue Version installiert sich im Hintergrund und **wartet**. Hinweis «Neue Version verfügbar» → «Speichern & aktualisieren» speichert, aktiviert per `SKIP_WAITING` und lädt einmal neu. Alte Caches werden erst beim Aktivieren gelöscht → keine Vermischung alter und neuer Dateien, kein erzwungener Reload während des Speicherns. Spielstände liegen in localStorage und sind vom Cache unabhängig.
+- **Fehlerhafte Installationen:** Scheitert `cache.addAll`, bleibt die alte Version aktiv (Install schlägt fehl, nichts wird ersetzt). Ohne Service Worker (z. B. in Sandbox-iframes) läuft das Spiel normal, nur nicht offline; der Fehler wird protokolliert.
+- **Boot-Watchdog** (Inline-Script in `index.html`, ES5): sammelt frühe Fehler; ist das Spiel nach 15 s nicht gestartet, erscheint statt eines leeren Bildschirms ein Hinweis mit Fehlertext und «Neu laden». `nomodule`-Hinweis für sehr alte Browser. Fehler landen im Protokoll und sind unter *Optionen → Diagnose* einsehbar/kopierbar (WebGL 2, Speicher, Offline-Bereitschaft, Standalone, User-Agent).
+- `scripts/serve-dist.mjs` bedient `dist/` unter `/alpine-empire/` (wie GitHub Pages, inkl. `max-age=600`); Test-Hook: Cookie `ae_sw_rev=N` simuliert eine neue Version des Service Workers.
+- `.github/workflows/deploy-pages.yml`: Veröffentlichung auf GitHub Pages – **nur manuell** (`workflow_dispatch`), bis die Projektleitung freigibt. Das Spiel hängt nicht von der Claude-Artifact-Laufzeit ab.
 
 ## 9. Verzeichnisstruktur
 
 ```
 src/
   main.tsx, App.tsx
-  app/        gameController.ts, store.ts, settings.ts
+  app/        gameController.ts, store.ts, settings.ts, pwa.ts, diagnostics.ts
   game/       types.ts, state.ts, economy.ts, simulation.ts, offline.ts,
-              upgrades.ts, format.ts, config/{balance,upgrades}.ts,
+              upgrades.ts, facilities.ts, format.ts, config/{balance,upgrades}.ts,
               save/{saveSystem,migrations,storage}.ts
-  render/     GameRenderer.ts, heightfield.ts, layout.ts, noise.ts, path.ts,
-              lift.ts, piste.ts, skiers.ts, vehicles.ts, structures.ts,
-              scenery.ts, effects.ts, materials.ts, parts.ts, quality.ts
-  ui/         components/, panels/, world/, styles/app.css
+  shared/     timeOfDay.ts
+  render/     GameRenderer.ts, camera.ts, daylight.ts, heightfield.ts, layout.ts,
+              noise.ts, path.ts, ropeway.ts, lifts.ts, piste.ts, skiers.ts,
+              vehicles.ts, village.ts, structures.ts, scenery.ts, effects.ts,
+              materials.ts, merge.ts, parts.ts, quality.ts
+  ui/         components/ (u. a. FacilitySheet), panels/, world/, metrics.ts, styles/app.css
+pwa/          sw.template.js
 tests/
-  unit/       economy, simulation, upgrades, offline, save, format, balance
-  e2e/        game.spec.ts, helpers.ts
-scripts/      serve-dist.mjs
-public/       icon.svg, icon-192.png, icon-512.png, manifest.webmanifest, .nojekyll
+  unit/       economy, simulation, upgrades, facilities, offline, save, format, balance, robustness
+  e2e/        game.spec.ts (Phase-01-Regression), phase02.spec.ts, helpers.ts
+scripts/      serve-dist.mjs, capture-screenshots.mjs
+public/       icon.svg, icon-192/512.png, icon-maskable-512.png, apple-touch-icon.png, manifest.webmanifest
 docs/         Projektdokumentation
 ```
 
 ## 10. Erweiterungspunkte
 
-- Neue Ausbauten: Eintrag in `config/upgrades.ts` + Wirkung in `economy.ts` + optionale Darstellung in `GameRenderer.sync()`.
-- Neue Systeme (Personal, Fahrzeuge, Wetter …) erweitern `GameState` → Save-Version erhöhen, Migration ergänzen, `normalizeState()` erweitern.
-- Mehrere Lifte/Pisten: `layout.ts` ist bereits datengetrieben (Punktlisten); Lift/Piste sind Klassen und mehrfach instanziierbar.
+- Neue Ausbauten/Anlagen: `config/upgrades.ts` (`kind: 'upgrade' | 'facility'`) + Wirkung in `economy.ts` + `PRIMARY` in `ui/metrics.ts` + Anlage in `game/facilities.ts` + Darstellung in `GameRenderer.sync()` und `FallbackView.tsx`.
+- Neue Lifte (z. B. Gondelbahn): `LiftRig` implementieren (Carrier-Geometrie, Stationen) und in `layout.ts` eine Trasse ergänzen; `RESORT_ZONES`/`FUTURE_CORRIDORS` markieren künftige Erschliessungsgebiete und Verbindungen zwischen den Bergen.
+- Neue Systeme erweitern `GameState` → Save-Version erhöhen, Migration ergänzen, `normalizeState()` erweitern.
+
+## 11. Browser-Kompatibilität (Ziel: iOS/iPadOS 18)
+
+| Merkmal | Anforderung | Verhalten ohne |
+|---|---|---|
+| ES-Module, ES2020 | Safari ≥ 14 | `nomodule`-Hinweis |
+| WebGL 2 (3D) | Safari ≥ 15 | automatische 2D-Ansicht |
+| WebGPU | **nicht verwendet** | – |
+| Service Worker / Cache API | Safari ≥ 11.1 (sicherer Kontext) | Spiel läuft, aber nicht offline |
+| localStorage | überall; privat/gesperrt möglich | Spiel läuft ohne Speicherung (Hinweis) |
+| `navigator.storage.persist` | optional | wird übersprungen |
+
+Bekannte Safari-Eigenheiten: Eine zum Home-Bildschirm hinzugefügte Web-App hat **eigenen, getrennten Speicher** (Spielstand ggf. per Export/Import übertragen). Safari kann Website-Daten nach längerer Nichtnutzung löschen (ITP) – Export bleibt die sichere Sicherung. Abhängigkeiten (`react` 19, `react-dom` 19, `zustand` 5, `three` r187) unterstützen laut eigener Angabe aktuelle Safari-Versionen; Three.js benötigt WebGL 2.

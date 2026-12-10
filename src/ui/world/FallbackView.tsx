@@ -1,11 +1,11 @@
-import type React from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
 import type { FacilityId } from '../../game/facilities';
 import { Icon } from '../components/Icon';
 
 /** Tappable facility group – opens the same info sheet as in 3D. */
-function Hit({ id, label, children }: { id: FacilityId; label: string; children: React.ReactNode }) {
+function Hit({ id, label, children }: { id: FacilityId; label: string; children: ReactNode }) {
   return (
     <g
       className="fallback-hit"
@@ -27,7 +27,26 @@ function Hit({ id, label, children }: { id: FacilityId; label: string; children:
  * Lightweight 2D overview used when WebGL is unavailable, failed, or the
  * player disabled 3D. Reflects the same upgrade levels as the 3D world.
  */
+/** Wide hit area along a thin line (lifts) so it can be tapped with a finger. */
+function HitLine({ d }: { d: string }) {
+  return <path d={d} stroke="rgba(0,0,0,0.001)" strokeWidth="34" fill="none" />;
+}
+
+function usePortrait(): boolean {
+  const query = '(orientation: portrait)';
+  const [portrait, setPortrait] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setPortrait(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return portrait;
+}
+
 export function FallbackView() {
+  const portrait = usePortrait();
   const u = useAppStore((s) => s.game.upgrades);
   const eco = useAppStore((s) => s.economy);
   const renderError = useAppStore((s) => s.renderError);
@@ -41,7 +60,7 @@ export function FallbackView() {
 
   return (
     <div className="world world--2d" data-testid="world-2d">
-      <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Übersicht des Skigebiets">
+      <svg viewBox={portrait ? '170 40 560 460' : '0 0 800 500'} preserveAspectRatio={portrait ? 'xMidYMid meet' : 'xMidYMid slice'} role="img" aria-label="Übersicht des Skigebiets">
         <rect width="800" height="500" fill="#bcd5ea" />
         <polygon points="0,260 120,120 210,200 330,60 470,190 560,110 700,210 800,150 800,500 0,500" fill="#9fb3c8" />
         <polygon points="0,320 160,190 300,95 420,170 520,140 680,260 800,240 800,500 0,500" fill="#eef4fa" />
@@ -74,6 +93,7 @@ export function FallbackView() {
         ) : null}
         {/* chairlift */}
         <Hit id="chairlift" label={u.chairlift > 0 ? 'Sesselbahn' : 'Bauplatz Sesselbahn'}>
+          <HitLine d="M560 392 L640 88" />
           {u.chairlift > 0 ? (
             <>
               <line x1="560" y1="392" x2="640" y2="88" stroke="#2b3138" strokeWidth="2.5" />
@@ -94,6 +114,7 @@ export function FallbackView() {
         </Hit>
         {/* t-bar lift */}
         <Hit id="tbar" label="Schlepplift">
+          <HitLine d="M420 392 L395 110" />
           <line x1="420" y1="392" x2="395" y2="110" stroke="#2b3138" strokeWidth="2" />
           {[0.2, 0.4, 0.6, 0.8].map((t) => (
             <line key={t} x1={420 - 25 * t} y1={392 - 282 * t} x2={420 - 25 * t} y2={392 - 282 * t + 22} stroke="#56606c" strokeWidth="3" />

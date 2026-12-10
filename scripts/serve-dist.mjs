@@ -35,8 +35,18 @@ createServer(async (req, res) => {
   try {
     const info = await stat(file);
     const target = info.isDirectory() ? join(file, 'index.html') : file;
-    const body = await readFile(target);
-    res.writeHead(200, { 'content-type': types[extname(target)] ?? 'application/octet-stream' });
+    let body = await readFile(target);
+    // Test hook for service-worker updates: a cookie "ae_sw_rev=N" makes the
+    // server announce a new app version (different cache name), like a new deploy.
+    if (rel === 'sw.js') {
+      const rev = /(?:^|;\s*)ae_sw_rev=(\w+)/.exec(req.headers.cookie ?? '')?.[1];
+      if (rev) body = Buffer.from(body.toString('utf8').replace(/const VERSION = '([^']*)';/, `const VERSION = '$1-rev${rev}';`));
+    }
+    // GitHub Pages sends max-age=600; mimic it except for sw.js (registered with updateViaCache: 'none')
+    res.writeHead(200, {
+      'content-type': types[extname(target)] ?? 'application/octet-stream',
+      'cache-control': rel === 'sw.js' ? 'no-cache' : 'max-age=600',
+    });
     res.end(body);
   } catch {
     res.writeHead(404).end('Not found');

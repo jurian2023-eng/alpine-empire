@@ -17,7 +17,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/alpine-empire/`,
     trace: 'off',
-    launchOptions: { args: gpuArgs },
+    launchOptions: process.env.PW_EXTRA ? {} : { args: gpuArgs },
   },
   webServer: {
     command: `node scripts/serve-dist.mjs`,
@@ -25,9 +25,18 @@ export default defineConfig({
     reuseExistingServer: true,
     env: { PORT: String(PORT) },
   },
-  projects: [
-    { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 820 } } },
-    { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
-    { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'chromium' } },
-  ],
+  projects: process.env.PW_EXTRA
+    ? [
+        // Optional engines (installed separately, see docs/TEST_REPORT.md):
+        // PW_EXTRA=1 PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright test
+        // WebKit here is Playwright's Linux WebKit build – not Safari on iOS.
+        { name: 'webkit-iphone', use: { ...devices['iPhone 13'] } },
+        { name: 'webkit-ipad', use: { ...devices['iPad (gen 7)'] } },
+        { name: 'firefox', use: { browserName: 'firefox', viewport: { width: 1366, height: 820 } } },
+      ]
+    : [
+        { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 820 } } },
+        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
+        { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'chromium' } },
+      ],
 });

@@ -11,6 +11,7 @@ import { FallbackView } from './FallbackView';
 export interface AlpineDebugApi {
   info: () => unknown;
   breakdown: () => Record<string, number>;
+  pickAt: (clientX: number, clientY: number) => FacilityId | null;
   setTimeOfDay: (hour: number | null) => void;
   setView: (view: CameraView, instant?: boolean) => void;
   select: (id: FacilityId | null) => void;
@@ -80,6 +81,7 @@ function ThreeWorld() {
         window.__alpine = {
           info: () => renderer.debugInfo(),
           breakdown: () => renderer.drawBreakdown(),
+          pickAt: (x, y) => renderer.pick(x, y),
           setTimeOfDay: (hour) => setHourOverride(hour),
           setView: (view, instant = true) => renderer.setView(view, instant),
           select: (id) => gameController.selectFacility(id),

@@ -775,7 +775,7 @@ export class GameRenderer {
       pixelRatio: Math.round(this.renderer.getPixelRatio() * 100) / 100,
       renderScale: this.renderScale,
       selected: this.selected,
-      camera: this.rig.info(),
+      camera: { ...this.rig.info(), flying: this.rig.flying },
       bluePiste: this.blue !== null,
       chairlift: this.chair !== null,
     };

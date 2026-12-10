@@ -1714,3 +1714,8 @@ h3 {
   color: var(--c-dim);
   margin-right: 4px;
 }
+
+/* 2D overview: portrait screens letterbox the drawing – continue sky and snow */
+.world--2d {
+  background: linear-gradient(#bcd5ea 50%, #f3f6f9 50%);
+}

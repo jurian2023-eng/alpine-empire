@@ -154,6 +154,8 @@ test.describe('settings and fallback', () => {
 
   test('renders the 3D world with animated skiers', async ({ page }) => {
     await startNewGame(page);
+    await expect(page.locator('[data-testid="world-3d"][data-ready="true"], [data-testid="world-2d"]')).toBeVisible({ timeout: 45_000 });
+    test.skip(await page.getByTestId('world-2d').isVisible(), 'no WebGL 2 in this browser (2D fallback active)');
     await expect(page.getByTestId('world-3d')).toHaveAttribute('data-ready', 'true');
     await page.waitForTimeout(1500);
     const info = (await page.evaluate(() => (window as unknown as { __alpineDebug?: () => unknown }).__alpineDebug?.())) as { frames: number; skiers: number; bars: number };
@@ -164,6 +166,8 @@ test.describe('settings and fallback', () => {
 
   test('graphics quality can be switched', async ({ page }) => {
     await startNewGame(page);
+    await expect(page.locator('[data-testid="world-3d"][data-ready="true"], [data-testid="world-2d"]')).toBeVisible({ timeout: 45_000 });
+    test.skip(await page.getByTestId('world-2d').isVisible(), 'no WebGL 2 in this browser (2D fallback active)');
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('quality-low').click();
     await expect(page.getByTestId('quality-low')).toHaveAttribute('aria-checked', 'true');
