@@ -1,65 +1,125 @@
-# Testbericht – Phase 01
+# Testbericht – Phase 02
 
-**Datum:** 2026-12-10 · **Version:** 0.1.0 · **Umgebung:** Cloud-Container (Linux, Node 22.23.5), Chromium headless (Playwright 1.63.0), WebGL über SwiftShader (Software-Rendering)
+**Datum:** 2026-12-10 · **Version:** 0.2.0
 
-Alle hier genannten Ergebnisse wurden tatsächlich ausgeführt. Nicht Ausgeführtes ist ausdrücklich als solches markiert.
+**Umgebung:** Cloud-Container (Linux, Node 22.23.5), Playwright 1.63.0.
+- Chromium headless mit WebGL 2 über SwiftShader (Software-Rendering)
+- Zusätzlich Playwright-WebKit 26.6 und Firefox 155 (Linux), in einem separaten Browser-Pfad
+
+Alle genannten Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist ausdrücklich gekennzeichnet.
+
+## Engines klar unterschieden
+
+| Bezeichnung | Was es ist | In Phase 02 getestet? |
+|---|---|---|
+| **Chromium** (desktop / iphone / ipad) | Chromium mit Geräte-Emulation (Viewport, Touch, Pixeldichte) | ✅ ja, vollständig |
+| **WebKit** (webkit-iphone / webkit-ipad) | Playwright-WebKit 26.6 unter **Linux**: dieselbe Engine-Familie wie Safari, aber ein anderer Build, eine andere Grafikschicht und ein anderes Betriebssystem | ✅ ja, vollständig |
+| **Firefox** (Linux, headless) | Gecko ohne WebGL 2 im Container | ✅ ja; 3D-Tests übersprungen |
+| **Echtes Safari** (iPhone, iPad, Mac) | — | ❌ **nicht getestet**, kein Gerät verfügbar |
 
 ## 1. Zusammenfassung
 
 | Prüfung | Befehl | Ergebnis |
 |---|---|---|
-| TypeScript (strict) | `npm run typecheck` | ✅ 0 Fehler |
-| Unit-Tests | `npm test` | ✅ **51 / 51** bestanden (7 Dateien) |
-| Browser-Tests (E2E) | `npm run test:e2e` | ✅ **48 / 48** bestanden (16 Tests × 3 Geräteprofile), Laufzeit 5.1 Min. |
-| Production-Build | `npm run build` | ✅ erfolgreich |
+| TypeScript (strict) + Build | `npm run build` | ✅ 0 Fehler, Build erfolgreich |
+| Unit-Tests | `npm test` | ✅ **73 / 73** bestanden (9 Dateien) |
+| Balancing | `npm run balance` | ✅ 8 / 8 |
+| Browser-Tests Chromium | `npm run test:e2e` | siehe Abschnitt 3 |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | siehe Abschnitt 4 |
 
 ## 2. Unit-Tests (Vitest 5.1.2)
 
-| Datei | Tests | Inhalt |
+| Datei | Tests | Neu in Phase 02 |
 |---|---|---|
-| `economy.test.ts` | 9 | Startgebiet profitabel & Lift-Engpass, Besucher ≤ min(Nachfrage, Kapazität), Wirkung Lift/Ticket/Marketing, Stau senkt Zufriedenheit, Schneequalität, Naturschnee-Bereich, Konvergenz der Gleichgewichtsrechnung |
-| `simulation.test.ts` | 6 | automatische Einnahmen, Betriebskosten, Unveränderlichkeit, Konsistenz 1 s vs. 10 s Schritte (< 1 %), ungültige Dauern (0, negativ, NaN, ∞), Reputationsdrift |
-| `upgrades.test.ts` | 8 | IDs vollständig, steigende Kosten, Kauf zieht Geld ab, **nicht ausreichendes Guthaben**, Freischaltungen, Maximalstufe, jede Erweiterung hat messbare Wirkung, Lift/Pistenpflege/Ticketkasse lohnen sich ab Stufe 1 |
-| `offline.test.ts` | 9 | 8 h Abwesenheit, Übereinstimmung mit Online-Simulation (< 1 %), **keine Doppel-Gutschrift**, negative Zeitdifferenz, ungültige Zeitstempel (NaN/0/−1/∞), ungültige aktuelle Zeit, **400 Tage → auf 24 h gekappt**, eigenes Limit, 24 h in < 500 ms |
-| `save.test.ts` | 11 | Roundtrip, leeres Gerät, Speichern/Laden, **Backup bei defektem Hauptstand**, Prüfsumme erkennt Manipulation, **neuere Version wird nicht überschrieben**, **Migration v0 → v1**, Bereinigung ungültiger Werte, Müll-Eingaben, Zurücksetzen, Session-ID |
-| `format.test.ts` | 3 | Schweizer Zahlenformat, Vorzeichen, deutsche Dauern |
-| `balance.test.ts` | 5 | 1. Kauf sofort, 2. Kauf < 3 Min., 10 Käufe < 45 Min., kein Vollausbau in 3 Std., nie Verlust |
+| `economy.test.ts` | 9 | – |
+| `simulation.test.ts` | 6 | – |
+| `upgrades.test.ts` | 8 | angepasst an 9 Ausbauten |
+| `offline.test.ts` | 9 | – |
+| `save.test.ts` | 14 | Migration v1 → v2, neue Felder, Normalisierung |
+| `format.test.ts` | 3 | – |
+| `balance.test.ts` | 8 | Sesselbahn und blaue Piste im Spielerverlauf |
+| `facilities.test.ts` | 11 | **neu:** Freischaltung, eigene Kapazität, keine Doppelzählung (Besucher ≤ min(Nachfrage, Kapazität)), kein unplausibler Einkommenssprung, blaue Piste, Anlagen-Info |
+| `robustness.test.ts` | 5 | **neu:** Speicher voll (Quota) → Backup wird geopfert, verständliche Meldung, andere Speicherfehler, `src/game` ohne DOM/Three/React, Wirtschaft unabhängig von der Tageszeit |
 
-Balancing-Report (`npm run balance`, simulierter effizienter Spieler): Kauf #2 nach 46 Sek., #10 nach 22 Min., #20 nach 49 Min., #30 nach 1 Std. 25 Min., #60 nach 5 Std. 36 Min.; minimale Nettoeinnahmen CHF 11'778/Std.
+**Balancing-Report** (simulierter effizienter Spieler):
+- Kauf #2 nach 46 s, #10 nach 22 Min., #20 nach 49 Min., #30 nach 1:26 Std., #60 nach 3:54 Std.
+- Sesselbahn-Stufen nach 1:21, 3:18, 4:30, 4:41 und 5:05 Std.; blaue Piste nach 1:31, 2:00 und 2:52 Std.
+- Letzter Kauf nach 5:11 Std. (74 Käufe). Nach 10 Std. liegt der Nettoertrag bei CHF 528'367/Std.; der minimale Nettoertrag beträgt CHF 11'778/Std.
 
-## 3. Browser-Tests (Playwright, gegen Production-Build unter `/alpine-empire/`)
+## 3. Browser-Tests Chromium (gegen Production-Build unter `/alpine-empire/`)
 
-Geräteprofile (alle Chromium): **desktop** 1366×820 · **iphone** (iPhone-13-Emulation, 390×664 Viewport, Touch) · **ipad** (iPad gen 7, 810×1080, Touch). Jeder Test lief in allen drei Profilen.
+Profile: **desktop** 1366×820 · **iphone** (iPhone-13-Emulation, Touch) · **ipad** (iPad gen 7, Touch).
 
-| Bereich | Test | Ergebnis |
+- **Phase-01-Regression:** 16 Tests × 3 = 48, alle grün.
+- **Phase 02:** 10 neue Tests × 3 = 30.
+
+| Neuer Test (Phase 02) | Prüft |
+|---|---|
+| Sesselbahn | Freischaltung bei Schlepplift-Stufe 3, Bau, Kapazität steigt |
+| Blaue Piste | erst nach der Sesselbahn verfügbar, Bau |
+| Migration | Phase-01-Spielstand (v1) lädt und wird als v2 gespeichert |
+| Kamera und Antippen | 4 Ansichten mit Kamerafahrt, Verschieben per Maus (nur Desktop), Antippen der Talstation öffnet das Info-Fenster |
+| Kaufschutz | Kaufknopf im Info-Fenster ist 450 ms gesperrt (MutationObserver), Link ins Ausbau-Menü |
+| 2D-Ansicht | neue Anlagen sichtbar, gleiches Info-Fenster |
+| Tag-Nacht | „Immer Tag“ und Uhr verändern die Wirtschaft nicht (Toleranz 3 % wegen Reputation) |
+| Nur WebGL 1 | automatische 2D-Ansicht mit Hinweis |
+| Offline-Start | Erster Besuch, **Server wird real abgeschaltet**, Neustart: 3D-Spiel läuft aus dem Service-Worker-Cache |
+| Update | neue SW-Version → Hinweis „Update verfügbar“ → Speichern → Wechsel, Spielstand bleibt erhalten |
+
+**Letzter Chromium-Lauf (nach den letzten UI-Korrekturen):** _wird unten nachgetragen_
+
+## 4. Browser-Tests WebKit und Firefox
+
+Profile: **webkit-iphone**, **webkit-ipad**, **firefox**. Ohne GPU-Argumente, mit 1 Worker.
+
+Verlauf:
+1. Erster Lauf (2 Worker): 60 bestanden, 14 fehlgeschlagen. Ursachen:
+   - In WebKit blockieren `setOffline` und `route` auch den Service Worker („internal error“). Der Offline-Test schaltet deshalb jetzt einen eigenen Server tatsächlich ab.
+   - Maus-Drag funktioniert in WebKit nicht bei Touch-Emulation.
+   - Wettlauf im Update-Test.
+   - Klickfläche der 2D-Ansicht zu klein.
+   - Hochformat-Ausschnitt der 2D-Ansicht abgeschnitten.
+2. Zweiter Lauf: 68 bestanden, 6 übersprungen, 4 fehlgeschlagen.
+3. Dritter Lauf: **70 bestanden, 6 übersprungen, 2 fehlgeschlagen**. Beide Fehler betreffen webkit-ipad: Timeout beim ersten Klick auf „Spiel starten“ („element was detached“). Die Wiederholung mit `--repeat-each 3` bestand 6 / 6, die Fehler sind also instabil, nicht reproduzierbar.
+
+Übersprungen sind 6 Tests in Firefox: Die 3D-Tests laufen nicht, weil Firefox im Container kein WebGL 2 hat; der Service-Worker-Test läuft dort nicht. **Das Spiel startet in Firefox automatisch in 2D, die übrigen Firefox-Tests sind grün.**
+
+Nachgewiesen in WebKit (Linux):
+- 3D-Welt mit WebGL 2
+- Speichern und Laden
+- Offline-Fortschritt
+- Touch-Antippen
+- Offline-Start über den Service Worker
+- Update-Ablauf
+- 2D-Fallback
+
+## 5. Grafiklast (gemessen, `renderer.info`, Szene „Gesamtgebiet“, alle Anlagen gebaut)
+
+| Qualität | Draw Calls | Dreiecke |
 |---|---|---|
-| Erststart | Startbildschirm → 3-stufige Einführung → Ausbau-Panel mit Tutorial-Hervorhebung, Startkapital | ✅ 3/3 |
-| Automatische Einnahmen | Kontostand steigt nach 3.5 s, Netto positiv | ✅ 3/3 |
-| Upgrade-Kauf | Stufe 0 → 1, Geld −450, Kapazität im HUD steigt | ✅ 3/3 |
-| Nicht ausreichendes Guthaben | Knopf deaktiviert, „Fehlen …“, gesperrte Karte | ✅ 3/3 |
-| Neuladen / Wiederherstellung | Kauf → Reload → Stufe bleibt erhalten | ✅ 3/3 |
-| Offline-Fortschritt | 2 h Abwesenheit → Bericht „2 Std.“, Netto > CHF 10'000, Kontostand gutgeschrieben | ✅ 3/3 |
-| Schutz vor Doppel-Gutschrift | erneuter Reload → kein Bericht, keine zweite Gutschrift | ✅ 3/3 |
-| Uhr zurückgestellt | Zeitstempel in der Zukunft → kein Bericht, keine Gutschrift | ✅ 3/3 |
-| Defekter Spielstand | Backup wird geladen, Hinweis angezeigt, defekter Stand aufbewahrt | ✅ 3/3 |
-| Zweiter Tab | erster Tab pausiert („In einem anderen Fenster aktiv“) | ✅ 3/3 |
-| 2D-Ansicht | 3D aus → SVG-Ansicht, Kauf funktioniert weiter | ✅ 3/3 |
-| Kein WebGL | simuliert → automatischer 2D-Fallback mit Hinweis | ✅ 3/3 |
-| 3D-Welt | Renderer läuft (> 10 Frames), > 5 Skifahrer, ≥ 10 Liftbügel | ✅ 3/3 |
-| Grafikqualität | Wechsel auf „Niedrig“, Neuaufbau, Einstellung gespeichert | ✅ 3/3 |
-| Zurücksetzen | „Abbrechen“ behält Stand, Bestätigung setzt zurück | ✅ 3/3 |
-| Export/Import | Datei-Download, Zurücksetzen, Import stellt Stand wieder her | ✅ 3/3 |
-| Responsive Layout | keine horizontale Überbreite, alle 6 KPIs sichtbar, Panel im Viewport und nicht über der Navigation | ✅ 3/3 |
+| Niedrig | 147 | 87'288 |
+| Mittel | 253 | 291'072 |
+| Hoch (inkl. Schattenpass) | 253 | 463'768 |
 
-Während der Entwicklung schlugen zwischenzeitlich 6 Läufe (2 Tests × 3 Profile) fehl. Ursache waren Fehler im **Testaufbau** (mehrdeutiger Button-Locator; injizierter defekter Spielstand wurde korrekterweise vom laufenden Tab beim Verlassen überschrieben). Beide Tests wurden korrigiert; der finale Lauf ist vollständig grün.
+Auf „Niedrig“ fallen im Vergleich zu „Hoch“ rund 42 % weniger Draw Calls und rund 81 % weniger Dreiecke an. Ausserdem gibt es dort keine Schatten, weniger Bäume und Felsen und eine geringere Auflösung. Der 30-FPS-Modus bleibt erhalten.
 
-## 4. Visuelle Prüfung
+**Bildraten:** Im Container liegen sie wegen des Software-Renderings bei etwa 10 FPS und sind **nicht aussagekräftig**. Werte von echter Hardware liegen nicht vor.
 
-Screenshots wurden mit Playwright erstellt und von mir gesichtet (siehe `docs/screenshots/`): Desktop 1280×800, iPhone 13 hoch, iPhone 13 quer, iPad hoch. Daraufhin korrigiert: Kamerawinkel (Gipfel/Himmel sichtbar), Walddichte, Felsfärbung, Schnee auf Dächern, Pistenkontrast, abgeschnittene KPI-Werte auf Smartphones, zweispaltige Karten im Querformat-Seitenpanel, Schildtext-Grösse.
+## 6. Visuelle Prüfung
 
-## 5. Nicht durchgeführt / Einschränkungen
+- 13 Aufnahmen nach Phase 02 und 8 Vorher-Aufnahmen liegen in `docs/screenshots/phase-02/`, dazu die Collage `vorher-nachher.png`.
+- Die Bilder habe ich selbst gesichtet. Daraufhin korrigiert:
+  - Gipfelform (zuvor runde Buckel und Kegel)
+  - zu viele Felsen
+  - Kamerawinkel
+  - zu hohes Phone-HUD
+  - abgeschnittene Umlaut-Punkte in den KPI-Kacheln
+  - Ansichtswahl, die durch das Info-Fenster schien
+  - Beschriftung der Verbesserung im Info-Fenster
 
-- **Keine Tests auf echten Geräten** (iPhone/iPad/Android/Mac/Windows). Mobile Safari und Android Chrome wurden **nicht** getestet; die Profile „iphone“/„ipad“ sind Chromium-Emulationen (Viewport, Touch, Pixeldichte), keine WebKit-Engine.
-- **Keine Performance-Messung auf echter GPU.** Im Container läuft WebGL per Software (SwiftShader); dort gemessene Bildraten sind nicht aussagekräftig.
-- Firefox/WebKit-Engines nicht getestet (nicht vorinstalliert).
-- Keine Langzeit-Speicherlecktests (> 1 h Laufzeit im Browser).
+## 7. Nicht durchgeführt / Einschränkungen
+
+- **Keine Tests auf echten Geräten:** weder iPhone, iPad, Mac noch Android. **Die Kompatibilität mit iOS/iPadOS 18 ist nicht nachgewiesen.** Abgesichert ist nur, was sich prüfen liess: Build-Ziel es2020, keine APIs jenseits von Safari 18 und die Testläufe mit Playwright-WebKit.
+- PWA-Installation („Zum Home-Bildschirm“) und Offline-Start auf iOS sind nicht getestet.
+- Echte GPU-Leistung und Akkuverbrauch sind nicht gemessen.
+- Es gibt keine Langzeittests (> 1 Std.) auf Speicherlecks.

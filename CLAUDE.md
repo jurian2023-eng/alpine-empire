@@ -19,6 +19,10 @@ ALPINE EMPIRE – Idle Ski Resort Manager. Deutsch (de-CH), Währung CHF, Single
 - Offline-Fortschritt nur über Zeitstempel (`lastTickAt`), niemals über Hintergrund-Timer.
 - Neue UI muss per Touch bedienbar sein (kein Hover-Zwang), Hoch- und Querformat unterstützen und bei fehlendem WebGL funktionieren (2D-Fallback).
 - Relative Pfade beibehalten (`base: './'`), damit Unterverzeichnis-Hosting funktioniert.
+- 3D benötigt WebGL 2 (Three.js r187); ohne → 2D-Ansicht. Kein WebGPU. Mindestziel iOS/iPadOS 18 (Safari).
+- Tageszeit ist rein optisch (`src/shared/timeOfDay.ts`); `src/game` kennt keine Tageszeit.
+- Service Worker nur im Produktions-Build; neue Dateien in `public/` landen automatisch im Precache. Updates nie erzwingen – erst speichern, dann aktivieren.
+- Das Spiel darf nicht von der Claude-Artifact-Laufzeit abhängen (Artifact = nur private Vorschau).
 
 ## Befehle
 ```
@@ -28,8 +32,10 @@ npm test             # Unit-Tests (Vitest)
 npm run balance      # Balancing-Report
 npm run build        # Typecheck + Production-Build nach dist/
 npm run test:e2e     # Browser-Tests gegen dist/ unter /alpine-empire/ (vorher build)
+node scripts/capture-screenshots.mjs <url> <ordner> <präfix>   # Screenshots (Server: node scripts/serve-dist.mjs)
+PW_EXTRA=1 PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright test --workers 1   # WebKit/Firefox (optional)
 ```
-Cloud-Umgebung: Chromium/Playwright sind vorinstalliert – **nicht** `playwright install` ausführen. WebGL headless via SwiftShader (Argumente in `playwright.config.ts`).
+Cloud-Umgebung: Chromium/Playwright sind vorinstalliert – **nicht** `playwright install` für Chromium ausführen (WebKit/Firefox nur in ein separates `PLAYWRIGHT_BROWSERS_PATH`). WebGL headless via SwiftShader (Argumente in `playwright.config.ts`).
 
 ## Dokumentationspflicht (bei jeder Phase aktualisieren)
 `docs/PROJECT_STATUS.md` (realer Stand), `docs/CHANGELOG.md`, `docs/TEST_REPORT.md` (echte Zahlen), `docs/HANDOVER.md` (Übergabe für neue Sitzung), bei Bedarf GDD/Architektur/Roadmap.

@@ -1,17 +1,19 @@
 # ALPINE EMPIRE – Idle Ski Resort Manager
 
-Ein Idle-Tycoon-Spiel im Browser: Übernimm das kleine Schweizer Skigebiet **Arvenalp** und baue es zu einem Wintersport-Imperium aus. Gäste reisen automatisch an, fahren Schlepplift und Ski, die Kasse klingelt – auch während das Spiel geschlossen ist.
+Ein Idle-Tycoon-Spiel im Browser: Übernimm das kleine Schweizer Skigebiet **Arvenalp** und baue es zu einem Wintersport-Imperium aus. Gäste reisen automatisch an, fahren Schlepplift, Sesselbahn und Ski, die Kasse klingelt – auch während das Spiel geschlossen ist.
 
-**Stand:** Phase 01 – spielbarer Vertical Slice (v0.1.0) · Deutsch · CHF · Singleplayer
+**Stand:** Phase 02 – Alpine World & Living Resort (v0.2.0) · Deutsch · CHF · Singleplayer
 Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal auf dem Gerät
 
-## Features (Phase 01)
-- Prozedurale Low-Poly-3D-Alpenwelt (Three.js) mit Piste, Schlepplift, Talstation, Wald, animierten Gästen, Pistenraupe, Schneekanonen und Schneefall
+## Features
+- Prozedurale Low-Poly-3D-Alpenwelt (Three.js) mit Schweizer Bergpanorama, Taldorf, Schlepplift, 4er-Sesselbahn, zwei Pisten, animierten Gästen, Pistenraupen, Schneekanonen, Verkehr und Schneefall
+- Tag-Nacht-Zyklus (rein optisch, Option «Immer Tag»), Kamera mit Pinch-Zoom und 4 Ansichten, Anlagen antippen für Details
+- Offline-Start als installierbare Web-App (Service Worker) mit Update-Hinweis
 - Automatische Wirtschaft: Nachfrage, Kapazität, Zufriedenheit, Reputation, Schneehöhe, Betriebskosten
-- 7 Ausbauten mit sichtbarer Wirkung in Wirtschaft *und* Spielwelt
+- 9 Ausbauten/Anlagen mit sichtbarer Wirkung in Wirtschaft *und* Spielwelt
 - Offline-Fortschritt bis 24 h mit Zusammenfassung, Schutz vor Doppel-Gutschriften
 - Automatisches Speichern, Backup, Export/Import, Versionsmigration
-- Responsive für Smartphone, Tablet und Desktop (Touch-Steuerung), 2D-Ansicht als Fallback ohne WebGL
+- Responsive für Smartphone, Tablet und Desktop (Touch-Steuerung), 2D-Ansicht als Fallback ohne WebGL 2
 - Grafikqualität Niedrig/Mittel/Hoch, Akkusparmodus
 
 ## Entwicklung

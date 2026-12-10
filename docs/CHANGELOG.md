@@ -2,6 +2,35 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.2.0] – 2026-12-10 – Phase 02: Alpine World & Living Resort
+
+### Hinzugefügt
+- **4er-Sesselbahn Schwarzgrat** (neue Anlage): Tal- und Bergstation, automatisch gesetzte Stützen, Seil, animierte Sessel, sichtbare Gäste mit Ein- und Ausstieg; eigene Kapazität (1'100 P./Std + 380 je Stufe), Kaufpreis CHF 9'500, Betriebskosten, Freischaltung ab Schlepplift Stufe 3, 5 Stufen.
+- **Blaue Piste Schwarzgrat** (leicht, Schweizer Norm): freischaltbar mit der Sesselbahn, mehr Nachfrage, höherer Ticketpreis, Zufriedenheit; 3 Stufen. Übungspiste grün markiert.
+- **Gelände 2.0:** benannte Gipfel mit Graten, Talboden, ferne Ketten, Fels per Shader (keine pixeligen Steilhänge), Horizontring, Wald mit Dichteverteilung und Baumgrenze, Felsblöcke nur an steilen Hängen; Bauplätze und künftige Erschliessungsgebiete im Layout.
+- **Taldorf Arvenalp:** Chalets, Kirche, Garage, Zufahrtsstrasse, Fusswege, Parkplatz mit Lichtmasten, Ticketkasse, Kiosk, Wegweiser, Strassenlampen; Dekoration erzeugt kein Einkommen.
+- **Tag-Nacht-Zyklus** (24 Min.): Sonnenaufgang, Tag, goldene Stunde, Dämmerung, Nacht mit beleuchteten Fenstern, Stationen, Lampen, Flutlicht, Sternen und Pistenraupen-Scheinwerfern. Option «Immer Tag». Rein optisch.
+- **Kamera:** Verschieben, Pinch-Zoom, begrenzte Drehung, Grenzen, weiche Kamerafahrten, 4 Ansichten (Gesamtgebiet, Talstation & Dorf, Schlepplift & Piste, Sesselbahn).
+- **Anlagen antippen:** Info-Fenster mit Name, Typ, Stufe, Kapazität, Betriebskosten, Nutzen, Ausbaukosten, Verbesserung und Kaufknopf (Schutz gegen versehentlichen Kauf), Verknüpfung mit dem Ausbau-Menü und umgekehrt («In der Welt zeigen»).
+- **Offline-Start / PWA:** Service Worker mit versioniertem Precache, Update-Hinweis «Neue Version verfügbar» (erst speichern, dann wechseln), Aufräumen alter Caches, Manifest mit `id`, maskierbarem Icon und Apple-Touch-Icon.
+- **Robustheit:** WebGL-2-Erkennung (sonst 2D), Boot-Watchdog mit Hinweis statt leerem Bildschirm, Fehlerprotokoll und Diagnosebereich, Behandlung von vollem Speicher, `storage.persist()`.
+- Dynamische Auflösung bei niedriger Bildrate; Draw-Call-Reduktion durch Zusammenführen statischer Geometrie.
+- 2D-Ansicht: Sesselbahn, blaue Piste, antippbare Anlagen, im Hochformat vollständig sichtbar.
+- Kompaktes HUD auf Smartphones (2 statt 3 Zeilen).
+- Tests: `phase02.spec.ts`, Unit-Tests für Anlagen, Migration und Robustheit; optionale WebKit-/Firefox-Projekte.
+- Werkzeuge: `scripts/capture-screenshots.mjs`, Testhook für Service-Worker-Updates in `serve-dist.mjs`.
+
+### Geändert
+- Spielstand-Version 2 (Migration 1 → 2, Phase-01-Spielstände laden weiter).
+- Schlepplift-Darstellung auf neue Seilbahn-Architektur umgestellt.
+
+### Behoben
+- Bügel und Gäste waren nach einem Lift-Upgrade kurzzeitig versetzt (Gäste hängen jetzt fest am Bügel).
+- «Weisse Pyramiden» und pixelige Fels-Schachbrettmuster an Steilhängen.
+- Smooth-Maximum im Gelände erzeugte runde Buckel im Talboden.
+- Smartphone-HUD: Umlaut-Punkte in den Kennzahl-Kacheln wurden abgeschnitten; kurze Beschriftungen statt «…».
+- Info-Fenster im Hochformat: Uhr und Ansichtswahl scheinen nicht mehr durch; Verbesserung nennt die Kennzahl.
+
 ## [0.1.0] – 2026-12-10 – Phase 01: Foundation & Vertical Slice
 
 ### Hinzugefügt
