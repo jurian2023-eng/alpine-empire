@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4174;
+/** LIVE_URL=https://…/alpine-empire/ runs the suite against a published build instead of dist/. */
+const LIVE_URL = process.env.LIVE_URL;
 const gpuArgs = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
 /**
@@ -18,16 +20,18 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
-    baseURL: `http://localhost:${PORT}/alpine-empire/`,
+    baseURL: LIVE_URL ?? `http://localhost:${PORT}/alpine-empire/`,
     trace: process.env.CI ? 'retain-on-first-failure' : 'off',
     launchOptions: process.env.PW_EXTRA ? {} : { args: gpuArgs },
   },
-  webServer: {
-    command: `node scripts/serve-dist.mjs`,
-    url: `http://localhost:${PORT}/alpine-empire/`,
-    reuseExistingServer: true,
-    env: { PORT: String(PORT) },
-  },
+  webServer: LIVE_URL
+    ? undefined
+    : {
+        command: `node scripts/serve-dist.mjs`,
+        url: `http://localhost:${PORT}/alpine-empire/`,
+        reuseExistingServer: true,
+        env: { PORT: String(PORT) },
+      },
   projects: process.env.PW_EXTRA
     ? [
         // Optional engines (installed separately, see docs/TEST_REPORT.md):

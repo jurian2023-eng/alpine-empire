@@ -1,7 +1,7 @@
 # CLAUDE.md – Dauerhafte Projektregeln für ALPINE EMPIRE
 
 ## Projekt
-ALPINE EMPIRE – Idle Ski Resort Manager. Deutsch (de-CH), Währung CHF, Singleplayer, statisch hostbar (GitHub Pages). Externe Projektleitung/QS: ChatGPT; Aufträge kommen phasenweise vom Auftraggeber. **Nur die beauftragte Phase umsetzen**, danach am Kontrollpunkt stoppen und berichten.
+ALPINE EMPIRE – Idle Ski Resort Manager. Deutsch (de-CH), Währung CHF, Singleplayer, statisch hostbar (GitHub Pages). Live (seit v0.2.0-alpha): https://jurian2023-eng.github.io/alpine-empire/ – jede neue Veröffentlichung nur nach Freigabe, Ablauf in `docs/RELEASE_PROCESS.md`. Externe Projektleitung/QS: ChatGPT; Aufträge kommen phasenweise vom Auftraggeber. **Nur die beauftragte Phase umsetzen**, danach am Kontrollpunkt stoppen und berichten.
 
 ## Harte Regeln
 - Keine Werbung, keine Echtgeldkäufe, keine kostenpflichtigen Dienste/APIs, kein Pflicht-Backend.
@@ -32,6 +32,7 @@ npm test             # Unit-Tests (Vitest)
 npm run balance      # Balancing-Report
 npm run build        # Typecheck + Production-Build nach dist/
 npm run test:e2e     # Browser-Tests gegen dist/ unter /alpine-empire/ (vorher build)
+LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test   # dieselben Tests gegen die veröffentlichte Version
 node scripts/capture-screenshots.mjs <url> <ordner> <präfix>   # Screenshots (Server: node scripts/serve-dist.mjs)
 PW_EXTRA=1 PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright test --workers 1   # WebKit/Firefox (optional)
 ```
