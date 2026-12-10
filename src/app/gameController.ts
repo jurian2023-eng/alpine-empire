@@ -18,6 +18,8 @@ import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
 import type { GameState, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
+import { logError, requestPersistentStorage } from './diagnostics';
+import { applyUpdate } from './pwa';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { pushToast, useAppStore, type CameraView, type PanelId } from './store';
 
@@ -39,6 +41,7 @@ function makeSessionId(): string {
 export class GameController {
   private storage: KeyValueStorage;
   private persistent: boolean;
+  private persistRequested = false;
   private state: GameState;
   private readonly sessionId = makeSessionId();
   private tickTimer: number | null = null;
@@ -174,9 +177,17 @@ export class GameController {
     const result = saveGame(this.storage, this.state, { appVersion: __APP_VERSION__, sessionId: this.sessionId, savedAt });
     if (result.ok) {
       useAppStore.setState({ lastSavedAt: savedAt, saveError: null });
+      if (!this.persistRequested && this.persistent) {
+        // ask once per session to protect the save from storage eviction
+        this.persistRequested = true;
+        void requestPersistentStorage();
+      }
       return true;
     }
-    if (store.saveError !== result.error) pushToast('error', `Speichern fehlgeschlagen: ${result.error}`, 6000);
+    if (store.saveError !== result.error) {
+      logError('storage', result.error);
+      pushToast('error', `Speichern fehlgeschlagen: ${result.error}`, 6000);
+    }
     useAppStore.setState({ saveError: result.error });
     return false;
   }
@@ -247,8 +258,16 @@ export class GameController {
     useAppStore.setState(update);
   }
 
+  /** Saves, then lets the waiting app version take over (page reloads). */
+  installUpdate(): void {
+    this.tick();
+    this.save();
+    if (!applyUpdate()) window.location.reload();
+  }
+
   /** Called by the renderer when WebGL is unavailable or the context was lost. */
   reportRenderFailure(message: string): void {
+    logError('render', message);
     useAppStore.setState({ renderMode: '2d', renderError: message });
   }
 

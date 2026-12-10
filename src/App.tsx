@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { markBooted } from './app/diagnostics';
 import { useAppStore } from './app/store';
 import { Hud } from './ui/components/Hud';
 import { NavBar } from './ui/components/NavBar';
@@ -21,6 +23,8 @@ export function App() {
   const hasReport = useAppStore((s) => s.offlineReport !== null);
   const hasSelection = useAppStore((s) => s.selectedFacility !== null);
   const playing = phase === 'playing';
+  const updateAvailable = useAppStore((s) => s.updateAvailable);
+  useEffect(() => markBooted(), []);
 
   return (
     <div className={`app phase-${phase} ${playing && panel !== 'resort' ? 'has-panel' : ''}`}>
@@ -50,6 +54,18 @@ export function App() {
       {playing && hasReport ? <OfflineReportDialog /> : null}
       {phase === 'error' ? <ErrorScreen /> : null}
       {suspended ? <SuspendedOverlay /> : null}
+      {updateAvailable && phase !== 'loading' ? (
+        <div className="update-banner" role="status" data-testid="update-banner">
+          <Icon name="download" size={16} />
+          <span>Neue Version verfügbar</span>
+          <button className="status__action" onClick={() => gameController.installUpdate()} data-testid="update-apply">
+            Speichern &amp; aktualisieren
+          </button>
+          <button className="icon-btn icon-btn--small" onClick={() => useAppStore.setState({ updateAvailable: false })} aria-label="Später">
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      ) : null}
       <Toasts />
     </div>
   );

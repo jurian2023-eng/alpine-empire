@@ -10,14 +10,47 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Alpine Empire" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>ALPINE EMPIRE – Idle Ski Resort Manager</title>
-    <meta name="claude:search" content="ALPINE EMPIRE is an idle tycoon browser game about running a small Swiss ski resort. Players watch skiers ride a T-bar lift and ski down a low-poly 3D mountain, earn Swiss francs automatically and invest in upgrades like snow cannons, a kiosk and marketing. Dark alpine blue interface with gold accents; an idle ski resort manager." />
+    <script>
+      /* Boot watchdog (runs before the app bundle): records early errors and,
+         if the game has not started after 15 s, shows a plain notice with a
+         reload button instead of a blank screen. Plain ES5 on purpose. */
+      (function () {
+        var errs = (window.__aeEarlyErrors = []);
+        window.addEventListener('error', function (e) {
+          errs.push({ at: Date.now(), message: String((e && e.message) || 'Ladefehler: ' + ((e && e.target && (e.target.src || e.target.href)) || 'unbekannt')) });
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          errs.push({ at: Date.now(), message: String(e && e.reason && (e.reason.message || e.reason)) });
+        });
+        setTimeout(function () {
+          if (window.__aeBooted) return;
+          try {
+            var log = JSON.parse(localStorage.getItem('alpine-empire.errors') || '[]');
+            for (var i = 0; i < errs.length; i++) log.push({ at: errs[i].at, kind: 'boot', message: errs[i].message });
+            localStorage.setItem('alpine-empire.errors', JSON.stringify(log.slice(-15)));
+          } catch (x) {}
+          var d = document.createElement('div');
+          d.id = 'ae-boot-notice';
+          d.setAttribute('role', 'alert');
+          d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b1a2e;color:#f4f8fc;font:16px/1.5 system-ui,-apple-system,sans-serif;z-index:99;text-align:center';
+          var detail = errs.length ? '<p style="color:#a3b8cd;font-size:13px;word-break:break-word">' + String(errs[errs.length - 1].message).replace(/[<>&]/g, '') + '</p>' : '';
+          d.innerHTML = '<div style="max-width:420px"><h1 style="font-size:20px;margin:0 0 8px">ALPINE EMPIRE startet nicht</h1><p>Das Spiel konnte in diesem Browser nicht geladen werden. Dein Spielstand bleibt erhalten.</p>' + detail + '<button style="margin-top:12px;padding:12px 20px;border-radius:10px;border:0;background:#d6ae5b;color:#0b1a2e;font-weight:700;font-size:16px" onclick="location.reload()">Neu laden</button></div>';
+          (document.body || document.documentElement).appendChild(d);
+        }, 15000);
+      })();
+    </script>
+    <meta name="claude:search" content="ALPINE EMPIRE is an idle tycoon browser game about running a small Swiss ski resort. Players watch skiers ride a T-bar and a four-seat chairlift and ski down low-poly Swiss mountains with a village, day–night cycle and snow groomers, earn Swiss francs automatically and invest in new lifts, pistes, snow cannons, a kiosk and marketing. Dark alpine blue interface with gold accents; an idle ski resort manager." />
   </head>
   <body>
     <div id="root"></div>
     <noscript>ALPINE EMPIRE benötigt JavaScript.</noscript>
+    <script nomodule>
+      document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">ALPINE EMPIRE benötigt einen aktuelleren Browser (z. B. Safari ab iOS 15, Chrome, Firefox oder Edge).</p>';
+      window.__aeBooted = true;
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

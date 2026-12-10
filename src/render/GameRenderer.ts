@@ -210,27 +210,39 @@ export class GameRenderer {
     this.scene.add(this.sky.mesh);
     this.stars = new Stars(this.preset.stars);
     this.scene.add(this.stars.points);
-    this.scene.add(buildForest(this.hf, this.preset.trees, this.preset.treeSegments));
-    this.scene.add(buildRocks(this.hf, this.preset.rocks));
+    const forest = buildForest(this.hf, this.preset.trees, this.preset.treeSegments);
+    forest.name = 'forest';
+    this.scene.add(forest);
+    const rocks = buildRocks(this.hf, this.preset.rocks);
+    rocks.name = 'rocks';
+    this.scene.add(rocks);
 
     // village and infrastructure
     const village = buildVillage(this.hf);
+    village.group.name = 'village';
     this.scene.add(village.group);
-    this.scene.add(buildRoads(this.hf));
+    const roads = buildRoads(this.hf);
+    roads.name = 'roads';
+    this.scene.add(roads);
     this.catTrack = buildTrack(this.hf, CAT_TRACK, 3.2);
     this.catTrack.visible = false;
     this.scene.add(this.catTrack);
     const talstation = buildTalstation(this.hf);
+    talstation.name = 'talstation';
     this.scene.add(talstation);
 
     this.beginner = new Piste(this.hf, PISTE_BEGINNER, true);
+    this.beginner.group.name = 'piste-beginner';
     this.scene.add(this.beginner.group);
     this.tbar = new TBarLift(this.hf);
+    this.tbar.group.name = 'tbar';
     this.scene.add(this.tbar.group);
 
     this.skiers = new SkierSystem(this.hf, { tbar: this.tbar, chair: null, beginner: this.beginner, blue: null }, this.preset.maxSkiers);
+    this.skiers.group.name = 'skiers';
     this.scene.add(this.skiers.group);
     this.groomers = new GroomerFleet(this.hf);
+    this.groomers.group.name = 'groomers';
     this.scene.add(this.groomers.group);
 
     this.cars = buildCars(60);
@@ -465,6 +477,7 @@ export class GameRenderer {
     if (chairChanged) {
       if (u.chairlift > 0 && !this.chair) {
         this.chair = new ChairLift(this.hf);
+        this.chair.group.name = 'chairlift';
         this.scene.add(this.chair.group);
         this.replaceDynamic('chairSite', null);
       } else if (u.chairlift === 0) {
@@ -481,6 +494,7 @@ export class GameRenderer {
     if (blueChanged || chairChanged) {
       if (u.blue_piste > 0 && !this.blue) {
         this.blue = new Piste(this.hf, PISTE_BLUE, true);
+        this.blue.group.name = 'piste-blue';
         this.scene.add(this.blue.group);
         this.rebuildGlow();
       } else if (u.blue_piste === 0 && this.blue) {
@@ -504,6 +518,7 @@ export class GameRenderer {
       }
       this.cannons = new SnowCannons(this.hf, this.blue ? [this.beginner, this.blue] : [this.beginner], u.snowmaking);
       this.cannons.group.userData.facility = 'snowmaking';
+      this.cannons.group.name = 'cannons';
       this.scene.add(this.cannons.group);
       this.spray.setNozzles(this.cannons.nozzles);
     }
@@ -587,7 +602,10 @@ export class GameRenderer {
       disposeObject(old);
     }
     this.dynamic[key] = obj;
-    if (obj) this.scene.add(obj);
+    if (obj) {
+      obj.name = obj.name || key;
+      this.scene.add(obj);
+    }
   }
 
   /** Expanding golden ring at the upgraded object – purchase feedback. */
@@ -761,6 +779,22 @@ export class GameRenderer {
       bluePiste: this.blue !== null,
       chairlift: this.chair !== null,
     };
+  }
+
+  /** Visible draw objects per top-level scene node (performance analysis). */
+  drawBreakdown(): Record<string, number> {
+    const out: Record<string, number> = {};
+    this.scene.children.forEach((child, i) => {
+      let n = 0;
+      child.traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) n++;
+      });
+      if (n > 0) {
+        const key = child.name || `${child.type}#${i}`;
+        out[key] = (out[key] ?? 0) + n;
+      }
+    });
+    return out;
   }
 
   dispose(): void {

@@ -183,20 +183,49 @@ export function loadGame(storage: KeyValueStorage, now: number): LoadResult {
 }
 
 /** Writes the save; the previous valid main save becomes the backup. */
+function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014;
+}
+
+export const QUOTA_MESSAGE = 'Der Gerätespeicher für diese Website ist voll. Bitte exportiere deinen Spielstand als Sicherung.';
+
+/**
+ * Writes the save (keeping the previous one as backup). If the storage is
+ * full, the backup is sacrificed so the current progress still fits.
+ */
 export function saveGame(
   storage: KeyValueStorage,
   state: GameState,
   meta: { appVersion: string; sessionId: string; savedAt: number },
-): { ok: true } | { ok: false; error: string } {
+): { ok: true; droppedBackup?: boolean } | { ok: false; error: string; quota: boolean } {
+  const text = serializeSave(state, meta);
+  let droppedBackup = false;
   try {
     const previous = storage.getItem(SAVE_KEYS.main);
     if (previous !== null && parseSave(previous, meta.savedAt).ok) {
-      storage.setItem(SAVE_KEYS.backup, previous);
+      try {
+        storage.setItem(SAVE_KEYS.backup, previous);
+      } catch (err) {
+        if (!isQuotaError(err)) throw err;
+        storage.removeItem(SAVE_KEYS.backup);
+        droppedBackup = true;
+      }
     }
-    storage.setItem(SAVE_KEYS.main, serializeSave(state, meta));
-    return { ok: true };
+    try {
+      storage.setItem(SAVE_KEYS.main, text);
+    } catch (err) {
+      if (!isQuotaError(err)) throw err;
+      // last resort: free the backup slot and try once more
+      storage.removeItem(SAVE_KEYS.backup);
+      droppedBackup = true;
+      storage.setItem(SAVE_KEYS.main, text);
+    }
+    return droppedBackup ? { ok: true, droppedBackup } : { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Speichern fehlgeschlagen.' };
+    if (isQuotaError(err)) return { ok: false, error: QUOTA_MESSAGE, quota: true };
+    return { ok: false, error: err instanceof Error ? err.message : 'Speichern fehlgeschlagen.', quota: false };
   }
 }
 

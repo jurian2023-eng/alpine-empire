@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { clearErrorLog, featureReport, readErrorLog, type ErrorEntry, type FeatureReport } from '../../app/diagnostics';
 import { gameController } from '../../app/gameController';
 import type { GraphicsQuality } from '../../app/settings';
 import { pushToast, useAppStore } from '../../app/store';
@@ -66,6 +67,13 @@ export function SettingsPanel() {
         <Toggle label="3D-Ansicht" hint="Aus: schonende 2D-Übersicht" checked={settings.render3d} onChange={(v) => gameController.updateSettings({ render3d: v })} testId="toggle-3d" />
         <Toggle label="Schneefall-Effekte" checked={settings.snowEffects} onChange={(v) => gameController.updateSettings({ snowEffects: v })} testId="toggle-snow" />
         <Toggle label="Akkusparmodus" hint="Begrenzt die Bildrate auf 30 FPS" checked={settings.batterySaver} onChange={(v) => gameController.updateSettings({ batterySaver: v })} testId="toggle-battery" />
+        <Toggle
+          label="Tag-Nacht-Zyklus"
+          hint="Aus: immer Tag. Rein optisch – Einnahmen laufen rund um die Uhr."
+          checked={settings.dayNight === 'cycle'}
+          onChange={(v) => gameController.updateSettings({ dayNight: v ? 'cycle' : 'day' })}
+          testId="toggle-daynight"
+        />
         <Toggle label="Bildrate anzeigen" checked={settings.showFps} onChange={(v) => gameController.updateSettings({ showFps: v })} testId="toggle-fps" />
       </section>
 
@@ -102,7 +110,7 @@ export function SettingsPanel() {
         <dl className="facts">
           <div>
             <dt>Version</dt>
-            <dd>{__APP_VERSION__} · Phase 01</dd>
+            <dd>{__APP_VERSION__} · Phase 02</dd>
           </div>
           <div>
             <dt>Offline-Fortschritt</dt>
@@ -115,6 +123,8 @@ export function SettingsPanel() {
         </dl>
         <p className="set-note">Keine Werbung · Keine Echtgeldkäufe · Keine Konto-Pflicht</p>
       </section>
+
+      <Diagnostics />
 
       {confirmReset ? (
         <ConfirmDialog
@@ -143,6 +153,128 @@ export function SettingsPanel() {
         />
       ) : null}
     </div>
+  );
+}
+
+function yesNo(v: boolean | null): string {
+  return v === null ? 'unbekannt' : v ? 'ja' : 'nein';
+}
+
+/** Device report and error log – helps when the game misbehaves on a device. */
+function Diagnostics() {
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState<FeatureReport | null>(null);
+  const [errors, setErrors] = useState<ErrorEntry[]>([]);
+  const renderMode = useAppStore((s) => s.renderMode);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void featureReport().then((r) => alive && setReport(r));
+    setErrors(readErrorLog());
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  const text = () =>
+    [
+      `ALPINE EMPIRE ${__APP_VERSION__}`,
+      report ? JSON.stringify(report, null, 1) : '',
+      `Ansicht: ${renderMode}`,
+      ...errors.map((e) => `${new Date(e.at).toISOString()} [${e.kind}] ${e.message}`),
+    ].join('\n');
+
+  return (
+    <section className="set-block">
+      <details className="diag" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="diagnostics">
+        <summary>
+          <h3>Diagnose</h3>
+        </summary>
+        {report ? (
+          <dl className="facts">
+            <div>
+              <dt>3D (WebGL 2)</dt>
+              <dd data-testid="diag-webgl2">{yesNo(report.webgl2)}</dd>
+            </div>
+            <div>
+              <dt>Aktive Ansicht</dt>
+              <dd>{renderMode === '3d' ? '3D' : '2D'}</dd>
+            </div>
+            <div>
+              <dt>Lokaler Speicher</dt>
+              <dd>{yesNo(report.localStorage)}</dd>
+            </div>
+            <div>
+              <dt>Speicher geschützt</dt>
+              <dd>{yesNo(report.persisted)}</dd>
+            </div>
+            {report.storageEstimate ? (
+              <div>
+                <dt>Belegt</dt>
+                <dd>{report.storageEstimate}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Offline bereit</dt>
+              <dd data-testid="diag-offline">{report.serviceWorkerControlled ? 'ja' : report.serviceWorker ? 'nach dem nächsten Start' : 'nicht unterstützt'}</dd>
+            </div>
+            <div>
+              <dt>Als App gestartet</dt>
+              <dd>{yesNo(report.standalone)}</dd>
+            </div>
+            <div>
+              <dt>Bildschirm</dt>
+              <dd>
+                {report.screen} @{report.pixelRatio}x
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="set-note">Wird geprüft …</p>
+        )}
+        <p className="set-note diag__ua">{report?.userAgent}</p>
+        <h4 className="diag__title">Fehlerprotokoll</h4>
+        {errors.length === 0 ? (
+          <p className="set-note" data-testid="diag-no-errors">
+            Keine Fehler aufgezeichnet.
+          </p>
+        ) : (
+          <ul className="diag__log" data-testid="diag-errors">
+            {errors
+              .slice()
+              .reverse()
+              .map((e, i) => (
+                <li key={i}>
+                  <time>{new Date(e.at).toLocaleString('de-CH')}</time> {e.message}
+                </li>
+              ))}
+          </ul>
+        )}
+        <div className="btn-grid">
+          <button
+            className="btn btn--ghost"
+            onClick={() => {
+              navigator.clipboard?.writeText(text()).then(
+                () => pushToast('success', 'Diagnose kopiert.'),
+                () => pushToast('warning', 'Kopieren nicht möglich.'),
+              );
+            }}
+          >
+            Kopieren
+          </button>
+          <button
+            className="btn btn--ghost"
+            onClick={() => {
+              clearErrorLog();
+              setErrors([]);
+            }}
+          >
+            Protokoll leeren
+          </button>
+        </div>
+      </details>
+    </section>
   );
 }
 
