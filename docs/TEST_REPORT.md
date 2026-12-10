@@ -17,7 +17,7 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Balancing (erste Stunden) | `npm run balance` | ✅ 8 / 8 |
 | Langzeit (28 Tage, 7 Strategien) | `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts` | ✅ 8 / 8, Tabellen in `docs/BALANCING.md` |
 | Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ **99 bestanden**, 6 übersprungen (Live-Tests ohne `LIVE_URL`) |
-| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | @@EXTRA@@ |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ **93 bestanden**, 12 übersprungen, 0 fehlgeschlagen (WebKit iPhone/iPad: alle 3D- und Service-Worker-Tests grün; Firefox: 3D und Service Worker übersprungen, da im Container nicht verfügbar; 6 Live-Tests ohne `LIVE_URL`). Nach der letzten UI-Korrektur Phase 03 erneut: Chromium 18 / 18, WebKit + Firefox 18 / 18 |
 | GitHub-CI | Push/PR | @@CI@@ |
 
 ## P3.2 Neue Unit-Tests
