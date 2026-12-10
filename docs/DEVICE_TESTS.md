@@ -1,0 +1,37 @@
+# Gerätetests auf echter Hardware
+
+Hier stehen nur Ergebnisse, die auf echten Geräten beobachtet wurden – getrennt von automatisierten Browser-Tests (siehe `TEST_REPORT.md`).
+
+## 1. iPhone 12 – iOS 18.7.8 – Safari – Version 0.2.1-alpha (Live-URL)
+
+Durchgeführt von der Projektleitung über die öffentliche Adresse https://jurian2023-eng.github.io/alpine-empire/. Auf dem Gerät war wenig freier Speicher vorhanden.
+
+| Punkt | Ergebnis |
+|---|---|
+| Seite öffnet sich, Spiel startet | **bestätigt** |
+| 3D-Berge werden dargestellt | **bestätigt** |
+| Wirtschaftsanzeigen aktualisieren sich, Kontostand steigt | **bestätigt** |
+| Baumenü öffnet sich | **bestätigt** |
+| Benutzeroberfläche grundsätzlich korrekt | **bestätigt** |
+| Langzeitstabilität, FPS, Akkuverbrauch | nicht geprüft |
+| Offline-Fortschritt, PWA-Installation, Wiederherstellung des Spielstands | nicht geprüft |
+| Android, iPad | nicht geprüft |
+
+### Befunde (in Phase 02.2/03 bearbeitet)
+
+1. Gipfel wirken zu spitz, geometrisch und künstlich.
+2. Pisten heben sich zu wenig vom umgebenden Schnee ab.
+3. Gebäude und Lifte wirken in der Übersicht zu klein.
+4. Das Baumenü verdeckt viel von der Welt.
+5. Der Erklärtext oben im Baumenü ist teilweise abgeschnitten.
+6. Widersprüchliche Erklärung beim Schlepplift-Ausbau: 588 → 756 P/h, +132 CHF/h Kosten, Gewinn −132 CHF/h, mit dem Hinweis „Bringt erst Gewinn, wenn mehr Kapazität vorhanden ist – sonst wachsen die Warteschlangen.“ Ursache: In dieser Lage war die **Nachfrage** der Engpass, nicht die Liftkapazität. Mehr Förderleistung bringt dann keinen einzigen zusätzlichen Gast, kostet aber Strom – der Hinweis nannte die falsche Ursache.
+
+## 2. Referenzstand 0.2.1-alpha
+
+- Veröffentlichter Commit: `965164f` (Deploy-Lauf 48607027581, `version.json` = `0.2.1-alpha-aa3754e84d`).
+- `main` mit Dokumentation: `e3eac1e`.
+- Ein Git-Tag konnte aus der Cloud-Sitzung nicht angelegt werden (Tag-Push gesperrt); Tag/Release hat die Projektleitung zurückgestellt. Der Referenzstand ist über den Commit eindeutig wiederherstellbar: `git checkout 965164f`.
+- Echte Spielstände aus der Live-Version liegen als Testdaten in `tests/fixtures/`:
+  - `export-0.2.1-alpha.json` – Datei aus dem Export-Knopf.
+  - `localstorage-save-0.2.1-alpha.json` – der vom Spiel selbst gespeicherte Eintrag.
+  Beide werden in den Unit-Tests durch die aktuelle Migration geladen.
