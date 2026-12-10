@@ -2,6 +2,20 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.2.0-alpha] – 2026-12-10 – Phase 02.1: Alpha-Veröffentlichung
+Erste öffentliche Test-Alpha auf GitHub Pages: https://jurian2023-eng.github.io/alpine-empire/
+
+### Geändert
+- Kamerafahrten laufen nach Echtzeit (max. 0.5 s pro Bild) und enden auch auf sehr langsamen Geräten rasch.
+- Versionsbezeichnung `0.2.0-alpha`.
+
+### Behoben
+- GitHub-CI war seit Phase 01 rot. Ursache: zwei parallele Browser teilten sich auf dem Runner die Software-Grafik (SwiftShader), Seiten reagierten zeitweise nicht mehr. Die CI läuft jetzt mit einem Worker, Wiederholungen mit Trace und Upload der Testergebnisse bei Fehlern.
+- Tests: Tab-Koordination in der 2D-Ansicht, längere Wartezeiten beim Szenen-Neuaufbau, Diagnose-Screenshots ohne Abbruch.
+
+### Dokumentation
+- Neu: `docs/RELEASE_PROCESS.md` (Veröffentlichung, Updates, Spielstand-Erhalt).
+
 ## [0.2.0] – 2026-12-10 – Phase 02: Alpine World & Living Resort
 
 ### Hinzugefügt
