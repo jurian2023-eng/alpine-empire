@@ -131,8 +131,22 @@ export class GameController {
   private onStorage = (event: StorageEvent) => {
     if (event.key !== SAVE_KEYS.main || useAppStore.getState().suspended) return;
     const other = readSaveSessionId(event.newValue);
-    if (other && other !== this.sessionId) this.suspend();
+    if (!other || other === this.sessionId) return;
+    // A tab still on the title screen is not playing yet: it follows the
+    // active tab instead of pausing, and claims the save on "Weiterspielen".
+    if (useAppStore.getState().phase === 'title') this.adoptStoredSave();
+    else this.suspend();
   };
+
+  /** Take over the save another tab just wrote (title screen only). */
+  private adoptStoredSave(): void {
+    const now = this.now();
+    const loaded = loadGame(this.storage, now);
+    if (loaded.kind !== 'loaded') return;
+    this.state = computeOfflineProgress(loaded.state, now).state;
+    useAppStore.setState({ hasExistingSave: true, offlineReport: null });
+    this.publish();
+  }
 
   private suspend(): void {
     this.dispose();
@@ -164,13 +178,18 @@ export class GameController {
     useAppStore.setState({ game: this.state, economy: computeEconomy(this.state) });
   }
 
-  save(): boolean {
+  /**
+   * Writes the save. `claim` = an explicit player action in this tab
+   * (continue, new game) that takes over the save from any other tab.
+   */
+  save(claim = false): boolean {
     const store = useAppStore.getState();
     if (store.suspended || store.phase === 'error' || store.phase === 'loading') return false;
     // Do not overwrite a save another tab wrote after us.
     const currentOwner = readSaveSessionId(this.storage.getItem(SAVE_KEYS.main));
-    if (currentOwner && currentOwner !== this.sessionId && store.lastSavedAt !== null) {
-      this.suspend();
+    if (!claim && currentOwner && currentOwner !== this.sessionId && store.lastSavedAt !== null) {
+      if (store.phase === 'title') this.adoptStoredSave();
+      else this.suspend();
       return false;
     }
     const savedAt = this.now();
@@ -197,6 +216,7 @@ export class GameController {
   continueGame(): void {
     const next = this.state.tutorial.introSeen ? 'playing' : 'intro';
     useAppStore.setState({ phase: next });
+    this.save(true);
   }
 
   finishIntro(): void {
@@ -279,7 +299,7 @@ export class GameController {
     clearSave(this.storage);
     this.state = createInitialState(this.now());
     this.publish();
-    this.save();
+    this.save(true);
     useAppStore.setState({ phase: 'intro', panel: 'resort', offlineReport: null, hasExistingSave: true });
     this.start();
     pushToast('info', 'Neues Skigebiet gegründet.');

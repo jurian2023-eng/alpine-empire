@@ -124,6 +124,23 @@ test.describe('persistence', () => {
     await second.getByTestId('continue-game').click();
     await expect(page.getByRole('dialog')).toContainText('anderen Fenster');
   });
+
+  test('a tab still on the title screen follows other tabs instead of pausing', async ({ page, context }) => {
+    await startNewGame(page);
+    const second = await context.newPage();
+    await second.goto('./');
+    await expect(second.getByTestId('continue-game')).toBeVisible();
+    // another tab writes the save while the second one is still on the title screen
+    await page.evaluate((key) => {
+      const save = JSON.parse(localStorage.getItem(key) ?? '{}');
+      localStorage.setItem(key, JSON.stringify({ ...save, sessionId: 'other-tab' }));
+    }, SAVE_KEY);
+    await second.waitForTimeout(500);
+    await expect(second.getByRole('dialog')).toHaveCount(0);
+    await second.getByTestId('continue-game').click();
+    await expect(second.getByTestId('hud-money')).toBeVisible();
+    await expect(second.getByText('In einem anderen Fenster aktiv')).toHaveCount(0);
+  });
 });
 
 test.describe('settings and fallback', () => {

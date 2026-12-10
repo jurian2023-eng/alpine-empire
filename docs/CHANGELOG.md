@@ -30,6 +30,7 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwi
 - Smooth-Maximum im Gelände erzeugte runde Buckel im Talboden.
 - Smartphone-HUD: Umlaut-Punkte in den Kennzahl-Kacheln wurden abgeschnitten; kurze Beschriftungen statt «…».
 - Info-Fenster im Hochformat: Uhr und Ansichtswahl scheinen nicht mehr durch; Verbesserung nennt die Kennzahl.
+- Mehrere Tabs: Ein zweiter Tab, der noch auf dem Startbildschirm steht, wurde gelegentlich selbst pausiert (Wettlauf beim Speichern). Er folgt jetzt dem aktiven Tab und übernimmt den Spielstand erst mit «Weiterspielen» bzw. «Neues Spiel».
 
 ## [0.1.0] – 2026-12-10 – Phase 01: Foundation & Vertical Slice
 
