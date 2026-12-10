@@ -3,7 +3,7 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 02.1 abgeschlossen** – v0.2.0-alpha ist auf `main` gemergt (PR #1) und öffentlich live: https://jurian2023-eng.github.io/alpine-empire/. Arbeitsbranch: `claude/alpine-empire-phase-01-49n1xz`. Phase 03 erst nach ausdrücklicher Freigabe beginnen. Kein weiterer Merge, keine Veröffentlichung ohne Freigabe.
+**PHASE 02.1 abgeschlossen** – v0.2.1-alpha ist auf `main` gemergt (PR #1 und Patch-PR #2) und öffentlich live: https://jurian2023-eng.github.io/alpine-empire/. Arbeitsbranch: `claude/alpine-empire-phase-01-49n1xz`. Phase 03 erst nach ausdrücklicher Freigabe beginnen. Kein weiterer Merge, keine Veröffentlichung ohne Freigabe.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
