@@ -1,0 +1,66 @@
+# Changelog
+
+Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
+
+## [0.2.0-alpha] – 2026-12-10 – Phase 02.1: Alpha-Veröffentlichung
+Erste öffentliche Test-Alpha auf GitHub Pages: https://jurian2023-eng.github.io/alpine-empire/
+
+### Geändert
+- Kamerafahrten laufen nach Echtzeit (max. 0.5 s pro Bild) und enden auch auf sehr langsamen Geräten rasch.
+- Versionsbezeichnung `0.2.0-alpha`.
+
+### Behoben
+- GitHub-CI war seit Phase 01 rot. Ursache: zwei parallele Browser teilten sich auf dem Runner die Software-Grafik (SwiftShader), Seiten reagierten zeitweise nicht mehr. Die CI läuft jetzt mit einem Worker, Wiederholungen mit Trace und Upload der Testergebnisse bei Fehlern.
+- Tests: Tab-Koordination in der 2D-Ansicht, längere Wartezeiten beim Szenen-Neuaufbau, Diagnose-Screenshots ohne Abbruch.
+
+### Dokumentation
+- Neu: `docs/RELEASE_PROCESS.md` (Veröffentlichung, Updates, Spielstand-Erhalt).
+
+## [0.2.0] – 2026-12-10 – Phase 02: Alpine World & Living Resort
+
+### Hinzugefügt
+- **4er-Sesselbahn Schwarzgrat** (neue Anlage): Tal- und Bergstation, automatisch gesetzte Stützen, Seil, animierte Sessel, sichtbare Gäste mit Ein- und Ausstieg; eigene Kapazität (1'100 P./Std + 380 je Stufe), Kaufpreis CHF 9'500, Betriebskosten, Freischaltung ab Schlepplift Stufe 3, 5 Stufen.
+- **Blaue Piste Schwarzgrat** (leicht, Schweizer Norm): freischaltbar mit der Sesselbahn, mehr Nachfrage, höherer Ticketpreis, Zufriedenheit; 3 Stufen. Übungspiste grün markiert.
+- **Gelände 2.0:** benannte Gipfel mit Graten, Talboden, ferne Ketten, Fels per Shader (keine pixeligen Steilhänge), Horizontring, Wald mit Dichteverteilung und Baumgrenze, Felsblöcke nur an steilen Hängen; Bauplätze und künftige Erschliessungsgebiete im Layout.
+- **Taldorf Arvenalp:** Chalets, Kirche, Garage, Zufahrtsstrasse, Fusswege, Parkplatz mit Lichtmasten, Ticketkasse, Kiosk, Wegweiser, Strassenlampen; Dekoration erzeugt kein Einkommen.
+- **Tag-Nacht-Zyklus** (24 Min.): Sonnenaufgang, Tag, goldene Stunde, Dämmerung, Nacht mit beleuchteten Fenstern, Stationen, Lampen, Flutlicht, Sternen und Pistenraupen-Scheinwerfern. Option «Immer Tag». Rein optisch.
+- **Kamera:** Verschieben, Pinch-Zoom, begrenzte Drehung, Grenzen, weiche Kamerafahrten, 4 Ansichten (Gesamtgebiet, Talstation & Dorf, Schlepplift & Piste, Sesselbahn).
+- **Anlagen antippen:** Info-Fenster mit Name, Typ, Stufe, Kapazität, Betriebskosten, Nutzen, Ausbaukosten, Verbesserung und Kaufknopf (Schutz gegen versehentlichen Kauf), Verknüpfung mit dem Ausbau-Menü und umgekehrt («In der Welt zeigen»).
+- **Offline-Start / PWA:** Service Worker mit versioniertem Precache, Update-Hinweis «Neue Version verfügbar» (erst speichern, dann wechseln), Aufräumen alter Caches, Manifest mit `id`, maskierbarem Icon und Apple-Touch-Icon.
+- **Robustheit:** WebGL-2-Erkennung (sonst 2D), Boot-Watchdog mit Hinweis statt leerem Bildschirm, Fehlerprotokoll und Diagnosebereich, Behandlung von vollem Speicher, `storage.persist()`.
+- Dynamische Auflösung bei niedriger Bildrate; Draw-Call-Reduktion durch Zusammenführen statischer Geometrie.
+- 2D-Ansicht: Sesselbahn, blaue Piste, antippbare Anlagen, im Hochformat vollständig sichtbar.
+- Kompaktes HUD auf Smartphones (2 statt 3 Zeilen).
+- Tests: `phase02.spec.ts`, Unit-Tests für Anlagen, Migration und Robustheit; optionale WebKit-/Firefox-Projekte.
+- Werkzeuge: `scripts/capture-screenshots.mjs`, Testhook für Service-Worker-Updates in `serve-dist.mjs`.
+
+### Geändert
+- Spielstand-Version 2 (Migration 1 → 2, Phase-01-Spielstände laden weiter).
+- Schlepplift-Darstellung auf neue Seilbahn-Architektur umgestellt.
+
+### Behoben
+- Bügel und Gäste waren nach einem Lift-Upgrade kurzzeitig versetzt (Gäste hängen jetzt fest am Bügel).
+- «Weisse Pyramiden» und pixelige Fels-Schachbrettmuster an Steilhängen.
+- Smooth-Maximum im Gelände erzeugte runde Buckel im Talboden.
+- Smartphone-HUD: Umlaut-Punkte in den Kennzahl-Kacheln wurden abgeschnitten; kurze Beschriftungen statt «…».
+- Info-Fenster im Hochformat: Uhr und Ansichtswahl scheinen nicht mehr durch; Verbesserung nennt die Kennzahl.
+- Mehrere Tabs: Ein zweiter Tab, der noch auf dem Startbildschirm steht, wurde gelegentlich selbst pausiert (Wettlauf beim Speichern). Er folgt jetzt dem aktiven Tab und übernimmt den Spielstand erst mit «Weiterspielen» bzw. «Neues Spiel».
+
+## [0.1.0] – 2026-12-10 – Phase 01: Foundation & Vertical Slice
+
+### Hinzugefügt
+- Projektgrundlage: Vite 8, React 19, TypeScript 5.9 (strict), Three.js r187, Zustand 5, Vitest 5, Playwright 1.63.
+- Reine Spielsimulation (`src/game`): Wirtschaftsmodell (Nachfrage, Kapazität, Engpass, Zufriedenheit, Reputation, Schneehöhe mit deterministischem Naturschnee, Ausgabenfaktor), Zeitschritt mit exakter Relaxation.
+- 7 Ausbauten mit Freischaltbedingungen: Schlepplift, Pistenpräparation, Schneekanonen, Ticketkasse, Kiosk, Marketing, Parkplatz.
+- Upgrade-Vorschau „vorher → nachher“ inkl. langfristigem Gewinn, Badges „Engpass“ und „Bester Ertrag“.
+- Offline-Fortschritt bis 24 h mit Bericht; Schutz gegen ungültige/zukünftige Zeitstempel, Doppel-Gutschriften und Mehrfach-Tabs.
+- Versioniertes Spielstandformat mit Prüfsumme, Backup, Corrupt-Aufbewahrung, Migrationen, Export/Import, Zurücksetzen mit Bestätigung; Autosave (10 s, nach Kauf, beim Verlassen).
+- Prozedurale Low-Poly-3D-Welt: Gelände, Wald, Chalet-Talstation, Schlepplift mit umlaufenden Bügeln, Bergstation, Piste mit Markierungen, animierte Gäste (Anreise, Warteschlange, Liftfahrt, Carving, Abreise), Pistenraupe, Schneekanonen mit Partikeln, Schneefall, Fahnen, Plakatwand, Parkplatz mit Autos, Hintergrundgipfel, Himmel; Kauf-Feedback-Effekt.
+- 2D-Fallback-Ansicht (SVG) bei fehlendem WebGL, Kontextverlust oder auf Wunsch.
+- UI: Startbildschirm, 3-stufige Einführung, Tutorial-Hinweis, HUD mit 6 Kennzahlen, Statuszeile, Panels Ausbau/Finanzen/Optionen, Toasts, Dialoge; eigenes SVG-Icon-Set und Wappen.
+- Einstellungen: Grafikqualität (3 Stufen, automatische Vorauswahl), 3D an/aus, Schneefall, Akkusparmodus (30 FPS), FPS-Anzeige.
+- Responsive Layouts für Smartphone (hoch/quer), Tablet, Desktop; Safe-Area-Unterstützung.
+- PWA-Manifest und App-Icons.
+- Unit-Tests, Balancing-Test, Browser-Tests gegen Production-Build unter Unterverzeichnis.
+- GitHub Actions: CI-Workflow und manueller GitHub-Pages-Deploy-Workflow.
+- Dokumentation: README, CLAUDE.md, GDD, Architektur, Roadmap, Status, Changelog, Testbericht, Übergabe, Assets & Lizenzen.

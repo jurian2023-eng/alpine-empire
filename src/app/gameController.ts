@@ -1,0 +1,336 @@
+import { BALANCE } from '../game/config/balance';
+import { UPGRADES } from '../game/config/upgrades';
+import { computeEconomy } from '../game/economy';
+import { formatCHF } from '../game/format';
+import { computeOfflineProgress } from '../game/offline';
+import {
+  clearSave,
+  loadGame,
+  parseSave,
+  readSaveSessionId,
+  SAVE_KEYS,
+  saveGame,
+  serializeSave,
+} from '../game/save/saveSystem';
+import { getBrowserStorage, MemoryStorage, type KeyValueStorage } from '../game/save/storage';
+import { advance } from '../game/simulation';
+import { createInitialState } from '../game/state';
+import type { FacilityId } from '../game/facilities';
+import type { GameState, UpgradeId } from '../game/types';
+import { purchaseUpgrade } from '../game/upgrades';
+import { logError, requestPersistentStorage } from './diagnostics';
+import { applyUpdate } from './pwa';
+import { loadSettings, saveSettings, type Settings } from './settings';
+import { pushToast, useAppStore, type CameraView, type PanelId } from './store';
+
+const TICK_MS = 250;
+const AUTOSAVE_MS = 10_000;
+/** Gaps longer than this while the page is open (e.g. suspended tab) get a report. */
+const RESUME_REPORT_SECONDS = 5 * 60;
+
+function makeSessionId(): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `s-${Date.now().toString(36)}-${rand}`;
+}
+
+/**
+ * Owns the authoritative GameState, drives the simulation clock, persists the
+ * save and pushes snapshots into the React store. Rendering never mutates the
+ * game state – it only reads snapshots.
+ */
+export class GameController {
+  private storage: KeyValueStorage;
+  private persistent: boolean;
+  private persistRequested = false;
+  private state: GameState;
+  private readonly sessionId = makeSessionId();
+  private tickTimer: number | null = null;
+  private autosaveTimer: number | null = null;
+  private started = false;
+
+  constructor(private readonly now: () => number = () => Date.now()) {
+    const browser = getBrowserStorage();
+    this.persistent = browser !== null;
+    this.storage = browser ?? new MemoryStorage();
+    this.state = createInitialState(this.now());
+  }
+
+  init(): void {
+    const settings = loadSettings(this.persistent ? this.storage : null);
+    useAppStore.setState({ settings, renderMode: settings.render3d ? '3d' : '2d' });
+
+    if (!this.persistent) {
+      pushToast('warning', 'Lokaler Speicher nicht verfügbar – der Fortschritt wird nicht gespeichert.', 6000);
+    }
+
+    const now = this.now();
+    const loaded = loadGame(this.storage, now);
+    if (loaded.kind === 'error') {
+      if (loaded.tooNew) {
+        useAppStore.setState({ phase: 'error', fatalError: loaded.error });
+        return;
+      }
+      pushToast('error', `Spielstand konnte nicht geladen werden: ${loaded.error}. Ein neues Spiel wurde gestartet.`, 8000);
+      this.state = createInitialState(now);
+    } else if (loaded.kind === 'loaded') {
+      if (loaded.warning) pushToast('warning', loaded.warning, 7000);
+      const result = computeOfflineProgress(loaded.state, now);
+      this.state = result.state;
+      if (result.anomaly === 'clock_backwards') {
+        pushToast('warning', 'Die Geräteuhr wurde zurückgestellt – kein Offline-Fortschritt berechnet.', 6000);
+      }
+      if (result.creditedSeconds >= BALANCE.offline.reportThresholdSeconds) {
+        useAppStore.setState({ offlineReport: result });
+      }
+    } else {
+      this.state = createInitialState(now);
+    }
+
+    const hasExistingSave = loaded.kind === 'loaded';
+    useAppStore.setState({ hasExistingSave, phase: 'title' });
+    this.publish();
+    // Persist immediately: lastTickAt is now anchored, so reloading cannot
+    // credit the same offline interval twice.
+    if (hasExistingSave) this.save();
+    this.start();
+  }
+
+  private start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.tickTimer = window.setInterval(() => this.tick(), TICK_MS);
+    this.autosaveTimer = window.setInterval(() => this.save(), AUTOSAVE_MS);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('storage', this.onStorage);
+  }
+
+  dispose(): void {
+    if (this.tickTimer !== null) window.clearInterval(this.tickTimer);
+    if (this.autosaveTimer !== null) window.clearInterval(this.autosaveTimer);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('storage', this.onStorage);
+    this.started = false;
+  }
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'hidden') {
+      this.tick();
+      this.save();
+    } else {
+      this.tick();
+    }
+  };
+
+  private onPageHide = () => {
+    this.tick();
+    this.save();
+  };
+
+  private onStorage = (event: StorageEvent) => {
+    if (event.key !== SAVE_KEYS.main || useAppStore.getState().suspended) return;
+    const other = readSaveSessionId(event.newValue);
+    if (!other || other === this.sessionId) return;
+    // A tab still on the title screen is not playing yet: it follows the
+    // active tab instead of pausing, and claims the save on "Weiterspielen".
+    if (useAppStore.getState().phase === 'title') this.adoptStoredSave();
+    else this.suspend();
+  };
+
+  /** Take over the save another tab just wrote (title screen only). */
+  private adoptStoredSave(): void {
+    const now = this.now();
+    const loaded = loadGame(this.storage, now);
+    if (loaded.kind !== 'loaded') return;
+    this.state = computeOfflineProgress(loaded.state, now).state;
+    useAppStore.setState({ hasExistingSave: true, offlineReport: null });
+    this.publish();
+  }
+
+  private suspend(): void {
+    this.dispose();
+    useAppStore.setState({ suspended: true });
+  }
+
+  /** Advance the simulation up to the current wall-clock time. */
+  tick(): void {
+    if (useAppStore.getState().suspended) return;
+    const now = this.now();
+    const elapsed = (now - this.state.lastTickAt) / 1000;
+    if (elapsed >= RESUME_REPORT_SECONDS || elapsed < 0 || !Number.isFinite(elapsed)) {
+      const result = computeOfflineProgress(this.state, now);
+      this.state = result.state;
+      if (result.creditedSeconds >= RESUME_REPORT_SECONDS) {
+        useAppStore.setState({ offlineReport: result });
+      }
+      this.save();
+    } else if (elapsed > 0) {
+      const { state } = advance(this.state, elapsed, BALANCE.simStep);
+      state.lastTickAt = now;
+      state.stats.onlineSeconds += elapsed;
+      this.state = state;
+    }
+    this.publish();
+  }
+
+  private publish(): void {
+    useAppStore.setState({ game: this.state, economy: computeEconomy(this.state) });
+  }
+
+  /**
+   * Writes the save. `claim` = an explicit player action in this tab
+   * (continue, new game) that takes over the save from any other tab.
+   */
+  save(claim = false): boolean {
+    const store = useAppStore.getState();
+    if (store.suspended || store.phase === 'error' || store.phase === 'loading') return false;
+    // Do not overwrite a save another tab wrote after us.
+    const currentOwner = readSaveSessionId(this.storage.getItem(SAVE_KEYS.main));
+    if (!claim && currentOwner && currentOwner !== this.sessionId && store.lastSavedAt !== null) {
+      if (store.phase === 'title') this.adoptStoredSave();
+      else this.suspend();
+      return false;
+    }
+    const savedAt = this.now();
+    const result = saveGame(this.storage, this.state, { appVersion: __APP_VERSION__, sessionId: this.sessionId, savedAt });
+    if (result.ok) {
+      useAppStore.setState({ lastSavedAt: savedAt, saveError: null });
+      if (!this.persistRequested && this.persistent) {
+        // ask once per session to protect the save from storage eviction
+        this.persistRequested = true;
+        void requestPersistentStorage();
+      }
+      return true;
+    }
+    if (store.saveError !== result.error) {
+      logError('storage', result.error);
+      pushToast('error', `Speichern fehlgeschlagen: ${result.error}`, 6000);
+    }
+    useAppStore.setState({ saveError: result.error });
+    return false;
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  continueGame(): void {
+    const next = this.state.tutorial.introSeen ? 'playing' : 'intro';
+    useAppStore.setState({ phase: next });
+    this.save(true);
+  }
+
+  finishIntro(): void {
+    this.state = { ...this.state, tutorial: { ...this.state.tutorial, introSeen: true } };
+    this.publish();
+    this.save();
+    useAppStore.setState({ phase: 'playing', panel: 'build' });
+  }
+
+  buyUpgrade(id: UpgradeId): boolean {
+    this.tick();
+    const result = purchaseUpgrade(this.state, id);
+    if (!result.ok) {
+      if (result.reason === 'insufficient_funds') pushToast('warning', 'Nicht genügend Guthaben.');
+      else if (result.reason === 'locked') pushToast('info', 'Diese Erweiterung ist noch nicht freigeschaltet.');
+      else if (result.reason === 'max_level') pushToast('info', 'Maximale Stufe erreicht.');
+      return false;
+    }
+    this.state = result.state;
+    this.publish();
+    this.save();
+    const prev = useAppStore.getState().purchaseFx;
+    useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
+    pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
+    return true;
+  }
+
+  dismissOfflineReport(): void {
+    useAppStore.setState({ offlineReport: null });
+  }
+
+  setPanel(panel: PanelId): void {
+    useAppStore.setState(panel === 'resort' ? { panel } : { panel, selectedFacility: null });
+  }
+
+  /** Opens the info sheet of a facility (from a tap in the world or a menu). */
+  selectFacility(id: FacilityId | null): void {
+    useAppStore.setState({ selectedFacility: id });
+  }
+
+  /** From a management menu: close the panel, select and frame the facility. */
+  showFacility(id: FacilityId): void {
+    useAppStore.setState({ panel: 'resort', selectedFacility: id, focusRequest: { id, n: (useAppStore.getState().focusRequest?.n ?? 0) + 1 } });
+  }
+
+  setCameraView(view: CameraView): void {
+    const n = (useAppStore.getState().cameraRequest?.n ?? 0) + 1;
+    useAppStore.setState({ cameraRequest: { view, n }, cameraView: view });
+  }
+
+  updateSettings(patch: Partial<Settings>): void {
+    const settings = { ...useAppStore.getState().settings, ...patch };
+    saveSettings(this.persistent ? this.storage : null, settings);
+    const update: Partial<ReturnType<typeof useAppStore.getState>> = { settings };
+    if (patch.render3d !== undefined) {
+      update.renderMode = patch.render3d ? '3d' : '2d';
+      update.renderError = null;
+    }
+    useAppStore.setState(update);
+  }
+
+  /** Saves, then lets the waiting app version take over (page reloads). */
+  installUpdate(): void {
+    this.tick();
+    this.save();
+    if (!applyUpdate()) window.location.reload();
+  }
+
+  /** Called by the renderer when WebGL is unavailable or the context was lost. */
+  reportRenderFailure(message: string): void {
+    logError('render', message);
+    useAppStore.setState({ renderMode: '2d', renderError: message });
+  }
+
+  retry3d(): void {
+    useAppStore.setState({ renderMode: '3d', renderError: null });
+  }
+
+  resetGame(): void {
+    clearSave(this.storage);
+    this.state = createInitialState(this.now());
+    this.publish();
+    this.save(true);
+    useAppStore.setState({ phase: 'intro', panel: 'resort', offlineReport: null, hasExistingSave: true });
+    this.start();
+    pushToast('info', 'Neues Skigebiet gegründet.');
+  }
+
+  exportSave(): { filename: string; text: string } {
+    this.tick();
+    const text = serializeSave(this.state, { appVersion: __APP_VERSION__, sessionId: this.sessionId, savedAt: this.now() });
+    const d = new Date(this.now());
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const filename = `alpine-empire-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    return { filename, text };
+  }
+
+  /** Validates an imported save; returns an error message or null on success. */
+  importSave(text: string): string | null {
+    const now = this.now();
+    const parsed = parseSave(text, now);
+    if (!parsed.ok) return parsed.error;
+    // Imported saves continue from now – no offline credit for the file's age.
+    this.state = { ...parsed.state, lastTickAt: now };
+    this.publish();
+    this.save();
+    useAppStore.setState({ offlineReport: null, phase: this.state.tutorial.introSeen ? 'playing' : 'intro' });
+    pushToast('success', 'Spielstand importiert.');
+    return null;
+  }
+
+  getState(): GameState {
+    return this.state;
+  }
+}
+
+export const gameController = new GameController();

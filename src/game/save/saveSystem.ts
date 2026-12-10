@@ -1,0 +1,246 @@
+import { UPGRADES } from '../config/upgrades';
+import { createInitialState, SAVE_VERSION } from '../state';
+import { UPGRADE_IDS, type GameState } from '../types';
+import { migrateRawState, SaveVersionError } from './migrations';
+import type { KeyValueStorage } from './storage';
+
+export const SAVE_KEYS = {
+  main: 'alpine-empire.save',
+  backup: 'alpine-empire.save.backup',
+  corrupt: 'alpine-empire.save.corrupt',
+} as const;
+
+export const SAVE_FORMAT = 'alpine-empire-save';
+
+export interface SaveEnvelope {
+  format: typeof SAVE_FORMAT;
+  version: number;
+  appVersion: string;
+  savedAt: number;
+  sessionId: string;
+  checksum: string;
+  state: GameState;
+}
+
+/** FNV-1a 32 bit – cheap integrity check against truncated/edited saves. */
+export function checksum(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+/**
+ * Turns arbitrary (migrated) JSON into a valid GameState. Missing or broken
+ * fields fall back to defaults; unknown upgrade ids are dropped; levels are
+ * clamped to the valid range. This makes adding fields in later versions safe.
+ */
+export function normalizeState(raw: unknown, now: number): GameState {
+  if (!raw || typeof raw !== 'object') throw new Error('Spielstand ist kein Objekt.');
+  const r = raw as Record<string, unknown>;
+  const base = createInitialState(now);
+  const upgradesRaw = (r.upgrades && typeof r.upgrades === 'object' ? r.upgrades : {}) as Record<string, unknown>;
+  const statsRaw = (r.stats && typeof r.stats === 'object' ? r.stats : {}) as Record<string, unknown>;
+  const tutRaw = (r.tutorial && typeof r.tutorial === 'object' ? r.tutorial : {}) as Record<string, unknown>;
+
+  const upgrades = { ...base.upgrades };
+  for (const id of UPGRADE_IDS) {
+    upgrades[id] = Math.floor(num(upgradesRaw[id], 0, 0, UPGRADES[id].maxLevel));
+  }
+
+  if (typeof r.money !== 'number' || !Number.isFinite(r.money)) {
+    throw new Error('Spielstand enthält keinen gültigen Kontostand.');
+  }
+
+  return {
+    version: SAVE_VERSION,
+    createdAt: num(r.createdAt, now, 0),
+    // lastTickAt may be invalid – offline.ts handles that case explicitly.
+    lastTickAt: num(r.lastTickAt, NaN),
+    simTime: num(r.simTime, 0, 0),
+    money: num(r.money, base.money, -1e15, 1e15),
+    reputation: num(r.reputation, base.reputation, 0, 100),
+    snowDepth: num(r.snowDepth, base.snowDepth, 0, 500),
+    upgrades,
+    stats: {
+      totalVisitors: num(statsRaw.totalVisitors, 0, 0),
+      totalRevenue: num(statsRaw.totalRevenue, 0, 0),
+      totalCosts: num(statsRaw.totalCosts, 0, 0),
+      upgradesBought: Math.floor(num(statsRaw.upgradesBought, 0, 0)),
+      onlineSeconds: num(statsRaw.onlineSeconds, 0, 0),
+      offlineSeconds: num(statsRaw.offlineSeconds, 0, 0),
+    },
+    tutorial: {
+      introSeen: bool(tutRaw.introSeen, false),
+      firstUpgradeDone: bool(tutRaw.firstUpgradeDone, false),
+    },
+  };
+}
+
+export function serializeSave(state: GameState, meta: { appVersion: string; sessionId: string; savedAt: number }): string {
+  const stateJson = JSON.stringify(state);
+  const envelope: SaveEnvelope = {
+    format: SAVE_FORMAT,
+    version: SAVE_VERSION,
+    appVersion: meta.appVersion,
+    savedAt: meta.savedAt,
+    sessionId: meta.sessionId,
+    checksum: checksum(stateJson),
+    state,
+  };
+  return JSON.stringify(envelope);
+}
+
+export type ParseResult =
+  | { ok: true; state: GameState; envelope: Omit<SaveEnvelope, 'state'> | null; migratedFrom: number | null }
+  | { ok: false; error: string; tooNew?: boolean };
+
+/** Parses a save string (local storage or imported file) defensively. */
+export function parseSave(text: string, now: number): ParseResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'Spielstand ist kein gültiges JSON.' };
+  }
+  if (!data || typeof data !== 'object') return { ok: false, error: 'Spielstand ist leer oder ungültig.' };
+  const obj = data as Record<string, unknown>;
+
+  let rawState: Record<string, unknown>;
+  let envelope: Omit<SaveEnvelope, 'state'> | null = null;
+
+  if (obj.format === SAVE_FORMAT) {
+    if (!obj.state || typeof obj.state !== 'object') return { ok: false, error: 'Spielstand enthält keine Spieldaten.' };
+    rawState = obj.state as Record<string, unknown>;
+    if (typeof obj.checksum === 'string' && obj.checksum !== checksum(JSON.stringify(obj.state))) {
+      return { ok: false, error: 'Prüfsumme stimmt nicht – Spielstand ist beschädigt.' };
+    }
+    const { state: _ignored, ...meta } = obj as unknown as SaveEnvelope;
+    void _ignored;
+    envelope = meta;
+  } else {
+    // Legacy / bare state object.
+    rawState = obj;
+  }
+
+  const fromVersion = typeof rawState.version === 'number' ? rawState.version : 0;
+  try {
+    const migrated = migrateRawState({ ...rawState });
+    const state = normalizeState(migrated, now);
+    return { ok: true, state, envelope, migratedFrom: fromVersion < SAVE_VERSION ? fromVersion : null };
+  } catch (err) {
+    if (err instanceof SaveVersionError) return { ok: false, error: err.message, tooNew: true };
+    return { ok: false, error: err instanceof Error ? err.message : 'Unbekannter Fehler beim Laden.' };
+  }
+}
+
+export type LoadResult =
+  | { kind: 'empty' }
+  | { kind: 'loaded'; state: GameState; source: 'main' | 'backup'; warning?: string; envelope: Omit<SaveEnvelope, 'state'> | null }
+  | { kind: 'error'; error: string; tooNew: boolean };
+
+/**
+ * Loads the main save, falling back to the backup. A corrupt main save is
+ * preserved under SAVE_KEYS.corrupt so it is never silently lost.
+ */
+export function loadGame(storage: KeyValueStorage, now: number): LoadResult {
+  const mainText = storage.getItem(SAVE_KEYS.main);
+  const backupText = storage.getItem(SAVE_KEYS.backup);
+  if (mainText === null && backupText === null) return { kind: 'empty' };
+
+  if (mainText !== null) {
+    const main = parseSave(mainText, now);
+    if (main.ok) return { kind: 'loaded', state: main.state, source: 'main', envelope: main.envelope };
+    if (main.tooNew) return { kind: 'error', error: main.error, tooNew: true };
+    storage.setItem(SAVE_KEYS.corrupt, mainText);
+    if (backupText !== null) {
+      const backup = parseSave(backupText, now);
+      if (backup.ok) {
+        return {
+          kind: 'loaded',
+          state: backup.state,
+          source: 'backup',
+          envelope: backup.envelope,
+          warning: `Hauptspielstand beschädigt (${main.error}) – Sicherung wurde geladen.`,
+        };
+      }
+    }
+    return { kind: 'error', error: main.error, tooNew: false };
+  }
+
+  const backup = parseSave(backupText as string, now);
+  if (backup.ok) {
+    return { kind: 'loaded', state: backup.state, source: 'backup', envelope: backup.envelope, warning: 'Sicherung wurde geladen.' };
+  }
+  return { kind: 'error', error: backup.error, tooNew: !!backup.tooNew };
+}
+
+/** Writes the save; the previous valid main save becomes the backup. */
+function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014;
+}
+
+export const QUOTA_MESSAGE = 'Der Gerätespeicher für diese Website ist voll. Bitte exportiere deinen Spielstand als Sicherung.';
+
+/**
+ * Writes the save (keeping the previous one as backup). If the storage is
+ * full, the backup is sacrificed so the current progress still fits.
+ */
+export function saveGame(
+  storage: KeyValueStorage,
+  state: GameState,
+  meta: { appVersion: string; sessionId: string; savedAt: number },
+): { ok: true; droppedBackup?: boolean } | { ok: false; error: string; quota: boolean } {
+  const text = serializeSave(state, meta);
+  let droppedBackup = false;
+  try {
+    const previous = storage.getItem(SAVE_KEYS.main);
+    if (previous !== null && parseSave(previous, meta.savedAt).ok) {
+      try {
+        storage.setItem(SAVE_KEYS.backup, previous);
+      } catch (err) {
+        if (!isQuotaError(err)) throw err;
+        storage.removeItem(SAVE_KEYS.backup);
+        droppedBackup = true;
+      }
+    }
+    try {
+      storage.setItem(SAVE_KEYS.main, text);
+    } catch (err) {
+      if (!isQuotaError(err)) throw err;
+      // last resort: free the backup slot and try once more
+      storage.removeItem(SAVE_KEYS.backup);
+      droppedBackup = true;
+      storage.setItem(SAVE_KEYS.main, text);
+    }
+    return droppedBackup ? { ok: true, droppedBackup } : { ok: true };
+  } catch (err) {
+    if (isQuotaError(err)) return { ok: false, error: QUOTA_MESSAGE, quota: true };
+    return { ok: false, error: err instanceof Error ? err.message : 'Speichern fehlgeschlagen.', quota: false };
+  }
+}
+
+export function clearSave(storage: KeyValueStorage): void {
+  storage.removeItem(SAVE_KEYS.main);
+  storage.removeItem(SAVE_KEYS.backup);
+}
+
+/** Reads the session id of the currently stored main save without full parsing. */
+export function readSaveSessionId(text: string | null): string | null {
+  if (!text) return null;
+  try {
+    const obj = JSON.parse(text) as { sessionId?: unknown };
+    return typeof obj.sessionId === 'string' ? obj.sessionId : null;
+  } catch {
+    return null;
+  }
+}
