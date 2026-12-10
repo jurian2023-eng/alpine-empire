@@ -171,7 +171,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     costGrowth: 2.6,
     maxLevel: 3,
     requires: { id: 'chairlift', level: 1 },
-    effectPerLevel: 0.13, // demand bonus per level (see economy)
+    effectPerLevel: 1, // demand effect per guest group: config/guests.ts
     upkeepPerLevel: 140,
     icon: 'piste',
   },

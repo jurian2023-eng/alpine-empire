@@ -1,6 +1,18 @@
+import { BALANCE } from '../config/balance';
 import { UPGRADES } from '../config/upgrades';
+import { clampPriceFactor } from '../economy';
+import { emptyAccumulator, emptyCostsBy, emptyHistory, emptyRevenueBy } from '../history';
 import { createInitialState, SAVE_VERSION } from '../state';
-import { UPGRADE_IDS, type GameState } from '../types';
+import {
+  COST_IDS,
+  REVENUE_IDS,
+  UPGRADE_IDS,
+  type GameState,
+  type HistoryAccumulator,
+  type HistoryDay,
+  type HistorySample,
+  type HistoryState,
+} from '../types';
 import { migrateRawState, SaveVersionError } from './migrations';
 import type { KeyValueStorage } from './storage';
 
@@ -37,6 +49,69 @@ const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity): num
 
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+function normalizeSample(raw: unknown): HistorySample | null {
+  const r = obj(raw);
+  if (typeof r.t !== 'number' || !Number.isFinite(r.t)) return null;
+  return {
+    t: num(r.t, 0, 0),
+    s: num(r.s, 0, 0, BALANCE.history.daySeconds),
+    visitors: num(r.visitors, 0, 0, 1e12),
+    revenue: num(r.revenue, 0, 0, 1e15),
+    costs: num(r.costs, 0, 0, 1e15),
+    demand: num(r.demand, 0, 0, 1e9),
+    satisfaction: num(r.satisfaction, 0, 0, 1),
+    utilization: num(r.utilization, 0, 0, 1),
+  };
+}
+
+function normalizeDay(raw: unknown): HistoryDay | null {
+  const sample = normalizeSample(raw);
+  if (!sample) return null;
+  const r = obj(raw);
+  const rb = obj(r.revenueBy);
+  const cb = obj(r.costsBy);
+  const revenueBy = emptyRevenueBy();
+  for (const id of REVENUE_IDS) revenueBy[id] = num(rb[id], 0, 0, 1e15);
+  const costsBy = emptyCostsBy();
+  for (const id of COST_IDS) costsBy[id] = num(cb[id], 0, 0, 1e15);
+  return { ...sample, revenueBy, costsBy };
+}
+
+function normalizeAccumulator(raw: unknown): HistoryAccumulator {
+  const r = obj(raw);
+  const a = emptyAccumulator();
+  a.s = num(r.s, 0, 0, BALANCE.history.daySeconds);
+  a.visitors = num(r.visitors, 0, 0, 1e12);
+  a.revenue = num(r.revenue, 0, 0, 1e15);
+  a.costs = num(r.costs, 0, 0, 1e15);
+  a.demandSecs = num(r.demandSecs, 0, 0, 1e15);
+  a.satisfactionSecs = num(r.satisfactionSecs, 0, 0, 1e15);
+  a.utilizationSecs = num(r.utilizationSecs, 0, 0, 1e15);
+  const rb = obj(r.revenueBy);
+  const cb = obj(r.costsBy);
+  for (const id of REVENUE_IDS) a.revenueBy[id] = num(rb[id], 0, 0, 1e15);
+  for (const id of COST_IDS) a.costsBy[id] = num(cb[id], 0, 0, 1e15);
+  return a;
+}
+
+/** History is optional data: anything broken is dropped, never fatal. */
+export function normalizeHistory(raw: unknown): HistoryState {
+  if (!raw || typeof raw !== 'object') return emptyHistory();
+  const r = raw as Record<string, unknown>;
+  const cfg = BALANCE.history;
+  const samples = (Array.isArray(r.samples) ? r.samples : [])
+    .map(normalizeSample)
+    .filter((x): x is HistorySample => x !== null)
+    .slice(-cfg.maxSamples);
+  const days = (Array.isArray(r.days) ? r.days : [])
+    .map(normalizeDay)
+    .filter((x): x is HistoryDay => x !== null)
+    .slice(-cfg.maxDays);
+  return { samples, days, current: normalizeAccumulator(r.current), today: normalizeAccumulator(r.today) };
+}
+
 /**
  * Turns arbitrary (migrated) JSON into a valid GameState. Missing or broken
  * fields fall back to defaults; unknown upgrade ids are dropped; levels are
@@ -69,6 +144,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
     reputation: num(r.reputation, base.reputation, 0, 100),
     snowDepth: num(r.snowDepth, base.snowDepth, 0, 500),
     upgrades,
+    pricing: { ticketFactor: clampPriceFactor(obj(r.pricing).ticketFactor) },
     stats: {
       totalVisitors: num(statsRaw.totalVisitors, 0, 0),
       totalRevenue: num(statsRaw.totalRevenue, 0, 0),
@@ -77,6 +153,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
       onlineSeconds: num(statsRaw.onlineSeconds, 0, 0),
       offlineSeconds: num(statsRaw.offlineSeconds, 0, 0),
     },
+    history: normalizeHistory(r.history),
     tutorial: {
       introSeen: bool(tutRaw.introSeen, false),
       firstUpgradeDone: bool(tutRaw.firstUpgradeDone, false),

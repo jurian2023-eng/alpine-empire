@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/game/config/balance';
+import { SEGMENT_IDS, SEGMENTS } from '../../src/game/config/guests';
 import { UPGRADES } from '../../src/game/config/upgrades';
 import { chairliftCapacity, computeEconomy, tbarCapacity } from '../../src/game/economy';
 import { FACILITIES, FACILITY_IDS, facilityReport } from '../../src/game/facilities';
@@ -55,14 +56,15 @@ describe('chairlift', () => {
 
   it('does not create an implausible income jump when demand is the limit', () => {
     // Demand-limited resort: the extra capacity itself brings nobody new –
-    // only the (bounded) attractiveness bonus of a modern lift does.
+    // only the (bounded) attractiveness of a modern lift for each guest group.
     const s = withLevels({ lift_capacity: 10, parking: 10 });
     const before = computeEconomy(s);
     expect(before.bottleneck).toBe('demand');
     const after = computeEconomy({ ...s, upgrades: { ...s.upgrades, chairlift: 1 } });
-    const maxGrowth = 1 + BALANCE.chairlift.demandBonus;
+    const maxGrowth = Math.max(...SEGMENT_IDS.map((id) => 1 + SEGMENTS[id].chairliftAttraction / SEGMENTS[id].baseAttraction));
     expect(after.visitorsPerHour).toBeLessThanOrEqual(before.visitorsPerHour * maxGrowth + 1e-9);
-    expect(after.demand).toBeCloseTo(before.demand * maxGrowth, 6);
+    expect(after.potentialDemand).toBeLessThanOrEqual(before.potentialDemand * maxGrowth + 1e-9);
+    expect(after.potentialDemand).toBeGreaterThan(before.potentialDemand);
   });
 
   it('pays off when the lifts are the bottleneck', () => {

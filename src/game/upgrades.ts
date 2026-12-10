@@ -1,11 +1,19 @@
+import { BALANCE } from './config/balance';
 import { UPGRADES } from './config/upgrades';
 import { computeEconomy, computeSteadyEconomy } from './economy';
 import { cloneState } from './state';
 import type { Economy, GameState, UpgradeId } from './types';
 
+/**
+ * Price of the next level. Early levels follow the upgrade's own growth; from
+ * BALANCE.lateGame.fromLevel on every level gets an extra factor, so the late
+ * game scales with the much larger income of a developed resort.
+ */
 export function upgradeCost(id: UpgradeId, currentLevel: number): number {
   const def = UPGRADES[id];
-  return Math.round(def.baseCost * Math.pow(def.costGrowth, currentLevel));
+  const late = BALANCE.lateGame;
+  const lateLevels = Math.max(0, currentLevel - late.fromLevel + 1);
+  return Math.round(def.baseCost * Math.pow(def.costGrowth, currentLevel) * Math.pow(late.costGrowth, lateLevels));
 }
 
 export type UpgradeStatus = 'available' | 'insufficient_funds' | 'locked' | 'max_level';

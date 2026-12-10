@@ -83,11 +83,22 @@ describe('upgrades', () => {
 });
 
 describe('upgrade value at game start', () => {
-  it('lift, grooming and ticket office pay off from the first level', () => {
+  it('lift and ticket office pay off from the first level', () => {
     const s = createInitialState(NOW);
-    for (const id of ['lift_capacity', 'piste_grooming', 'ticket_office'] as const) {
+    for (const id of ['lift_capacity', 'ticket_office'] as const) {
       const p = previewUpgrade(s, id);
       expect(p.steadyAfter.netPerHour, id).toBeGreaterThan(p.steadyBefore.netPerHour);
     }
+  });
+
+  it('grooming pays off as soon as the T-bar is no longer the bottleneck', () => {
+    const s = createInitialState(NOW);
+    const atStart = previewUpgrade(s, 'piste_grooming');
+    // at the start the T-bar limits: happier guests cannot be transported
+    expect(atStart.steadyBefore.bottleneck).toBe('lift');
+    const r = purchaseUpgrade({ ...s, money: 10_000 }, 'lift_capacity');
+    if (!r.ok) throw new Error('setup');
+    const later = previewUpgrade(r.state, 'piste_grooming');
+    expect(later.steadyAfter.netPerHour).toBeGreaterThan(later.steadyBefore.netPerHour);
   });
 });

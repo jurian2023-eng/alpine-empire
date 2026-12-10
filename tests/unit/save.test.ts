@@ -129,7 +129,7 @@ describe('save system', () => {
   });
 });
 
-describe('Phase 01 → Phase 02 save compatibility (v1 → v2)', () => {
+describe('Phase 01 save compatibility (v1 → v3)', () => {
   // Exactly the envelope format Phase 01 (v0.1.0) wrote to localStorage.
   const phase01State = {
     version: 1,
@@ -163,13 +163,13 @@ describe('Phase 01 → Phase 02 save compatibility (v1 → v2)', () => {
   };
 
   it('loads a Phase 01 save with all progress and the new facilities unbuilt', () => {
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBe(3);
     const parsed = parseSave(envelopeText(), NOW);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.migratedFrom).toBe(1);
     const s = parsed.state;
-    expect(s.version).toBe(2);
+    expect(s.version).toBe(3);
     expect(s.money).toBe(phase01State.money);
     expect(s.reputation).toBe(phase01State.reputation);
     expect(s.simTime).toBe(phase01State.simTime);
@@ -178,22 +178,22 @@ describe('Phase 01 → Phase 02 save compatibility (v1 → v2)', () => {
     expect(s.upgrades).toEqual({ ...phase01State.upgrades, chairlift: 0, blue_piste: 0 });
   });
 
-  it('a migrated save is written back as version 2 and reloads unchanged', () => {
+  it('a migrated save is written back as the current version and reloads unchanged', () => {
     const storage = new MemoryStorage();
     storage.setItem(SAVE_KEYS.main, envelopeText());
     const first = loadGame(storage, NOW);
     expect(first.kind).toBe('loaded');
     if (first.kind !== 'loaded') return;
     expect(saveGame(storage, first.state, META).ok).toBe(true);
-    // the Phase 01 save becomes the backup, the new main save is v2
+    // the Phase 01 save becomes the backup, the new main save is current
     expect(JSON.parse(storage.getItem(SAVE_KEYS.backup) ?? '{}').version).toBe(1);
-    expect(JSON.parse(storage.getItem(SAVE_KEYS.main) ?? '{}').version).toBe(2);
+    expect(JSON.parse(storage.getItem(SAVE_KEYS.main) ?? '{}').version).toBe(SAVE_VERSION);
     const second = loadGame(storage, NOW);
     expect(second.kind === 'loaded' && second.state).toEqual(first.state);
   });
 
   it('rejects saves from a newer game version instead of corrupting them', () => {
-    const parsed = parseSave(JSON.stringify({ ...phase01State, version: 3 }), NOW);
+    const parsed = parseSave(JSON.stringify({ ...phase01State, version: SAVE_VERSION + 1 }), NOW);
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.tooNew).toBe(true);
   });
