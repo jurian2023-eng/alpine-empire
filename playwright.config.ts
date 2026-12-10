@@ -12,11 +12,14 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
-  workers: 2,
-  reporter: [['list']],
+  // GitHub runners render WebGL in software (SwiftShader) and are noticeably
+  // less responsive: one worker, retries, and a trace of every retried test.
+  workers: process.env.CI ? 1 : 2,
+  retries: process.env.CI ? 2 : 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}/alpine-empire/`,
-    trace: 'off',
+    trace: process.env.CI ? 'retain-on-first-failure' : 'off',
     launchOptions: process.env.PW_EXTRA ? {} : { args: gpuArgs },
   },
   webServer: {
