@@ -26,6 +26,15 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 5. Der Erklärtext oben im Baumenü ist teilweise abgeschnitten.
 6. Widersprüchliche Erklärung beim Schlepplift-Ausbau: 588 → 756 P/h, +132 CHF/h Kosten, Gewinn −132 CHF/h, mit dem Hinweis „Bringt erst Gewinn, wenn mehr Kapazität vorhanden ist – sonst wachsen die Warteschlangen.“ Ursache: In dieser Lage war die **Nachfrage** der Engpass, nicht die Liftkapazität. Mehr Förderleistung bringt dann keinen einzigen zusätzlichen Gast, kostet aber Strom – der Hinweis nannte die falsche Ursache.
 
+**Bearbeitung in 0.3.0-alpha:** Alle sechs Befunde sind umgesetzt, Nachweise in `docs/PROJECT_STATUS.md` (Abschnitt Phase 02.2). Die Befunde 1–3 sind optisch und nur in Container-Screenshots geprüft (`docs/screenshots/phase-03/`). Eine **Bestätigung auf dem iPhone 12 steht noch aus**.
+
+### Empfohlene Prüfpunkte für 0.3.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
+1. Spielstand aus 0.2.1-alpha bleibt nach dem Update erhalten (Kontostand, Stufen).
+2. Gipfel, Pisten und Grösse der Anlagen in der Übersicht wirken besser.
+3. Baumenü: halbe Höhe, Pfeil zum Aufklappen, Einleitung vollständig lesbar; das Gebiet bleibt oberhalb sichtbar.
+4. Finanzen: alle fünf Reiter, Diagramme antippen, Preis ändern und übernehmen.
+5. Nach einigen Stunden Abwesenheit: Offline-Bericht und Verlauf gefüllt.
+
 ## 2. Referenzstand 0.2.1-alpha
 
 - Veröffentlichter Commit: `965164f` (Deploy-Lauf 48607027581, `version.json` = `0.2.1-alpha-aa3754e84d`).

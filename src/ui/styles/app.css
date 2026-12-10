@@ -1151,6 +1151,27 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+.fin-summary__value {
+  white-space: nowrap;
+}
+
+/* narrow phones: one row per figure instead of three cramped tiles */
+@media (max-width: 480px) {
+  .fin-summary {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .fin-summary > div {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+  .fin-summary__value {
+    font-size: 15px;
+  }
+}
+
 .fin-summary__value.is-gold {
   color: var(--c-gold-hi);
 }

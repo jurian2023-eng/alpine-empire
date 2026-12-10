@@ -3,7 +3,10 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 02.1 abgeschlossen** – v0.2.1-alpha ist auf `main` gemergt (PR #1 und Patch-PR #2) und öffentlich live: https://jurian2023-eng.github.io/alpine-empire/. Arbeitsbranch: `claude/alpine-empire-phase-01-49n1xz`. Phase 03 erst nach ausdrücklicher Freigabe beginnen. Kein weiterer Merge, keine Veröffentlichung ohne Freigabe.
+**PHASE 03 erreicht.** 0.3.0-alpha (Wirtschaft & Gästesimulation, iPhone-Befunde der Phase 02.2) liegt auf dem Arbeitsbranch `claude/alpine-empire-phase-01-49n1xz`, der Pull Request nach `main` ist offen.
+- **Nicht gemergt und nicht veröffentlicht.** Live bleibt 0.2.1-alpha (Commit `965164f`) unter https://jurian2023-eng.github.io/alpine-empire/.
+- Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung.
+- Phase 04 erst nach Freigabe beginnen.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
@@ -14,7 +17,14 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 ## Wo ist was?
 | Thema | Datei |
 |---|---|
+| Wirtschaftsmodell (Beschreibung) / Langzeit-Balancing | `docs/ECONOMY.md` / `docs/BALANCING.md` |
 | Balancing-Konstanten | `src/game/config/balance.ts` |
+| Gästegruppen | `src/game/config/guests.ts` |
+| Prognosen, Empfehlung, Investitionsübersicht, Preisprognose | `src/game/analysis.ts` |
+| Finanzverlauf | `src/game/history.ts` |
+| Progressionsstufen / automatische Abläufe | `src/game/progression.ts`, `config/progression.ts` / `src/game/operations.ts` |
+| Erklärtexte (Engpass, Prognosen) | `src/ui/explain.ts` |
+| Ausbau-Menü / Finanzen & Statistik / Diagramm | `src/ui/panels/BuildPanel.tsx` / `FinancePanel.tsx` / `src/ui/components/Chart.tsx` |
 | Ausbauten (Kosten, Wirkung, Freischaltung, Texte) | `src/game/config/upgrades.ts` |
 | Wirtschaftsformeln | `src/game/economy.ts` |
 | Zeitschritt / Offline | `src/game/simulation.ts`, `src/game/offline.ts` |
@@ -32,10 +42,10 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 
 ## Typische Erweiterung: neuer Ausbau
 1. ID in `UPGRADE_IDS` (`types.ts`) + Definition in `config/upgrades.ts` + Reihenfolge `UPGRADE_ORDER`.
-2. Wirkung in `computeEconomy()`.
+2. Wirkung in `computeEconomy()` (Gästegruppen: Attraktivität in `config/guests.ts`), Rolle in `UPGRADE_ROLE` (`analysis.ts`) für Engpass-Abzeichen.
 3. Primärkennzahl in `PRIMARY` (`src/ui/metrics.ts`); bei einer sichtbaren Anlage zusätzlich `game/facilities.ts`.
 4. Optional Darstellung in `GameRenderer.sync()` und `FallbackView.tsx`.
-5. Tests: `upgrades.test.ts` („every upgrade has a visible economic effect“) ergänzen, `npm run balance` prüfen.
+5. Tests: `upgrades.test.ts` („every upgrade has a visible economic effect“) ergänzen, `npm run balance` und `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false` prüfen, `docs/BALANCING.md` nachführen.
 Neue Upgrade-IDs: `SAVE_VERSION` erhöhen und Migration ergänzen (so in Phase 02 für Sesselbahn/blaue Piste), auch wenn `normalizeState()` fehlende Stufen als 0 ergänzt.
 
 ## Bekannte Stolpersteine
@@ -47,6 +57,9 @@ Neue Upgrade-IDs: `SAVE_VERSION` erhöhen und Migration ergänzen (so in Phase 0
 - Testhook: Cookie `ae_sw_rev=N` lässt `serve-dist.mjs` eine neue SW-Version ausliefern.
 - Mehrere Tabs: Ein Tab auf dem Startbildschirm übernimmt fremde Spielstände (`adoptStoredSave`) und beansprucht den Spielstand erst mit `save(true)` bei «Weiterspielen»/«Neues Spiel».
 - Messungen von Panels in Tests erst nach Ende der Einblend-Animation (`getAnimations()`), sonst Sub-Pixel-Überstand in Firefox.
+- Prognosen rechnen im eingeschwungenen Zustand (Ruf am Fixpunkt, Durchschnittsschnee); UI-Texte sagen deshalb «langfristig». Aktuelle Werte (HUD, Engpass-Box) und Prognosen nicht vermischen.
+- Langzeit-Strategien (`tests/support/strategies.ts`) rechnen jede Abwesenheit mit **einem** Aufruf von `computeOfflineProgress` (sonst wird die 24-Std.-Grenze umgangen).
+- Panels auf Smartphones: `panelExpanded` im Store; der Renderer verschiebt die Ansicht per `setBottomInset` (WorldView misst das Panel).
 - Debug: `window.__alpine.info()` / `breakdown()` liefern Draw Calls, Dreiecke, Kamera usw.
 
 ## Veröffentlichung
@@ -58,5 +71,4 @@ Neue Upgrade-IDs: `SAVE_VERSION` erhöhen und Migration ergänzen (so in Phase 0
 - Die CI läuft mit 1 Worker und 2 Wiederholungen, weil der Runner in Software rendert; bei Fehlern werden Traces als Artefakt hochgeladen.
 
 ## Private Vorschau
-Der Production-Build (zuletzt Phase 02) wurde zusätzlich als **private** Claude-Artifact-Vorschau hochgeladen (nur für das Konto des Auftraggebers sichtbar, keine öffentliche Veröffentlichung): https://claude.ai/artifact/9qXgyB6ZxethVuQCgyVn9m
-Einschränkungen in dieser Vorschau-Umgebung (Sandbox): Spielstand-Export (Datei-Download) funktioniert dort nicht; lokale Speicherung kann je nach App eingeschränkt sein. Die Darstellung in der Vorschau-Umgebung wurde nicht automatisiert geprüft.
+Die Claude-Artifact-Vorschau wird laut Projektleitung nicht mehr benötigt (Phase 03) und nicht mehr aktualisiert. Abnahmen laufen über GitHub Pages.

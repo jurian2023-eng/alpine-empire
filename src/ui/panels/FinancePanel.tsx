@@ -261,7 +261,7 @@ function Guests() {
         <ol className="flow" data-testid="guest-flow">
           <FlowStep label="Möchten kommen (Angebot, Ruf, Preis, Schnee)" value={eco.potentialDemand} />
           <FlowStep label="bleiben wegen Wartezeit weg" value={-eco.lostToWaiting} minor />
-          <FlowStep label="Nachfrage" value={eco.demand} />
+          {eco.lostToWaiting >= 0.5 ? <FlowStep label="Kommen trotzdem (Nachfrage)" value={eco.demand} /> : null}
           <FlowStep label="finden keinen Parkplatz" value={-eco.lostAtParking} minor />
           <FlowStep label="kommen nicht auf den Lift" value={-eco.lostAtLift} minor />
           <FlowStep label="Befördert (zahlende Gäste)" value={eco.visitorsPerHour} strong />

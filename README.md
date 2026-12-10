@@ -4,7 +4,7 @@ Ein Idle-Tycoon-Spiel im Browser: Übernimm das kleine Schweizer Skigebiet **Arv
 
 ## ▶ Jetzt spielen: https://jurian2023-eng.github.io/alpine-empire/
 
-**Stand:** v0.2.0-alpha – öffentliche Test-Alpha (Phase 02.1) · Deutsch · CHF · Singleplayer
+**Stand:** live v0.2.1-alpha (öffentliche Test-Alpha) · in Entwicklung: v0.3.0-alpha (Phase 03, noch nicht veröffentlicht) · Deutsch · CHF · Singleplayer
 Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal auf dem Gerät
 
 ## Features
@@ -12,6 +12,13 @@ Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal a
 - Tag-Nacht-Zyklus (rein optisch, Option «Immer Tag»), Kamera mit Pinch-Zoom und 4 Ansichten, Anlagen antippen für Details
 - Offline-Start als installierbare Web-App (Service Worker) mit Update-Hinweis
 - Automatische Wirtschaft: Nachfrage, Kapazität, Zufriedenheit, Reputation, Schneehöhe, Betriebskosten
+- Ab 0.3.0-alpha:
+  - fünf Gästegruppen
+  - Gästefluss mit benanntem Engpass (Nachfrage, Lift, Parkplatz)
+  - einstellbarer Ticketpreis mit Prognose
+  - Einnahmen und Kosten nach Kategorien
+  - Investitionsanalyse mit Amortisation auf jeder Karte
+  - Finanzen & Statistik mit Verlaufsdiagrammen
 - 9 Ausbauten/Anlagen mit sichtbarer Wirkung in Wirtschaft *und* Spielwelt
 - Offline-Fortschritt bis 24 h mit Zusammenfassung, Schutz vor Doppel-Gutschriften
 - Automatisches Speichern, Backup, Export/Import, Versionsmigration
@@ -27,7 +34,8 @@ npm run dev          # http://localhost:5173
 npm test             # Unit-Tests
 npm run build        # Production-Build → dist/
 npm run test:e2e     # Browser-Tests gegen dist/ (vorher build)
-npm run balance      # Balancing-Report
+npm run balance      # Balancing-Report (erste Stunden)
+BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false   # Langzeit (28 Tage)
 ```
 
 ## Installation als App
