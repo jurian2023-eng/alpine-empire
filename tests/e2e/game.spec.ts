@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { continueGame, makeSave, parseCHF, readMoney, SAVE_KEY, seedSave, startNewGame } from './helpers';
+import { continueGame, makeSave, parseCHF, readMoney, SAVE_KEY, seedSave, SETTINGS_2D, startNewGame, useSettings } from './helpers';
 
 test.describe('first start', () => {
   test('shows title screen and intro, then the playable resort', async ({ page }) => {
@@ -118,6 +118,7 @@ test.describe('persistence', () => {
   });
 
   test('pauses a second tab to prevent double progress', async ({ page, context }) => {
+    await useSettings(context, SETTINGS_2D);
     await startNewGame(page);
     const second = await context.newPage();
     await second.goto('./');
@@ -126,6 +127,7 @@ test.describe('persistence', () => {
   });
 
   test('a tab still on the title screen follows other tabs instead of pausing', async ({ page, context }) => {
+    await useSettings(context, SETTINGS_2D);
     await startNewGame(page);
     const second = await context.newPage();
     await second.goto('./');
@@ -188,7 +190,8 @@ test.describe('settings and fallback', () => {
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('quality-low').click();
     await expect(page.getByTestId('quality-low')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('world-3d')).toHaveAttribute('data-ready', 'true');
+    // rebuilding the scene takes a while with software WebGL (CI)
+    await expect(page.getByTestId('world-3d')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
     const stored = await page.evaluate(() => localStorage.getItem('alpine-empire.settings'));
     expect(stored).toContain('"quality":"low"');
   });
@@ -251,9 +254,10 @@ test.describe('responsive layout', () => {
       const overlapsNav = panel.y + panel.height > nav.y + 2 && panel.x < nav.x + nav.width && panel.x + panel.width > nav.x;
       expect(overlapsNav).toBe(false);
     }
-    await page.screenshot({ path: testInfo.outputPath(`build-${testInfo.project.name}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`build-${testInfo.project.name}.png`), timeout: 15_000 }).catch(() => undefined);
     await page.getByTestId('panel-close').click();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: testInfo.outputPath(`world-${testInfo.project.name}.png`) });
+    // diagnostic picture only – may be slow with software WebGL, never fails the test
+    await page.screenshot({ path: testInfo.outputPath(`world-${testInfo.project.name}.png`), timeout: 15_000 }).catch(() => undefined);
   });
 });

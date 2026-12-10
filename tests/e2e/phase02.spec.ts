@@ -93,7 +93,7 @@ test.describe('camera and facility interaction', () => {
     await page.getByTestId('view-toggle').click();
     await page.getByTestId('view-village').click();
     await expect.poll(async () => (await debug(page)).camera.view).toBe('village');
-    await expect.poll(async () => (await debug(page)).camera.flying, { timeout: 8000 }).toBe(false);
+    await expect.poll(async () => (await debug(page)).camera.flying, { timeout: 20_000 }).toBe(false);
     expect((await debug(page)).camera.distance).toBeLessThan(140);
 
     const point = await page.evaluate(() => (window as unknown as { __alpine: { project: (id: string) => { x: number; y: number; visible: boolean } } }).__alpine.project('talstation'));
@@ -107,7 +107,7 @@ test.describe('camera and facility interaction', () => {
     await page.getByTestId('view-toggle').click();
     await page.getByTestId('view-overview').click();
     await expect.poll(async () => (await debug(page)).camera.view).toBe('overview');
-    await expect.poll(async () => (await debug(page)).camera.flying, { timeout: 8000 }).toBe(false);
+    await expect.poll(async () => (await debug(page)).camera.flying, { timeout: 20_000 }).toBe(false);
 
     // a drag pans the camera and must not select anything (mouse projects only;
     // emulated touch gestures are not reproducible with page.mouse)

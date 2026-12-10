@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 export const SAVE_KEY = 'alpine-empire.save';
 
@@ -55,3 +55,16 @@ export async function seedSave(page: Page, save: Record<string, unknown>, lastTi
     { key: SAVE_KEY, save, offset: lastTickOffsetMs },
   );
 }
+
+/**
+ * Stores settings before the app boots. Tests that exercise saving and tab
+ * coordination use the 2D view so that slow software-WebGL runners (CI)
+ * do not starve the second page.
+ */
+export async function useSettings(target: Page | BrowserContext, settings: Record<string, unknown>): Promise<void> {
+  await target.addInitScript((value) => {
+    localStorage.setItem('alpine-empire.settings', JSON.stringify(value));
+  }, settings);
+}
+
+export const SETTINGS_2D = { quality: 'low', render3d: false, snowEffects: false, batterySaver: false, showFps: false, dayNight: 'cycle' };

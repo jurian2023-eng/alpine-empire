@@ -679,11 +679,14 @@ export class GameRenderer {
       dt = this.accumulator;
       this.accumulator = 0;
     }
+    // Camera flights follow wall-clock time (capped), so they also finish
+    // promptly on slow devices; the simulation-like animations use the clamped dt.
+    const camDt = Math.min(0.5, Math.max(0, dt));
     dt = Math.min(0.1, Math.max(0, dt));
     this.elapsed += dt;
     this.frame++;
 
-    this.rig.update(dt);
+    this.rig.update(camDt);
     if (this.frame % 3 === 0 || this.rig.flying) this.updateAtmosphere();
     this.skiers.update(dt, this.elapsed);
     this.chairUpdateHook?.(dt);
