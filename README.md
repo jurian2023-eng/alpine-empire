@@ -2,7 +2,9 @@
 
 Ein Idle-Tycoon-Spiel im Browser: Übernimm das kleine Schweizer Skigebiet **Arvenalp** und baue es zu einem Wintersport-Imperium aus. Gäste reisen automatisch an, fahren Schlepplift, Sesselbahn und Ski, die Kasse klingelt – auch während das Spiel geschlossen ist.
 
-**Stand:** Phase 02 – Alpine World & Living Resort (v0.2.0) · Deutsch · CHF · Singleplayer
+## ▶ Jetzt spielen: https://jurian2023-eng.github.io/alpine-empire/
+
+**Stand:** v0.2.0-alpha – öffentliche Test-Alpha (Phase 02.1) · Deutsch · CHF · Singleplayer
 Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal auf dem Gerät
 
 ## Features
@@ -28,12 +30,19 @@ npm run test:e2e     # Browser-Tests gegen dist/ (vorher build)
 npm run balance      # Balancing-Report
 ```
 
-## Veröffentlichung (vorbereitet, noch nicht aktiv)
-Der Build ist rein statisch und läuft in jedem Unterverzeichnis. GitHub Pages: *Settings → Pages → Source: GitHub Actions*, danach Workflow **„Deploy to GitHub Pages“** manuell starten. Details: `docs/HANDOVER.md`.
+## Installation als App
+- **iPhone/iPad (Safari):** Link öffnen → Teilen-Symbol (Quadrat mit Pfeil) → «Zum Home-Bildschirm» → «Hinzufügen».
+- **Android (Chrome):** Link öffnen → Menü ⋮ → «App installieren» bzw. «Zum Startbildschirm hinzufügen».
+- **Desktop (Chrome/Edge):** Installations-Symbol in der Adressleiste.
+Nach dem ersten Start funktioniert das Spiel auch ohne Internet.
+
+## Veröffentlichung
+Statischer Build auf GitHub Pages, Veröffentlichung nur manuell über den Workflow **„Deploy to GitHub Pages“** nach Freigabe. Ablauf, Updates und Spielstand-Erhalt: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
+Live-Prüfung einer veröffentlichten Version: `LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test`.
 
 ## Dokumentation
 - [Game Design Document](docs/GAME_DESIGN_DOCUMENT.md)
 - [Technische Architektur](docs/TECHNICAL_ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md) · [Projektstatus](docs/PROJECT_STATUS.md) · [Changelog](docs/CHANGELOG.md)
-- [Testbericht](docs/TEST_REPORT.md) · [Übergabe](docs/HANDOVER.md) · [Assets & Lizenzen](docs/ASSETS_AND_LICENSES.md)
+- [Testbericht](docs/TEST_REPORT.md) · [Veröffentlichung & Updates](docs/RELEASE_PROCESS.md) · [Übergabe](docs/HANDOVER.md) · [Assets & Lizenzen](docs/ASSETS_AND_LICENSES.md)
 - Projektregeln für Claude: [CLAUDE.md](CLAUDE.md)

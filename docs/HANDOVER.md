@@ -3,7 +3,7 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 02 abgeschlossen** (v0.2.0, Branch `claude/alpine-empire-phase-01-49n1xz`, PR #1). Phase 03 erst nach ausdrücklicher Freigabe beginnen. Kein Merge, keine Veröffentlichung ohne Freigabe.
+**PHASE 02.1 abgeschlossen** – v0.2.0-alpha ist auf `main` gemergt (PR #1) und öffentlich live: https://jurian2023-eng.github.io/alpine-empire/. Arbeitsbranch: `claude/alpine-empire-phase-01-49n1xz`. Phase 03 erst nach ausdrücklicher Freigabe beginnen. Kein weiterer Merge, keine Veröffentlichung ohne Freigabe.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
@@ -49,13 +49,14 @@ Neue Upgrade-IDs: `SAVE_VERSION` erhöhen und Migration ergänzen (so in Phase 0
 - Messungen von Panels in Tests erst nach Ende der Einblend-Animation (`getAnimations()`), sonst Sub-Pixel-Überstand in Firefox.
 - Debug: `window.__alpine.info()` / `breakdown()` liefern Draw Calls, Dreiecke, Kamera usw.
 
-## Veröffentlichung (wenn von der Projektleitung freigegeben)
-1. Branch nach `main` mergen (Pull Request).
-2. GitHub → Settings → Pages → Source: **GitHub Actions**.
-3. Actions → „Deploy to GitHub Pages“ → *Run workflow*.
-4. URL: `https://<github-benutzer>.github.io/alpine-empire/`.
-Spieler benötigen danach nur diesen Link – kein Konto, kein Abo.
+## Veröffentlichung
+- **Live seit Phase 02.1 (v0.2.0-alpha):** https://jurian2023-eng.github.io/alpine-empire/
+- GitHub Pages ist aktiv (Source: GitHub Actions). Ein neuer Stand wird so veröffentlicht: nach Freigabe nach `main` mergen, dann Actions → „Deploy to GitHub Pages“ → *Run workflow*. Details: `docs/RELEASE_PROCESS.md`.
+- Live-Prüfung: `LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test` (plus `PW_EXTRA=1 …` für WebKit/Firefox). `tests/e2e/live.spec.ts` prüft Ressourcen und den Offline-Start mit komplett gekapptem Netz.
+- Die Cloud-Umgebung braucht dafür den Host `jurian2023-eng.github.io` in der Netzwerk-Freigabe (ist eingetragen).
+- In dieser Sitzungsart nicht möglich: Pages-Einstellungen, Git-Tags und Releases (GitHub-Proxy). Diese Schritte erledigt der Auftraggeber in der GitHub-Weboberfläche. Der Tag `v0.2.0-alpha` ist vorerst zurückgestellt.
+- Die CI läuft mit 1 Worker und 2 Wiederholungen, weil der Runner in Software rendert; bei Fehlern werden Traces als Artefakt hochgeladen.
 
 ## Private Vorschau
-Der Production-Build von Phase 01 wurde als **private** Claude-Artifact-Vorschau hochgeladen (nur für das Konto des Auftraggebers sichtbar, keine öffentliche Veröffentlichung): https://claude.ai/artifact/9qXgyB6ZxethVuQCgyVn9m
+Der Production-Build (zuletzt Phase 02) wurde zusätzlich als **private** Claude-Artifact-Vorschau hochgeladen (nur für das Konto des Auftraggebers sichtbar, keine öffentliche Veröffentlichung): https://claude.ai/artifact/9qXgyB6ZxethVuQCgyVn9m
 Einschränkungen in dieser Vorschau-Umgebung (Sandbox): Spielstand-Export (Datei-Download) funktioniert dort nicht; lokale Speicherung kann je nach App eingeschränkt sein. Die Darstellung in der Vorschau-Umgebung wurde nicht automatisiert geprüft.

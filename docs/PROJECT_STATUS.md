@@ -1,6 +1,21 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-10 · **Version:** 0.2.0 · **Kontrollpunkt:** PHASE 02 abgeschlossen. Phase 03 startet erst nach ausdrücklicher Freigabe.
+**Stand:** 2026-12-10 · **Version:** 0.2.0-alpha · **Kontrollpunkt:** PHASE 02.1 abgeschlossen (öffentliche Test-Alpha). Phase 03 startet erst nach ausdrücklicher Freigabe.
+
+**Live:** https://jurian2023-eng.github.io/alpine-empire/ (GitHub Pages, ohne Anmeldung erreichbar)
+
+## Phase 02.1 – Alpha-Veröffentlichung
+
+| Schritt | Status |
+|---|---|
+| CI auf GitHub grün (war seit Phase 01 rot) | ✅ 81 / 81 bei Push und PR |
+| PR #1 nach `main` gemergt | ✅ Merge-Commit 99351a7 |
+| Version `0.2.0-alpha` | ✅ in App und `package.json` |
+| GitHub Pages (Source: GitHub Actions) | ✅ vom Auftraggeber aktiviert |
+| Deploy-Workflow | ✅ erfolgreich (Run 48587587986, 2. Versuch) |
+| Live-Qualitätskontrolle Chromium / WebKit / Firefox | ✅ siehe `docs/TEST_REPORT.md`, Abschnitt «Live» |
+| Git-Tag und Release `v0.2.0-alpha` | ⏸ vom Auftraggeber zurückgestellt (in dieser Sitzung technisch gesperrt) |
+| Test auf dem iPhone 12 (iOS 18.7.8) | ⏳ durch den Auftraggeber |
 
 Legende:
 - ✅ implementiert und automatisiert getestet

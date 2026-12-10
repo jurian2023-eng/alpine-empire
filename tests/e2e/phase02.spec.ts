@@ -219,6 +219,7 @@ test.describe('day–night and diagnostics', () => {
 test.describe('offline start and updates (service worker)', () => {
   test('starts offline after the first visit (server switched off)', async ({ page, browserName }, testInfo) => {
     test.skip(browserName === 'firefox', 'service workers are not available in Playwright Firefox');
+    test.skip(!!process.env.LIVE_URL, 'needs the local server – live offline start: tests/e2e/live.spec.ts');
     // A private server that can really go away – more realistic than network emulation,
     // which in Playwright's WebKit also blocks the service worker.
     const port = 4300 + testInfo.workerIndex * 7 + (testInfo.repeatEachIndex % 7);
@@ -250,6 +251,7 @@ test.describe('offline start and updates (service worker)', () => {
 
   test('offers a new version and switches only after saving', async ({ page, context, browserName, baseURL }) => {
     test.skip(browserName === 'firefox', 'service workers are not available in Playwright Firefox');
+    test.skip(!!process.env.LIVE_URL, 'simulates a new deployment with the local test server');
     await seedSave(page, saveV2({ lift_capacity: 2 }, 5000));
     await page.goto('./');
     await continueGame(page);
