@@ -12,10 +12,11 @@ import { gameController } from './app/gameController';
 import { BuildPanel } from './ui/panels/BuildPanel';
 import { ConstructPanel } from './ui/panels/ConstructPanel';
 import { FinancePanel } from './ui/panels/FinancePanel';
+import { ManagementPanel } from './ui/panels/ManagementPanel';
 import { SettingsPanel } from './ui/panels/SettingsPanel';
 import { WorldView } from './ui/world/WorldView';
 
-const PANEL_TITLES = { construct: 'Bauen', build: 'Ausbau', finance: 'Finanzen', settings: 'Optionen' } as const;
+const PANEL_TITLES = { construct: 'Bauen', build: 'Ausbau', management: 'Betrieb', finance: 'Finanzen', settings: 'Optionen' } as const;
 
 export function App() {
   const phase = useAppStore((s) => s.phase);
@@ -55,7 +56,17 @@ export function App() {
                   </button>
                 </div>
               </div>
-              {panel === 'construct' ? <ConstructPanel /> : panel === 'build' ? <BuildPanel /> : panel === 'finance' ? <FinancePanel /> : <SettingsPanel />}
+              {panel === 'construct' ? (
+                <ConstructPanel />
+              ) : panel === 'build' ? (
+                <BuildPanel />
+              ) : panel === 'management' ? (
+                <ManagementPanel />
+              ) : panel === 'finance' ? (
+                <FinancePanel />
+              ) : (
+                <SettingsPanel />
+              )}
             </aside>
           )}
           <NavBar />

@@ -2,7 +2,7 @@ import { BALANCE } from './config/balance';
 import { AUTOPILOT } from './config/staff';
 import { UPGRADES, UPGRADE_ORDER } from './config/upgrades';
 import { averageSnowDepth, clampPriceFactor, computeEconomy, computeSteadyEconomy, NO_MODIFIERS } from './economy';
-import { forecastModifiers } from './management';
+import { cloneManagement, forecastModifiers } from './management';
 import { plannedLevels } from './construction';
 import { cloneState } from './state';
 import type { Bottleneck, Economy, EconomyModifiers, GameState, UpgradeId, UpgradeLevels } from './types';
@@ -367,4 +367,29 @@ export function withPriceFactor(state: GameState, factor: number, manual = true)
   next.pricing.ticketFactor = clampPriceFactor(factor);
   if (manual) next.management.priceHoldUntil = state.simTime + AUTOPILOT.manualHoldHours * 3600;
   return next;
+}
+
+export interface ManagementForecast {
+  /** Change of the long-term net income per hour (salaries included). */
+  netPerHour: number;
+  visitorsPerHour: number;
+  satisfaction: number;
+}
+
+/**
+ * Long-term effect of a management change (hire, manager, training, plan) –
+ * the same forecast the autopilot uses. `change` mutates a copy.
+ */
+export function forecastManagement(state: Pick<GameState, 'upgrades' | 'management' | 'pricing' | 'construction'>, change: (m: GameState['management']) => void): ManagementForecast {
+  const levels = plannedLevels(state);
+  const factor = state.pricing.ticketFactor;
+  const before = steadyFor(levels, factor, forecastModifiers(state));
+  const m = cloneManagement(state.management);
+  change(m);
+  const after = steadyFor(levels, factor, forecastModifiers({ upgrades: state.upgrades, management: m }));
+  return {
+    netPerHour: after.netPerHour - before.netPerHour,
+    visitorsPerHour: after.visitorsPerHour - before.visitorsPerHour,
+    satisfaction: after.satisfaction - before.satisfaction,
+  };
 }

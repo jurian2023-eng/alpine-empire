@@ -13,7 +13,7 @@ import type { UpgradeId } from '../../src/game/types';
 
 /**
  * Real saves written by the published 0.4.0-alpha (live site, Chromium,
- * .tmp/fixture040.mjs): a 0.3.0 save migrated by 0.4.0, a restaurant under
+ * scripts/capture-fixture-040.mjs): a 0.3.0 save migrated by 0.4.0, a restaurant under
  * construction and an extra upgrade – localStorage entry and export file.
  */
 const fixture = (name: string) => readFileSync(resolve(__dirname, '../fixtures', name), 'utf8');

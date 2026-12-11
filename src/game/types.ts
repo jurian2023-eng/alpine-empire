@@ -462,6 +462,19 @@ export interface ProgressReport {
   milestones: string[];
   /** Phase 05: what the management did in this span. */
   management: ManagementReport;
+  /** Resort before and after an absence (offline reports only, else null). */
+  start: ReportSnapshot | null;
+  end: ReportSnapshot | null;
+}
+
+export interface ReportSnapshot {
+  money: number;
+  reputation: number;
+  visitorsPerHour: number;
+  satisfaction: number;
+  /** Additional employees and hired managers. */
+  extraStaff: number;
+  managers: number;
 }
 
 export interface ManagementReport {

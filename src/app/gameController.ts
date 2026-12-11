@@ -33,7 +33,7 @@ import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
 import { MILESTONES } from '../game/config/milestones';
 import { formatDuration } from '../game/format';
-import type { AutopilotSettings, GameState, ProgressReport, UpgradeId } from '../game/types';
+import type { AutopilotSettings, GameState, ProgressReport, ReportSnapshot, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
 import { logError, requestPersistentStorage } from './diagnostics';
 import { applyUpdate } from './pwa';
@@ -488,6 +488,8 @@ export class GameController {
       completed: Array.isArray(data.report.completed) ? data.report.completed.filter((c) => c && c.id in UPGRADES) : [],
       milestones: Array.isArray(data.report.milestones) ? data.report.milestones : [],
       management: data.report.management && Array.isArray(data.report.management.actions) ? data.report.management : emptyManagementReport(),
+      start: validSnapshot(data.report.start),
+      end: validSnapshot(data.report.end),
     };
     useAppStore.setState({
       offlineReport: {
@@ -562,3 +564,11 @@ const MANAGEMENT_FAILURE: Record<ManagementFailure, string> = {
 };
 
 export const gameController = new GameController();
+
+/** A stashed before/after snapshot is shown only if every number is valid. */
+function validSnapshot(raw: unknown): ReportSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const keys = ['money', 'reputation', 'visitorsPerHour', 'satisfaction', 'extraStaff', 'managers'] as const;
+  return keys.every((k) => typeof r[k] === 'number' && Number.isFinite(r[k])) ? (r as unknown as ReportSnapshot) : null;
+}

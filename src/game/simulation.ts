@@ -20,6 +20,8 @@ export function emptyReport(): ProgressReport {
     completed: [],
     milestones: [],
     management: emptyManagementReport(),
+    start: null,
+    end: null,
   };
 }
 

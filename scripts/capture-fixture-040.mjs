@@ -1,3 +1,4 @@
+// Usage: node scripts/capture-fixture-040.mjs [url] [ordner]
 // Captures real saves written by the published 0.4.0-alpha (live site):
 // a 0.3.0 save is seeded (migrated by 0.4.0), the player orders a restaurant
 // (construction project) and buys an upgrade, then localStorage + export file are stored.
@@ -18,7 +19,6 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(url);
 console.log('version', await page.evaluate(async () => (await (await fetch('version.json', { cache: 'no-store' })).json()).version));
-await page.waitForTimeout(4000); await page.screenshot({ path: '/tmp/claude-0/s/612146040130/scratchpad/fx.png' }); console.log(await page.locator('[data-testid]').evaluateAll((els) => els.map((e) => e.dataset.testid).slice(0, 30).join(' ')));
 await page.getByTestId('continue-game').click();
 await page.getByTestId('hud-money').waitFor();
 const close = page.getByRole('dialog').getByRole('button').first();
