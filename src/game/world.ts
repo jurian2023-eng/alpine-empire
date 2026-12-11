@@ -16,6 +16,7 @@ import {
   EVENTS,
   EVENT_IDS,
   HAZARD,
+  SAFETY,
   LIFT_WIND,
   MAX_EVENTS,
   MONTH_SEASON,
@@ -216,7 +217,7 @@ export function weatherOn(seed: number, day: number): DayWeather {
 
 /** Days the forecast reaches: 3 without, up to 9 with a weather station. */
 export function forecastDays(levels: UpgradeLevels): number {
-  return WEATHER.forecastDays + 2 * levels.weather_station;
+  return WEATHER.forecastDays + SAFETY.stationForecastDays * levels.weather_station;
 }
 
 /**
@@ -396,12 +397,12 @@ export interface WorldMods {
 export function buildConditions(m: DayMoments, u: UpgradeLevels, mods: WorldMods, event: EventId | null): Conditions {
   const rescue = u.rescue_station;
   // Bad days hurt less with a rescue station (guests feel safe): relief on the loss only.
-  const relief = Math.min(1, 0.05 * rescue);
+  const relief = Math.min(1, SAFETY.rescueRelief * rescue);
   const skiWeather = m.skiWeather + (1 - m.skiBad) * relief;
   const seasonDemand = mods.seasonDemand;
 
   // Wind and storm: capacity = 1 − s·ws − p·k + s·p·ws·k (exact for every mean).
-  const p = clamp((1 - 0.18 * u.wind_protection - 0.08 * u.weather_station) * mods.windSensitivity, 0.25, 1);
+  const p = clamp((1 - SAFETY.windProtection * u.wind_protection - SAFETY.windStation * u.weather_station) * mods.windSensitivity, SAFETY.windFloor, 1);
   const lift = {} as Record<LiftId, number>;
   for (const id of Object.keys(ALL_LIFTS) as LiftId[]) {
     if (id === 'trails') {
@@ -414,9 +415,9 @@ export function buildConditions(m: DayMoments, u: UpgradeLevels, mods: WorldMods
 
   // Danger level → open share by zone
   const av = u.avalanche_protection;
-  const open4 = Math.min(1, HAZARD.level4[2] + 0.6 * av);
-  const open5m = Math.min(1, HAZARD.level5[1] + 0.25 * av + 0.1 * rescue);
-  const open5s = Math.min(1, HAZARD.level5[2] + 0.35 * av);
+  const open4 = Math.min(1, HAZARD.level4[2] + SAFETY.avalancheLevel4 * av);
+  const open5m = Math.min(1, HAZARD.level5[1] + SAFETY.avalancheLevel5Mountain * av + SAFETY.rescueLevel5Mountain * rescue);
+  const open5s = Math.min(1, HAZARD.level5[2] + SAFETY.avalancheLevel5Summit * av);
   const p45 = m.p4 - m.p5;
   const hazardOpen: [number, number, number] = [1, 1 - m.p5 * (1 - open5m), 1 - p45 * (1 - open4) - m.p5 * (1 - open5s)];
 
@@ -451,7 +452,7 @@ export function buildConditions(m: DayMoments, u: UpgradeLevels, mods: WorldMods
     machineRate: machineRatePerDay(u) / DAY_SECONDS,
     energy: 1 + m.energy,
     standby: 1,
-    satisfaction: m.satisfaction + 0.008 * rescue,
+    satisfaction: m.satisfaction + SAFETY.rescueSatisfaction * rescue,
     indoor: m.indoor,
     eventDemand: ev ? ev.demand : 0,
     eventRevenue: ev ? ev.revenuePerGuest : 0,
@@ -462,12 +463,12 @@ export function buildConditions(m: DayMoments, u: UpgradeLevels, mods: WorldMods
 
 /** Water, weather data and the piste manager make the machines more effective. */
 export function snowmakingEfficiency(u: UpgradeLevels, mods: WorldMods): number {
-  return (1 + 0.3 * u.water_reservoir) * (1 + 0.05 * u.weather_station) * mods.snowmakingEffect;
+  return (1 + SAFETY.reservoirEfficiency * u.water_reservoir) * (1 + SAFETY.stationEfficiency * u.weather_station) * mods.snowmakingEffect;
 }
 
 /** Snow depth (cm) the machines aim for. */
 export function machineTarget(u: UpgradeLevels): number {
-  return SNOW.machineBase + SNOW.machinePerLevel * u.snowmaking + 8 * u.snowmaking_hp;
+  return SNOW.machineBase + SNOW.machinePerLevel * u.snowmaking + SAFETY.hpTargetPerLevel * u.snowmaking_hp;
 }
 
 /** Machine relaxation rate per day at efficiency 1. */

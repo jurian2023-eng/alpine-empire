@@ -649,10 +649,11 @@ export const AUTOPILOT = {
   eventPayback: 1.2,
   /**
    * Finance manager: before a quiet season (little demand in the next
-   * `quietDays` game days) the reserve is raised by `quietReserve`.
+   * `quietDays` game days) the reserve is raised by `quietReserve`. Quiet =
+   * mean ski + summer interest below `quietInterest` (late spring, Oct–Nov).
    */
   quietDays: 20,
-  quietInterest: 0.25,
+  quietInterest: 0.85,
   quietReserve: 1.5,
   /** Satisfaction strategy: changes within ± this count as neutral for the guests. */
   satisfactionTolerance: 0.0005,

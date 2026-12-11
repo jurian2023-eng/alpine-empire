@@ -181,6 +181,33 @@ export const HAZARD = {
   level5: [1, 0.5, 0] as readonly number[],
 };
 
+/**
+ * Effects of the safety and weather infrastructure (per level). Every value
+ * acts on a computed quantity (lift share, open pistes, machine snow, mood) –
+ * see docs/WEATHER_SYSTEM.md.
+ */
+export const SAFETY = {
+  /** Wind sensitivity of all lifts: −share per level of wind protection / weather station (min. floor). */
+  windProtection: 0.18,
+  windStation: 0.08,
+  windFloor: 0.25,
+  /** Avalanche protection: open share added at danger level 4 (summit) and 5 (mountain, summit). */
+  avalancheLevel4: 0.6,
+  avalancheLevel5Mountain: 0.25,
+  avalancheLevel5Summit: 0.35,
+  /** Rescue station: open share at level 5 (mountain), relief of bad-weather demand, guest mood. */
+  rescueLevel5Mountain: 0.1,
+  rescueRelief: 0.05,
+  rescueSatisfaction: 0.008,
+  /** Water reservoir and weather station: machine efficiency per level. */
+  reservoirEfficiency: 0.3,
+  stationEfficiency: 0.05,
+  /** High-performance snowmaking: extra target depth (cm) per level; also runs up to 1 °C warmer per level. */
+  hpTargetPerLevel: 8,
+  /** Weather station: extra forecast days per level. */
+  stationForecastDays: 2,
+};
+
 /** Off-season: fixed costs of facilities that do not run (standby, insurance). */
 export const STANDBY_COST_SHARE = 0.45;
 
