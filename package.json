@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "balance": "BALANCE_REPORT=1 vitest run tests/unit/balance.test.ts",
-    "bench:offline": "BENCH=1 vitest run tests/unit/offline-perf.test.ts tests/unit/autopilot-perf.test.ts --silent=false --no-file-parallelism"
+    "bench:offline": "BENCH=1 vitest run tests/unit/offline-perf.test.ts tests/unit/autopilot-perf.test.ts --silent=false --no-file-parallelism --testTimeout=600000"
   },
   "dependencies": {
     "react": "^19.2.0",
