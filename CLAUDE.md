@@ -16,7 +16,9 @@ ALPINE EMPIRE – Idle Ski Resort Manager. Deutsch (de-CH), Währung CHF, Single
 - Rendering (`src/render/**`) liest nur Snapshots und verändert nie den Spielzustand.
 - Balancing-Werte nur in `src/game/config/`. Nach Änderungen `npm run balance` prüfen.
 - Spielstand-Schema ändern ⇒ `SAVE_VERSION` erhöhen, Migration in `save/migrations.ts`, `normalizeState()` erweitern, Tests ergänzen.
-- Offline-Fortschritt nur über Zeitstempel (`lastTickAt`), niemals über Hintergrund-Timer.
+- Offline-Fortschritt nur über Zeitstempel (`lastTickAt`), niemals über Hintergrund-Timer. Bauprojekte ebenso; eine Anlage verdient erst ab ihrer Fertigstellung.
+- `computeEconomy()` läuft pro simulierter Sekunde: Stufenabhängige Werte gehören in `levelStatics()` (Cache an den Stufen-**Werten**). Optimierungen müssen bitgleiche Ergebnisse liefern (`DUMP_FILE` in `tests/unit/offline-perf.test.ts`).
+- Neue Anlagen datengetrieben in `src/game/config/resort.ts`; Bauplätze in `src/render/layout.ts` (`layout.test.ts` prüft Überschneidungen).
 - Neue UI muss per Touch bedienbar sein (kein Hover-Zwang), Hoch- und Querformat unterstützen und bei fehlendem WebGL funktionieren (2D-Fallback).
 - Relative Pfade beibehalten (`base: './'`), damit Unterverzeichnis-Hosting funktioniert.
 - 3D benötigt WebGL 2 (Three.js r187); ohne → 2D-Ansicht. Kein WebGPU. Mindestziel iOS/iPadOS 18 (Safari).
@@ -30,6 +32,7 @@ npm install          # Abhängigkeiten
 npm run dev          # Entwicklungsserver
 npm test             # Unit-Tests (Vitest)
 npm run balance      # Balancing-Report
+npm run bench:offline  # Offline-Berechnung 24 h (Median/Streuung); Unit-Grenzwert 500 ms nicht anheben
 npm run build        # Typecheck + Production-Build nach dist/
 npm run test:e2e     # Browser-Tests gegen dist/ unter /alpine-empire/ (vorher build)
 LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test   # dieselben Tests gegen die veröffentlichte Version

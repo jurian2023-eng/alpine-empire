@@ -4,7 +4,7 @@ Ein Idle-Tycoon-Spiel im Browser: Übernimm das kleine Schweizer Skigebiet **Arv
 
 ## ▶ Jetzt spielen: https://jurian2023-eng.github.io/alpine-empire/
 
-**Stand:** live v0.2.1-alpha (öffentliche Test-Alpha) · in Entwicklung: v0.3.0-alpha (Phase 03, noch nicht veröffentlicht) · Deutsch · CHF · Singleplayer
+**Stand:** live v0.3.0-alpha (öffentliche Test-Alpha) · in Entwicklung: v0.4.0-alpha (Phase 04, noch nicht veröffentlicht) · Deutsch · CHF · Singleplayer
 Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal auf dem Gerät
 
 ## Features
@@ -19,7 +19,14 @@ Keine Werbung · Keine Echtgeldkäufe · Kein Konto nötig · Spielstand lokal a
   - Einnahmen und Kosten nach Kategorien
   - Investitionsanalyse mit Amortisation auf jeder Karte
   - Finanzen & Statistik mit Verlaufsdiagrammen
-- 9 Ausbauten/Anlagen mit sichtbarer Wirkung in Wirtschaft *und* Spielwelt
+- Ab 0.4.0-alpha:
+  - Bausystem mit Bauprojekten, Bautrupps und Baustellen in der Welt; Bauen läuft auch offline weiter
+  - 4 Lifte, darunter 6er-Sesselbahn und Gondelbahn
+  - blaue, rote und schwarze Pisten
+  - 11 Gebäude
+  - Fuhrpark
+  - 16 Meilensteine
+- 30 Ausbauten/Anlagen mit 156 Stufen und sichtbarer Wirkung in Wirtschaft *und* Spielwelt
 - Offline-Fortschritt bis 24 h mit Zusammenfassung, Schutz vor Doppel-Gutschriften
 - Automatisches Speichern, Backup, Export/Import, Versionsmigration
 - Responsive für Smartphone, Tablet und Desktop (Touch-Steuerung), 2D-Ansicht als Fallback ohne WebGL 2
@@ -35,7 +42,8 @@ npm test             # Unit-Tests
 npm run build        # Production-Build → dist/
 npm run test:e2e     # Browser-Tests gegen dist/ (vorher build)
 npm run balance      # Balancing-Report (erste Stunden)
-BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false   # Langzeit (28 Tage)
+npm run bench:offline  # Dauer der Offline-Berechnung (24 Std.)
+BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false   # Langzeit (30 Tage)
 ```
 
 ## Installation als App

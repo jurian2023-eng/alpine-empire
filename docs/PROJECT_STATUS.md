@@ -1,14 +1,61 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-10 · **Version:** 0.3.0-alpha (Branch, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 03 erreicht. Phase 04 startet erst nach ausdrücklicher Freigabe.
+**Stand:** 2026-12-11 · **Version:** 0.4.0-alpha (Branch `claude/alpine-empire-phase-04`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 04 erreicht. Phase 05 startet erst nach ausdrücklicher Freigabe.
 
-**Live (unverändert):** 0.2.1-alpha unter https://jurian2023-eng.github.io/alpine-empire/
+**Live (unverändert):** 0.3.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (`version.json` = `0.3.0-alpha-0e583e2f5b`, Deploy-Lauf 48730189306 vom 2026-12-11).
 
 Legende:
 - ✅ implementiert und automatisiert getestet
 - ☑️ implementiert, nur visuell oder manuell im Container geprüft
 - ⚠️ implementiert, aber nicht auf echter Hardware nachgewiesen
+- ◐ teilweise umgesetzt (Begründung in der Zeile)
 - 🔜 geplant
+
+## Phase 04 – Infrastruktur, Bauen & Resort-Ausbau
+
+| Bereich | Anforderung | Status | Nachweis |
+|---|---|---|---|
+| Bausystem | Zustände Gesperrt, Verfügbar, Geplant, Im Bau, Fertiggestellt, In Betrieb, Vollständig ausgebaut | ✅ | `siteStatus()` (rein) + «Fertiggestellt» aus den Spielereignissen der letzten 10 Min.; Unit `phase04-ui.test.ts`, E2E `phase04.spec.ts` |
+| Bausystem | Bauplatz antippen: Kosten, Nutzen, Bedingungen | ✅ | E2E «plot sheet order», «locked plot» (3D) und 2D-Ansicht |
+| Bausystem | Bauen offline über Zeitstempel, keine Doppelbelastung | ✅ | `construction.test.ts` («reloading never completes or credits a project twice»); E2E Offline-Fertigstellung (blaue Piste nach 20 Min. Abwesenheit) |
+| Bausystem | Offline fertiggestellte Anlage verdient erst ab Fertigstellung | ✅ | Schrittteilung an Fertigstellungszeitpunkten (`stepMutable`), Unit-Tests; auch jenseits der 24-Std.-Grenze (`advanceConstructionOnly`) |
+| Bausystem | Uhr-Anomalien | ✅ | zurückgestellte Uhr: keine Gutschrift, kein Baufortschritt (`construction.test.ts`); ungültige Zeitstempel: neu verankern (`offline.test.ts`) |
+| Lifte | weitere 4er-Sesselbahn, 6er-Sesselbahn, Gondelbahn | ✅ | Lärchenhang, Arvenhorn-Express, Gondelbahn Gletscherhorn |
+| Lifte | Stationen, Stützen, Seil, Fahrzeuge, Kapazität, Kosten, Betriebs- und Energiekosten, Stufen, Prognose, Pistenanbindung | ✅ / ☑️ | Wirtschaft: Unit (`phase04.test.ts`, `facilities.test.ts`); 3D: Screenshots `phase-04/03`, `09` |
+| Lifte | Kapazität, Nachfrage und Nutzung getrennt | ✅ | Info-Fenster: «Befördert X von Y P./Std» bzw. «wartet auf Piste»; Gebäude «X von Y (Nachfrage Z)»; Unit «guests are counted once: lift usage adds up …» (`phase04.test.ts`), T-Bar-Tests (`phase04-ui.test.ts`) |
+| Pisten | blau, rot, schwarz, natürliche Kurven | ✅ / ☑️ | drei neue Pisten; Screenshot `phase-04/04` |
+| Gebäude | ≥ 6 datengetriebene Typen mit Stufen und begrenzten Einnahmen | ✅ | 11 Gebäude (`config/resort.ts`); Kapazität begrenzt jede Einnahme (Unit) |
+| Fahrzeuge | Pistenraupen, Motorschlitten, Servicefahrzeug, Fahrzeughalle, Werkstatt | ✅ | Reiter «Fuhrpark»; Unit (Pistenpräparation nach Leistung und Bedarf) |
+| Fahrzeuge | Schnittstelle für Personal (Phase 05) | ◐ | `EconomyModifiers` und getrennte Kostenposten «Personal»/«Fuhrpark»; keine Fahrer-Zuordnung, weil Personal erst Phase 05 ist |
+| Wachstum | Platz → Baustelle → Gebäude, keine Überschneidungen | ✅ / ☑️ | `layout.test.ts` (Abstände aller Bauplätze, Lifte, Pisten); Screenshots `phase-04/09`, `10` |
+| UI | Bereiche Skigebiet, Bauen, Ausbau, Fuhrpark, Finanzen, Optionen | ✅ | Fuhrpark und Ziele als Reiter in «Bauen» (Zusammenlegung auf Smartphones erlaubt) |
+| UI | Fortschritt, Bedingungen, Prognosen, Fertigstellungshinweise | ✅ | E2E Bauablauf online und offline |
+| UI | keine abgeschnittenen Texte, keine winzigen Knöpfe | ✅ | E2E «mobile fit» (Navigation ≥ 44 px hoch, ≥ 56 px breit); Screenshots 320 px bis Desktop |
+| Balancing | Verlängerung über 5–7 Tage, Meilensteine | ✅ | 13–17 Tage, 16 Meilensteine (`docs/BALANCING.md`) |
+| Balancing | Simulation 10 Min., 1 Std., 8 Std., 24 Std., 3, 7, 14, 30 Tage | ✅ | `longterm.test.ts` (7 Strategien) |
+| Offline | 24-Std.-Grenze, Uhr-Anomalien, keine Doppel-Gutschrift | ✅ | `offline*.test.ts`, E2E |
+| Offline | Berechnung schnell genug | ✅ | 24 Std. im Median ≈ 215 ms statt ≈ 560 ms, bitgleiche Ergebnisse (`offline-perf.test.ts`) |
+| Spielstände | 0.2.1- und 0.3.0-Spielstände, Migrationstests | ✅ | echte Live-Spielstände in `tests/fixtures/`; `migration-021`, `migration-030`, E2E |
+| Spielstände | Service-Worker-Versionierung, keine erzwungenen Neustarts | ✅ | E2E Update; echter Update-Pfad 0.3.0 → 0.4.0 in Chromium und WebKit |
+| Spielstände | ungelesener Offline-Bericht übersteht ein Update | ✅ | Skript-Prüfung 0.4 → 0.4′ in Chromium und WebKit (siehe Testbericht) |
+| Performance | Instancing / LOD | ◐ | Instancing (Bäume, Skifahrer, Sessel/Kabinen, Fahrzeuge), Zusammenführen statischer Modelle, Qualitätsstufen und dynamische Auflösung. **Kein geometrisches LOD** (Begründung im Testbericht) |
+| Performance | Draw Calls, Dreiecke, Bundle vorher/nachher | ✅ | gemessen, `docs/TEST_REPORT.md` |
+| Performance | 30-FPS-Modus, 2D-Fallback | ✅ | Akkusparmodus; E2E 2D-Ansicht |
+| QA | Regression Chromium, WebKit, Firefox | ✅ | `docs/TEST_REPORT.md` |
+| QA | echte Geräte | ⚠️ | 0.4.0 nicht auf echter Hardware geprüft |
+| Screenshots | Dorf, Sesselbahn + Gondel, rote + schwarze Piste, Hotel + Restaurant, Fahrzeughalle, Baustelle, ausgebautes Gebiet, iPhone hoch, iPad quer, Bau-UI | ✅ | `docs/screenshots/phase-04/` (18 Bilder) |
+| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR offen, siehe `docs/HANDOVER.md` |
+
+## Phase 03.1 – Veröffentlichung 0.3.0-alpha
+
+| Schritt | Status |
+|---|---|
+| PR #4 nach `main` gemergt | ✅ `ae83f5e` |
+| Deploy-Workflow | ✅ Lauf 48730189306 |
+| Live-Tests Chromium | ✅ 97 bestanden, 6 übersprungen. 2 Fehlschläge durch CPU-Konkurrenz im Container; Wiederholung 3 / 3 grün |
+| Live-Tests WebKit/Firefox | ✅ 94 bestanden, 11 übersprungen |
+| Update-Pfad 0.2.1 → 0.3.0 (echter Service Worker, Spielstand) | ✅ Chromium und WebKit |
+| Befund: Update-Hinweis auf dem Startbildschirm vom Titelbild verdeckt | behoben in 0.4.0 |
 
 ## Phase 02.2 – Absicherung und iPhone-Befunde
 
@@ -100,14 +147,14 @@ Legende:
 | Visuelle QA | Vorher-/Nachher-Screenshots, Collage | ✅ | `docs/screenshots/phase-02/` |
 
 ## Bekannte Einschränkungen
-- **Echte Hardware:** Nur 0.2.1-alpha wurde auf einem iPhone 12 (iOS 18.7.8) grundsätzlich bestätigt (Start, 3D, Wirtschaft, Baumenü). 0.3.0-alpha ist auf keinem echten Gerät geprüft; iPad, Mac und Android ebenfalls nicht.
-- Die Claude-Artifact-Vorschau wird nicht mehr benötigt und nicht mehr gepflegt.
-- Inhalt reicht für 5–7 Tage bis zum Vollausbau; danach gibt es keine Verwendung für das Geld (siehe `docs/BALANCING.md`).
-- Echte Bildraten auf Mobilgeräten sind unbekannt. Im Container rendert SwiftShader in Software (≈ 10 FPS); dieser Wert ist nicht aussagekräftig.
-- WebKit-Tests im Container waren in einem früheren Lauf gelegentlich instabil (Timeout beim ersten Klick auf dem iPad-Profil). Im letzten vollständigen Lauf bestanden alle 54 WebKit-Tests.
-- Firefox (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht, 3D-Tests werden übersprungen.
-- Das Three.js-Chunk ist ≈ 600 kB gross (150 kB gzip) und wird erst nach dem Startbildschirm geladen.
+- **Echte Hardware:** Nur 0.2.1-alpha wurde auf einem iPhone 12 (iOS 18.7.8) grundsätzlich bestätigt. 0.3.0 und 0.4.0 sind auf keinem echten Gerät geprüft; iPad, Mac und Android ebenfalls nicht.
+- **Langzeitmotivation:** Der Vollausbau dauert 13–17 Tage. Danach gibt es keine Verwendung für das Geld (siehe `docs/BALANCING.md`).
+- **Bildraten auf Mobilgeräten** sind unbekannt. Im Container rendert SwiftShader in Software; diese Werte sind nicht aussagekräftig.
+- **Kein geometrisches LOD.** Die Last wird über Zusammenführen, Instancing, Qualitätsstufen und dynamische Auflösung begrenzt.
+- **Firefox** (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht; 3D-Tests werden übersprungen.
+- **Update von 0.3.0 auf 0.4.0:** Wird das Update auf dem Startbildschirm angetippt, bevor der Spieler «Weiterspielen» drückt, zeigt 0.4.0 den Offline-Bericht dieser Abwesenheit nicht an. Die Gutschrift selbst ist korrekt. Ursache ist der Code von 0.3.0, der nachträglich nicht änderbar ist; ab 0.4.0 bleibt der Bericht erhalten.
+- Das Three.js-Chunk ist ≈ 600 kB gross (≈ 148 kB gzip) und wird erst nach dem Startbildschirm geladen.
 - Kein Sound (Phase 08).
 
-## Bewusst nicht enthalten (Abgrenzung Phase 03)
-Grosse neue Lifttypen, Hotels/Gastronomie, Fahrzeugflotte, Personalverwaltung, Forschung, Wetter, mehrere Regionen, umfangreicher Sound, Grafik-Überarbeitung, Monetarisierung, Multiplayer, Online-Speicher. Die Tageszeit bleibt rein optisch.
+## Bewusst nicht enthalten (Abgrenzung Phase 04)
+Personalverwaltung, Forschung, Wetter, mehrere Regionen, umfangreicher Sound, Grafik-Überarbeitung, Monetarisierung, Multiplayer, Online-Speicher. Die Tageszeit bleibt rein optisch.
