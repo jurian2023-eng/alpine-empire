@@ -3,7 +3,8 @@ import { loadSettings } from '../../src/app/settings';
 import { DAY_SECONDS, MONTH_SEASON } from '../../src/game/config/world';
 import { createInitialState } from '../../src/game/state';
 import type { GameState } from '../../src/game/types';
-import { calendarOfDay, createWorld, weatherOn, WINTER_LOOK, worldLook } from '../../src/game/world';
+import { calendarOfDay, calendarStartDay, createWorld, weatherOn, WINTER_LOOK, worldLook } from '../../src/game/world';
+import { economyOf } from '../../src/game/management';
 import { snowLineFor, type ZoneHeights } from '../../src/render/season';
 import { seasonColors } from '../../src/ui/components/WeatherPanel';
 
@@ -140,5 +141,28 @@ describe('settings: season look preference', () => {
   it('keeps «always winter» and rejects unknown values', () => {
     expect(loadSettings(store({ seasonLook: 'winter' })).seasonLook).toBe('winter');
     expect(loadSettings(store({ seasonLook: 'summer' })).seasonLook).toBe('auto');
+  });
+});
+
+describe('calendar start (Phase 06)', () => {
+  it('a new resort starts on a calm day of the main season (16–30 December)', () => {
+    for (let i = 0; i < 40; i++) {
+      const s = createInitialState(NOW + i * 7919);
+      const cal = calendarOfDay(Math.floor((s.simTime - s.world.epoch) / DAY_SECONDS));
+      expect(cal.month).toBe(0);
+      expect(cal.dayOfMonth).toBeGreaterThanOrEqual(16);
+    }
+  });
+  it('the start day is deterministic and – where possible – not a storm day', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const d = calendarStartDay(seed);
+      expect(calendarStartDay(seed)).toBe(d);
+      if (d > 15) expect(['blizzard', 'heavy_snow', 'rain', 'thunderstorm', 'fog', 'wind']).not.toContain(weatherOn(seed, d).kind);
+    }
+  });
+  it('a fresh game is lift-bound like before Phase 06 (the T-bar is the first bottleneck)', () => {
+    let lift = 0;
+    for (let i = 0; i < 40; i++) if (economyOf(createInitialState(NOW + i * 7919)).bottleneck === 'lift') lift++;
+    expect(lift).toBeGreaterThanOrEqual(36);
   });
 });

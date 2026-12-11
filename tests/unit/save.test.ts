@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyUpgrades, createInitialState, SAVE_VERSION } from '../../src/game/state';
-import { effectiveSnow } from '../../src/game/world';
+import { calendarStartDay, dayIndex, effectiveSnow } from '../../src/game/world';
 import { purchaseUpgrade } from '../../src/game/upgrades';
 import { MemoryStorage } from '../../src/game/save/storage';
 import {
@@ -175,8 +175,8 @@ describe('Phase 01 save compatibility (v1 → v3)', () => {
     expect(parsed.migratedFrom).toBe(1);
     const s = parsed.state;
     expect(s.version).toBe(6);
-    // Phase 06: the calendar starts on 1 December at the resort's simTime, summer and safety unbuilt.
-    expect(s.world.epoch).toBe(phase01State.simTime);
+    // Phase 06: the calendar starts on the first calm day from 16 December, summer and safety unbuilt.
+    expect(dayIndex(s.world, phase01State.simTime)).toBe(calendarStartDay(s.world.seed));
     expect(s.world.events.planned).toEqual([]);
     expect(s.upgrades.hiking_trails + s.upgrades.weather_station).toBe(0);
     // Phase 05: no additional staff, no managers, autopilot off.

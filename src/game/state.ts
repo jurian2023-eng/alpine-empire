@@ -2,7 +2,8 @@ import { BALANCE } from './config/balance';
 import { cloneHistory, emptyHistory } from './history';
 import { cloneManagement, emptyManagement } from './management';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
-import { cloneWorld, createWorld, effectiveSnow, seedFrom } from './world';
+import { DAY_SECONDS } from './config/world';
+import { calendarStartDay, cloneWorld, createWorld, effectiveSnow, seedFrom } from './world';
 
 /** Save schema version – see save/migrations.ts for the history. */
 export const SAVE_VERSION = 6;
@@ -14,8 +15,10 @@ export function emptyUpgrades(): UpgradeLevels {
 }
 
 export function createInitialState(now: number): GameState {
-  // Phase 06: a new resort starts on 1 December of year 1 with its own weather seed.
-  const world = createWorld(seedFrom(now), 0);
+  // Phase 06: a new resort starts in the main season of year 1 (first calm day
+  // from 16 December) with its own weather seed.
+  const seed = seedFrom(now);
+  const world = createWorld(seed, -calendarStartDay(seed) * DAY_SECONDS);
   return {
     version: SAVE_VERSION,
     createdAt: now,

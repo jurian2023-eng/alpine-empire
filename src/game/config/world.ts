@@ -21,6 +21,13 @@ export const DAYS_PER_MONTH = 30;
 /** One game day in simulated seconds (2 h 48 min at the default year). */
 export const DAY_SECONDS = YEAR_SECONDS / DAYS_PER_YEAR;
 
+/**
+ * Calendar start of a new resort and of saves from 0.5.0 and older: the first
+ * calm day (ski demand factor ≥ CALENDAR_START.minSki) from 16 December on, so
+ * the first minutes play like before Phase 06 (main season, no storm).
+ */
+export const CALENDAR_START = { fromDay: 15, toDay: 29, minSki: 0.97 } as const;
+
 /** The game year starts on 1 December (start of the ski season). */
 export const MONTHS = ['Dezember', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November'] as const;
 export const MONTHS_SHORT = ['Dez', 'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov'] as const;

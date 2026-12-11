@@ -9,6 +9,7 @@
  * exactly to that day, online and offline alike.
  */
 import {
+  CALENDAR_START,
   COLD_ENERGY,
   DAY_SECONDS,
   DAYS_PER_MONTH,
@@ -108,6 +109,15 @@ export function nextDayIn(world: WorldState, simTime: number): number {
   const rel = simTime - world.epoch;
   const next = (Math.floor(rel / DAY_SECONDS + 1e-9) + 1) * DAY_SECONDS;
   return Math.max(1e-6, next - rel);
+}
+
+/**
+ * Game day a new calendar starts on: the first calm day of the main season
+ * (deterministic from the seed). Used for new games and for saves without a world.
+ */
+export function calendarStartDay(seed: number): number {
+  for (let d = CALENDAR_START.fromDay; d <= CALENDAR_START.toDay; d++) if (WEATHER_KINDS[weatherOn(seed, d).kind].ski >= CALENDAR_START.minSki) return d;
+  return CALENDAR_START.fromDay;
 }
 
 /** Interest of a month table, interpolated between month centres. */

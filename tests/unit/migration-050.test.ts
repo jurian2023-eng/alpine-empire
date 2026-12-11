@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AUTOPILOT_PERMISSION_IDS } from '../../src/game/config/staff';
-import { SNOW } from '../../src/game/config/world';
+import { DAY_SECONDS, SNOW } from '../../src/game/config/world';
 import { economyOf } from '../../src/game/management';
 import { computeOfflineProgress } from '../../src/game/offline';
 import { loadGame, parseSave, SAVE_KEYS, saveGame, serializeSave } from '../../src/game/save/saveSystem';
 import { MemoryStorage } from '../../src/game/save/storage';
 import { SAVE_VERSION } from '../../src/game/state';
 import type { UpgradeId } from '../../src/game/types';
-import { calendarAt, effectiveSnow, seedFrom } from '../../src/game/world';
+import { calendarAt, calendarStartDay, effectiveSnow, seedFrom } from '../../src/game/world';
 
 /**
  * Real saves written by the published 0.5.0-alpha (live site, Chromium,
@@ -81,12 +81,14 @@ describe('migration of real 0.5.0-alpha saves (v5 → v6)', () => {
         for (const p of ['summer_offers', 'safety', 'events'] as const) expect(s.management.autopilot.permissions[p], p).toBe(false);
       });
 
-      it('starts the calendar on 1 December with the stored snow and no events', () => {
+      it('starts the calendar on a calm December day of the main season with the stored snow and no events', () => {
         const s = load().state;
-        expect(s.world.epoch).toBe(s.simTime);
         expect(s.world.seed).toBe(seedFrom(original.state.createdAt));
+        const start = calendarStartDay(s.world.seed);
+        expect(s.world.epoch).toBeCloseTo(s.simTime - start * DAY_SECONDS, 6);
         const cal = calendarAt(s.world, s.simTime);
-        expect(cal.day).toBe(0);
+        expect(cal.day).toBe(start);
+        expect(cal.dayOfMonth).toBeGreaterThanOrEqual(16);
         expect(cal.month).toBe(0);
         expect(cal.season).toBe('winter');
         // the zones are spread like a new resort, scaled to the stored depth
@@ -113,7 +115,7 @@ describe('migration of real 0.5.0-alpha saves (v5 → v6)', () => {
         expect(a.anomaly).toBe('none');
         expect(b.state).toEqual(a.state);
         expect(a.state.money).toBeGreaterThan(s.money);
-        expect(a.report.world.fromDay).toBe(0);
+        expect(a.report.world.fromDay).toBe(calendarStartDay(a.state.world.seed));
         expect(a.report.world.toDay).toBeGreaterThanOrEqual(2);
         expect(Object.values(a.report.world.weather).reduce((x, y) => x + y, 0)).toBe(a.report.world.toDay - a.report.world.fromDay + 1);
       });

@@ -35,8 +35,8 @@ import {
 } from '../config/staff';
 import type { ManagementLogEntry, ManagementState, TrainingProject } from '../types';
 import type { KeyValueStorage } from './storage';
-import { EVENT_IDS, EVENTS, MAX_EVENTS, SNOW, type EventId } from '../config/world';
-import { createWorld, dayIndex, effectiveSnow, seedFrom } from '../world';
+import { DAY_SECONDS, EVENT_IDS, EVENTS, MAX_EVENTS, SNOW, type EventId } from '../config/world';
+import { calendarStartDay, createWorld, dayIndex, effectiveSnow, seedFrom } from '../world';
 import type { PlannedEvent, WorldState } from '../types';
 
 export const SAVE_KEYS = {
@@ -258,7 +258,8 @@ export function normalizeManagement(raw: unknown, simTime: number): ManagementSt
 export function normalizeWorld(raw: unknown, simTime: number, createdAt: number, snowDepth: number): WorldState {
   const r = obj(raw);
   const seed = typeof r.seed === 'number' && Number.isInteger(r.seed) && r.seed >= 0 && r.seed <= 0xffffffff ? r.seed : seedFrom(createdAt);
-  const world = createWorld(seed, num(r.epoch, simTime, simTime - 1e10, simTime));
+  // saves without a calendar (0.5.0 and older) start like a new game: first calm day from 16 December
+  const world = createWorld(seed, num(r.epoch, simTime - calendarStartDay(seed) * DAY_SECONDS, simTime - 1e10, simTime));
   // Zones from the save (each clamped; a broken zone falls back to the
   // spread of the stored depth), or – without a world – from the stored depth.
   const scale = snowDepth / effectiveSnow(SNOW.start);
