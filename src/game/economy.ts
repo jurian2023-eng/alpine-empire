@@ -20,6 +20,13 @@ import {
   type UpgradeLevels,
 } from './types';
 
+/** Lookup tables for the hot simulation path (config is constant). */
+const BUILDING_BY_ID = new Map(BUILDINGS.map((b) => [b.id, b]));
+const LIFT_BY_ID = new Map(LIFTS.map((l) => [l.id, l]));
+const BUILDING_INDEX = new Map(BUILDINGS.map((b, i) => [b.id, i]));
+const SEG_CAR_SHARE = SEGMENT_IDS.map((id) => SEGMENTS[id].carShare);
+const SEG_WAIT_SENSITIVITY = SEGMENT_IDS.map((id) => SEGMENTS[id].waitSensitivity);
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 export const NO_MODIFIERS: EconomyModifiers = Object.freeze({ demand: 1, liftCapacity: 1, satisfaction: 0, costs: 1 });
@@ -214,7 +221,8 @@ export function priceDemandEffect(factor: number, elasticity: number): number {
 export function waitMinutes(load: number): number {
   const w = BALANCE.wait;
   const excess = Math.max(0, load - w.knee);
-  return Math.min(w.maxMinutes, w.minMinutes + w.scale * Math.pow(excess, w.exponent));
+  // pow(0, e) = 0 for e > 0: skip the expensive call when there is no excess.
+  return Math.min(w.maxMinutes, w.minMinutes + w.scale * (excess > 0 ? Math.pow(excess, w.exponent) : 0));
 }
 
 function waitDeterrence(wait: number, sensitivity: number): number {
@@ -296,13 +304,13 @@ function buildingUsage(
   const demandOf = (useOf: Record<(typeof SEGMENT_IDS)[number], number>) =>
     visitorsBy.reduce((s, v, k) => s + v * useOf[SEGMENT_IDS[k]], 0);
   const capOf = (id: BuildingEconomy['id']) => {
-    const def = BUILDINGS.find((b) => b.id === id)!;
+    const def = BUILDING_BY_ID.get(id)!;
     const level = u[def.upgrade];
     return level > 0 ? def.capacity + def.perLevel * (level - 1) : 0;
   };
   const result: BuildingEconomy[] = [];
   const push = (id: BuildingEconomy['id'], demand: number) => {
-    const def = BUILDINGS.find((b) => b.id === id)!;
+    const def = BUILDING_BY_ID.get(id)!;
     const level = u[def.upgrade];
     const capacity = capOf(id);
     const served = Math.min(demand, capacity);
@@ -320,16 +328,100 @@ function buildingUsage(
   push('restaurant', valley + mountainLeft * MEAL_SPILL.mountainToValley);
 
   // lodging: hotel first, then the guesthouse
-  const overnight = demandOf(BUILDINGS.find((b) => b.id === 'hotel')!.use);
+  const overnight = demandOf(BUILDING_BY_ID.get('hotel')!.use);
   const hotelLeft = push('hotel', overnight);
   const guesthouseDemand = u.hotel > 0 ? hotelLeft : overnight;
   push('guesthouse', guesthouseDemand);
 
   // services
   for (const id of ['rental', 'ski_school', 'souvenir_shop'] as const) {
-    push(id, demandOf(BUILDINGS.find((b) => b.id === id)!.use));
+    push(id, demandOf(BUILDING_BY_ID.get(id)!.use));
   }
   return result;
+}
+
+function fixedCosts(u: UpgradeLevels): LevelStatics['fixed'] {
+  const c = BALANCE.costs;
+  const tech = technicalCostFactor(u);
+  return {
+    staff: c.staffBase + c.staffPerLevel * staffedLevels(u),
+    energy:
+      (c.liftEnergyBase +
+        UPGRADES.lift_capacity.upkeepPerLevel * u.lift_capacity +
+        UPGRADES.chairlift.upkeepPerLevel * u.chairlift +
+        upkeepOf(u, NEW_LIFT_IDS)) *
+      tech,
+    maintenance:
+      (c.maintenanceBase +
+        UPGRADES.ticket_office.upkeepPerLevel * u.ticket_office +
+        UPGRADES.kiosk.upkeepPerLevel * u.kiosk +
+        UPGRADES.parking.upkeepPerLevel * u.parking +
+        UPGRADES.blue_piste.upkeepPerLevel * u.blue_piste +
+        upkeepOf(u, NEW_PISTE_IDS)) *
+      tech,
+    buildings: upkeepOf(u, BUILDING_IDS),
+    vehicles: upkeepOf(u, VEHICLE_IDS),
+  };
+}
+
+/** Everything in the economy that depends only on the built levels. */
+interface LevelStatics {
+  lifts: LiftCapacity[];
+  parking: number;
+  pistesCap: number;
+  grooming: GroomingEconomy;
+  fleet: FleetEconomy;
+  network: number[];
+  comfortNew: number;
+  varietyNew: number;
+  pisteList: PisteEconomy[];
+  refPrice: number;
+  /** Fixed cost parts per hour (before modifiers), same formulas as before. */
+  fixed: { staff: number; energy: number; maintenance: number; buildings: number; vehicles: number };
+}
+
+/**
+ * One-entry cache keyed on the level values (not the object: states are
+ * mutated in place during a simulation run). Levels change rarely, while the
+ * simulation evaluates the economy every simulated second – so this keeps
+ * long offline calculations fast. Callers get fresh copies of mutable parts.
+ */
+let staticsKey: Float64Array | null = null;
+let staticsValue: LevelStatics | null = null;
+
+function levelStatics(u: UpgradeLevels): LevelStatics {
+  if (staticsKey && staticsValue) {
+    let same = true;
+    for (let i = 0; i < UPGRADE_IDS.length; i++) {
+      if (staticsKey[i] !== u[UPGRADE_IDS[i]]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return staticsValue;
+  }
+  let comfortNew = 0;
+  for (const def of LIFTS) if (def.upgrade && connectedLift(u, def.upgrade)) comfortNew += def.comfort;
+  let varietyNew = 0;
+  for (const def of PISTES) varietyNew += def.varietyPerLevel * u[def.upgrade];
+  const value: LevelStatics = {
+    lifts: liftCapacities(u),
+    parking: parkingCapacity(u),
+    pistesCap: pisteCapacity(u),
+    grooming: groomingOf(u),
+    fleet: fleetOf(u),
+    network: SEGMENT_IDS.map((id) => networkAttraction(u, id)),
+    comfortNew,
+    varietyNew,
+    pisteList: pisteList(u),
+    refPrice: referencePrice(u),
+    fixed: fixedCosts(u),
+  };
+  const key = new Float64Array(UPGRADE_IDS.length);
+  for (let i = 0; i < UPGRADE_IDS.length; i++) key[i] = u[UPGRADE_IDS[i]];
+  staticsKey = key;
+  staticsValue = value;
+  return value;
 }
 
 export type EconomyInput = Pick<GameState, 'upgrades' | 'reputation' | 'snowDepth' | 'simTime'> & {
@@ -352,12 +444,13 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const sat = BALANCE.satisfaction;
   const factor = clampPriceFactor(state.pricing?.ticketFactor ?? BALANCE.pricing.defaultFactor);
 
-  const lifts = liftCapacities(u);
+  const st = levelStatics(u);
+  const lifts = st.lifts.map((l) => ({ ...l }));
   const lift = lifts.reduce((sum, l) => sum + l.capacity, 0) * mods.liftCapacity;
-  const parking = parkingCapacity(u);
-  const pistesCap = pisteCapacity(u);
-  const grooming = groomingOf(u);
-  const fleet = fleetOf(u);
+  const parking = st.parking;
+  const pistesCap = st.pistesCap;
+  const grooming = { ...st.grooming };
+  const fleet = { ...st.fleet };
 
   const quality = snowQuality(state.snowDepth);
   const reputationFactor =
@@ -365,10 +458,10 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const chair = u.chairlift > 0 ? 1 : 0;
 
   // 1) potential demand per group (no waiting yet)
-  const potential = SEGMENT_IDS.map((id) => {
+  const potential = SEGMENT_IDS.map((id, k) => {
     const seg = SEGMENTS[id];
     const attraction =
-      seg.baseAttraction + seg.chairliftAttraction * chair + seg.bluePisteAttraction * u.blue_piste + networkAttraction(u, id);
+      seg.baseAttraction + seg.chairliftAttraction * chair + seg.bluePisteAttraction * u.blue_piste + st.network[k];
     const marketing = 1 + UPGRADES.marketing.effectPerLevel * u.marketing * seg.marketingReach;
     const snow = 1 - seg.snowSensitivity * (1 - quality);
     const price = priceDemandEffect(factor, seg.elasticity);
@@ -382,19 +475,25 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const potentialDemand = potential.reduce((s, p) => s + p.demand, 0);
 
   // 2) waiting time ⇄ demand (damped fixed point, deterministic)
+  // Same arithmetic as a map/reduce per iteration, but on two reused arrays.
+  const nSeg = potential.length;
   let wait = waitMinutes(potentialDemand / Math.max(1, lift));
-  let demands = potential.map((p) => p.demand);
-  let arrivalsBy = demands;
+  const demands: number[] = potential.map((p) => p.demand);
+  const arrivalsBy: number[] = demands.slice();
   let parkingFactor = 1;
   for (let i = 0; i < 8; i++) {
-    demands = potential.map((p) => p.demand * waitDeterrence(wait, SEGMENTS[p.id].waitSensitivity));
-    const carDemand = demands.reduce((s, d, k) => s + d * SEGMENTS[SEGMENT_IDS[k]].carShare, 0);
+    let carDemand = 0;
+    for (let k = 0; k < nSeg; k++) {
+      demands[k] = potential[k].demand * waitDeterrence(wait, SEG_WAIT_SENSITIVITY[k]);
+      carDemand += demands[k] * SEG_CAR_SHARE[k];
+    }
     parkingFactor = carDemand > parking ? parking / carDemand : 1;
-    arrivalsBy = demands.map((d, k) => {
-      const car = SEGMENTS[SEGMENT_IDS[k]].carShare;
-      return d * (1 - car + car * parkingFactor);
-    });
-    const arrivals = arrivalsBy.reduce((s, a) => s + a, 0);
+    let arrivals = 0;
+    for (let k = 0; k < nSeg; k++) {
+      const car = SEG_CAR_SHARE[k];
+      arrivalsBy[k] = demands[k] * (1 - car + car * parkingFactor);
+      arrivals += arrivalsBy[k];
+    }
     const next = waitMinutes(arrivals / Math.max(1, lift));
     if (Math.abs(next - wait) < 1e-4) {
       wait = next;
@@ -460,18 +559,18 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     const sideCap = l.id === 'tbar' ? tbarCap : mountainCap;
     l.usage = sideCap > 0 ? side * (l.capacity / sideCap) : 0;
     const share = visitorsPerHour > 0 ? l.usage / visitorsPerHour : 0;
-    const def = LIFTS.find((x) => x.id === l.id);
+    const def = LIFT_BY_ID.get(l.id);
     if (l.id === 'chairlift' || def?.mountain) mountainShare += share;
     if (def?.summit) summitShare += share;
   }
 
   // Buildings: guests use them once per visit, limited by capacity.
   const buildings = buildingUsage(u, visitorsBy, mountainShare, summitShare);
-  const coverageOf = new Map(buildings.map((b) => [b.id, b.demand > 0 ? b.served / b.demand : 0]));
-  let comfortNew = 0;
-  for (const def of LIFTS) if (def.upgrade && connectedLift(u, def.upgrade)) comfortNew += def.comfort;
-  let varietyNew = 0;
-  for (const def of PISTES) varietyNew += def.varietyPerLevel * u[def.upgrade];
+  // Coverage per building, aligned with BUILDINGS (undefined = not built).
+  const coverage: (number | undefined)[] = new Array(BUILDINGS.length).fill(undefined);
+  for (const b of buildings) coverage[BUILDING_INDEX.get(b.id)!] = b.demand > 0 ? b.served / b.demand : 0;
+  const comfortNew = st.comfortNew;
+  const varietyNew = st.varietyNew;
   const patrol = Math.min(0.04, FLEET.snowmobileSatisfaction * u.snowmobile);
 
   const segments: SegmentEconomy[] = SEGMENT_IDS.map((id, k) => {
@@ -479,9 +578,9 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     const priceMood =
       factor > 1 ? -(factor - 1) * pr.satisfactionPenalty * seg.priceSensitivity : (1 - factor) * pr.satisfactionBonus;
     let services = 0;
-    for (const def of BUILDINGS) {
-      const cov = coverageOf.get(def.id);
-      if (cov !== undefined) services += def.satisfaction * cov * Math.min(1, def.use[id] * 4);
+    for (let j = 0; j < BUILDINGS.length; j++) {
+      const cov = coverage[j];
+      if (cov !== undefined) services += BUILDINGS[j].satisfaction * cov * Math.min(1, BUILDINGS[j].use[id] * 4);
     }
     const satisfaction = softCap(
       sat.base +
@@ -528,7 +627,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const byRevenue = { gastronomy: 0, lodging: 0, services: 0 };
   let buildingGoods = 0;
   for (const b of buildings) {
-    const def = BUILDINGS.find((x) => x.id === b.id)!;
+    const def = BUILDING_BY_ID.get(b.id)!;
     b.revenuePerHour = b.served * def.price * (def.spendScaled ? spendFactor : 1);
     byRevenue[def.revenue] += b.revenuePerHour;
     buildingGoods += b.revenuePerHour * def.goodsShare;
@@ -552,43 +651,23 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     perHour: (fixed + variable) * m,
     variablePerHour: variable * m,
   });
-  const tech = technicalCostFactor(u);
+  const fx = st.fixed;
   const costs: CostItem[] = [
-    item('staff', 'Personal', c.staffBase + c.staffPerLevel * staffedLevels(u), c.staffPerGuest * visitorsPerHour),
-    item(
-      'energy',
-      'Strom Lifte',
-      (c.liftEnergyBase +
-        UPGRADES.lift_capacity.upkeepPerLevel * u.lift_capacity +
-        UPGRADES.chairlift.upkeepPerLevel * u.chairlift +
-        upkeepOf(u, NEW_LIFT_IDS)) *
-        tech,
-      c.energyPerGuest * visitorsPerHour,
-    ),
-    item(
-      'maintenance',
-      'Wartung & Unterhalt',
-      (c.maintenanceBase +
-        UPGRADES.ticket_office.upkeepPerLevel * u.ticket_office +
-        UPGRADES.kiosk.upkeepPerLevel * u.kiosk +
-        UPGRADES.parking.upkeepPerLevel * u.parking +
-        UPGRADES.blue_piste.upkeepPerLevel * u.blue_piste +
-        upkeepOf(u, NEW_PISTE_IDS)) *
-        tech,
-      0,
-    ),
+    item('staff', 'Personal', fx.staff, c.staffPerGuest * visitorsPerHour),
+    item('energy', 'Strom Lifte', fx.energy, c.energyPerGuest * visitorsPerHour),
+    item('maintenance', 'Wartung & Unterhalt', fx.maintenance, 0),
     item('snowmaking', 'Beschneiung', UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking, 0),
     item('grooming', 'Pistenpräparation', UPGRADES.piste_grooming.upkeepPerLevel * u.piste_grooming, 0),
     item('marketing', 'Marketing', UPGRADES.marketing.upkeepPerLevel * u.marketing, 0),
     item('goods', 'Warenaufwand', 0, kioskRevenue * c.goodsShare + buildingGoods),
-    item('buildings', 'Betrieb Gebäude', upkeepOf(u, BUILDING_IDS), 0),
-    item('vehicles', 'Fuhrpark', upkeepOf(u, VEHICLE_IDS), 0),
+    item('buildings', 'Betrieb Gebäude', fx.buildings, 0),
+    item('vehicles', 'Fuhrpark', fx.vehicles, 0),
   ];
   const costsPerHour = costs.reduce((sum, x) => sum + x.perHour, 0);
   const variableCostsPerHour = costs.reduce((sum, x) => sum + x.variablePerHour, 0);
 
   const kioskSpend = visitorsPerHour > 0 ? kioskRevenue / visitorsPerHour : kioskBase;
-  const pisteListResult = pisteList(u);
+  const pisteListResult = st.pisteList.map((x) => ({ ...x }));
   const stay = segments.reduce((s, x, k) => s + x.visitors * SEGMENTS[SEGMENT_IDS[k]].stayHours, 0);
 
   return {
@@ -617,7 +696,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     liftLoad: lift > 0 ? arrivals / lift : 0,
     waitMinutes: wait,
     bottleneck,
-    referencePrice: referencePrice(u),
+    referencePrice: st.refPrice,
     priceFactor: factor,
     ticketPrice: price,
     kioskSpend,
