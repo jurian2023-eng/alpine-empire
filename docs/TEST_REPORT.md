@@ -19,7 +19,7 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Migration 0.2.1 / 0.3.0 | `migration-021.test.ts`, `migration-030.test.ts` | ✅ mit echten Live-Spielständen |
 | Offline-Benchmark | `npm run bench:offline` | ✅ Median ≈ 215 ms für 24 Std. (vorher ≈ 400 ms warm, ≈ 560 ms im Unit-Test) |
 | Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ 123 bestanden, 6 übersprungen (Live-Tests ohne `LIVE_URL`), 0 fehlgeschlagen, 10,8 Min. |
-| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ⏳ Lauf auf dem finalen Build läuft (vorheriger Build 3f6a30d7c4: 117 bestanden, 12 übersprungen, 0 fehlgeschlagen) |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ 117 bestanden, 12 übersprungen, 0 fehlgeschlagen, 9,2 Min. |
 | Update-Pfade mit echtem Service Worker | Skripte, siehe P4.6 | ✅ 4 / 4 Pfade auf dem finalen Build (Chromium und WebKit) |
 | GitHub-CI | Push | ⏳ 592684a und 5d01da5: Typecheck, Unit-Tests (inkl. 500-ms-Grenze) und Build ✅, Browser-Tests laufen |
 
@@ -116,7 +116,10 @@ Im Container lag der Test bei 551–568 ms (5 Läufe).
 ## P4.5 Browser-Tests im Detail
 
 - **Chromium (desktop, iphone, ipad), finaler Build 202c3749e7:** 123 bestanden, 6 übersprungen, 0 fehlgeschlagen. Übersprungen sind nur die Live-Tests (`live.spec.ts`), die eine `LIVE_URL` brauchen.
-- **WebKit (iPhone, iPad) und Firefox:** Lauf auf dem finalen Build läuft noch.
+- **WebKit (iPhone, iPad) und Firefox, finaler Build:** 117 bestanden, 12 übersprungen, 0 fehlgeschlagen. Übersprungen:
+  - 6 Live-Tests ohne `LIVE_URL`, je 2 pro Projekt;
+  - Firefox: 4 Tests, weil Playwright-Firefox headless kein WebGL 2 bietet (3D-Welt, Grafikqualität, Kameraansichten, «Immer Tag»; die 2D-Ansicht wird dort in den übrigen Tests geprüft);
+  - Firefox: 2 Tests, weil Playwright-Firefox keine Service Worker unterstützt (Offline-Start, Update-Angebot).
 
 ## P4.6 Update-Pfade mit echtem Service Worker
 
@@ -184,7 +187,7 @@ Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 k
   - Baumenü und Projekte (Desktop), iPhone (Welt, Baumenü, aufgeklappt, Ziele), iPad quer (Welt, Fuhrpark)
 - Alle Seiten liefen ohne Konsolenfehler.
 - Zusätzlich UI-Prüfungen in 2D bei 320 px (iPhone SE), 390 px, Querformat-Handy, iPad quer und Desktop: keine abgeschnittenen Elemente.
-- **Flackern:** Bei einem früheren Lauf zeigten 2 von 18 Bildern nur den Himmel. Die Ursache war der Auflösungsschritt nach dem Zeichnen. Nach der Korrektur zeigten zwei vollständige Läufe in 18 von 18 Bildern (Wiederholung auf dem finalen Build steht noch aus) die Welt.
+- **Flackern:** Bei einem früheren Lauf zeigten 2 von 18 Bildern nur den Himmel. Die Ursache war der Auflösungsschritt nach dem Zeichnen. Nach der Korrektur zeigten zwei vollständige Läufe in 18 von 18 Bildern die Welt; die Wiederholung auf dem finalen Build 202c3749e7 ebenfalls 18 von 18 (automatische Prüfung auf leere Weltbereiche: 0 verdächtig, Stichproben von Auge geprüft).
 
 ## P4.9 Nicht durchgeführt / Einschränkungen
 
