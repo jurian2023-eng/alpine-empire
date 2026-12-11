@@ -29,6 +29,7 @@ import {
   cloneManagement,
   departmentManager,
   forecastModifiers,
+  probeModifiers,
   halfStaff,
   hireCost,
   hireStaff,
@@ -226,7 +227,7 @@ function afterOf(state: GameState, c: Candidate, levels: UpgradeLevels, mods: Ec
   if (c.kind === 'hire') m.staff[c.id] += c.count;
   else if (c.training === 'program') m.programs[c.id as ProgramId] = c.toLevel;
   else m.managers[c.id as ManagerId] = c.toLevel;
-  return { levels, mods: forecastModifiers({ upgrades: state.upgrades, management: m }) };
+  return { levels, mods: probeModifiers(state.upgrades, m) };
 }
 
 /** Total price of a candidate (a lift with its piste counts both). */
@@ -309,6 +310,73 @@ function adopt(state: GameState, next: GameState): void {
   Object.assign(state, next);
 }
 
+// The forecasts of a decision depend only on the planned and built levels,
+// the management's lasting structure, the price and the strategy, never on
+// money or time. Decisions every few minutes that find the resort unchanged
+// (nothing affordable, nothing worth it) reuse them: the same numbers, no
+// second computation. One entry; any change of the key starts a new memo.
+interface MemoEntry {
+  quick: number;
+  after: { levels: UpgradeLevels; mods: EconomyModifiers };
+  judged?: { result: Scored | null };
+}
+interface DecisionMemo {
+  key: string;
+  before: Economy;
+  quickBefore: Economy;
+  entries: Map<string, MemoEntry>;
+}
+let memoCache: DecisionMemo | null = null;
+
+function memoKey(state: GameState, levels: UpgradeLevels, strategy: AutopilotStrategyId): string {
+  const m = state.management;
+  let key = strategy + '|' + state.pricing.ticketFactor + '|' + m.maintenance.plan + '|';
+  for (const id of UPGRADE_ORDER) key += levels[id] + ',' + state.upgrades[id] + ',';
+  for (const id of STAFF_GROUP_IDS) key += m.staff[id] + ',';
+  for (const id of MANAGER_IDS) key += m.managers[id] + ',';
+  for (const id of PROGRAM_IDS) key += m.programs[id] + ',';
+  return key;
+}
+
+function decisionMemo(state: GameState, levels: UpgradeLevels, strategy: AutopilotStrategyId): DecisionMemo {
+  const key = memoKey(state, levels, strategy);
+  if (memoCache && memoCache.key === key) return memoCache;
+  const mods = forecastModifiers(state);
+  const factor = state.pricing.ticketFactor;
+  const before = steadyFor(levels, factor, mods);
+  memoCache = { key, before, quickBefore: estimateAt(levels, factor, before.reputationTarget, mods), entries: new Map() };
+  return memoCache;
+}
+
+function candidateKey(c: Candidate): string {
+  switch (c.kind) {
+    case 'upgrade':
+      return 'u' + c.id + '|' + (c.partner ?? '') + '|' + c.cost;
+    case 'hire':
+      return 'h' + c.id + '|' + c.count + '|' + c.cost;
+    case 'training':
+      return 't' + c.training + c.id + '|' + c.toLevel + '|' + c.cost;
+  }
+}
+
+function memoEntry(memo: DecisionMemo, state: GameState, c: Candidate, levels: UpgradeLevels, factor: number, strategy: AutopilotStrategyId): MemoEntry {
+  const key = candidateKey(c);
+  let entry = memo.entries.get(key);
+  if (!entry) {
+    const after = afterOf(state, c, levels, forecastModifiers(state));
+    const gain = effectiveGain(strategy, memo.quickBefore, estimateAt(after.levels, factor, memo.before.reputationTarget, after.mods), c, levels);
+    entry = { quick: gain / totalCost(c), after };
+    memo.entries.set(key, entry);
+  }
+  return entry;
+}
+
+function judged(memo: DecisionMemo, entry: MemoEntry, c: Candidate, levels: UpgradeLevels, factor: number, strategy: AutopilotStrategyId): Scored | null {
+  if (!entry.judged) entry.judged = { result: judge(strategy, memo.before, steadyFor(entry.after.levels, factor, entry.after.mods), c, levels) };
+  const r = entry.judged.result;
+  return r && { ...r, candidate: c };
+}
+
 /** One investment decision (mutable). Returns the log entry or null. */
 export function decideInvestment(state: GameState, report: ManagementReport | null, offline: boolean): ManagementLogEntry | null {
   const b = autopilotBudget(state);
@@ -318,24 +386,20 @@ export function decideInvestment(state: GameState, report: ManagementReport | nu
 
   const strategy = state.management.autopilot.strategy;
   const levels = plannedLevels(state);
-  const mods = forecastModifiers(state);
   const factor = state.pricing.ticketFactor;
-  const before = steadyFor(levels, factor, mods);
+  const memo = decisionMemo(state, levels, strategy);
   // Stage 1: rank every candidate with a quick estimate at the long-term
   // reputation. Stage 2: check the most promising ones with the full forecast.
-  const rep = before.reputationTarget;
-  const quickBefore = estimateAt(levels, factor, rep, mods);
   const ranked = list
     .map((c, i) => {
-      const after = afterOf(state, c, levels, mods);
-      const gain = effectiveGain(strategy, quickBefore, estimateAt(after.levels, factor, rep, after.mods), c, levels);
-      return { c, i, after, score: gain / totalCost(c) };
+      const entry = memoEntry(memo, state, c, levels, factor, strategy);
+      return { c, i, entry, score: entry.quick };
     })
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score || a.i - b.i);
   let best: Scored | null = null;
   for (const r of ranked.slice(0, AUTOPILOT.fullChecks)) {
-    const scored = judge(strategy, before, steadyFor(r.after.levels, factor, r.after.mods), r.c, levels);
+    const scored = judged(memo, r.entry, r.c, levels, factor, strategy);
     if (scored && (!best || scored.score > best.score + 1e-12)) best = scored;
   }
   if (!best) return null;
@@ -416,8 +480,7 @@ export function targetPlan(state: GameState, strategy: AutopilotStrategyId): { p
     if (strategy === 'satisfaction' && plan === 'basic') continue;
     const m = cloneManagement(state.management);
     m.maintenance.plan = plan;
-    const probe = { upgrades: levels, management: m };
-    const mods = forecastModifiers(probe);
+    const mods = probeModifiers(levels, m);
     // Long-term condition of the plan → lift availability.
     const reliability = reliabilityFactor(MAINTENANCE.plans[plan].target);
     const eco = steadyFor(levels, factor, { ...mods, liftCapacity: mods.liftCapacity * reliability });

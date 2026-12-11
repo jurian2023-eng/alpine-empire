@@ -320,6 +320,16 @@ export function forecastModifiers(state: Pick<GameState, 'upgrades' | 'managemen
   return cachedStatic(state.upgrades, m).mods;
 }
 
+/**
+ * forecastModifiers for a hypothetical management (a probe copy): the same
+ * values, but computed without replacing the one-entry cache that the
+ * running simulation evaluates every second.
+ */
+export function probeModifiers(upgrades: UpgradeLevels, m: ManagementState): EconomyModifiers {
+  if (isDefault(m)) return NO_MODIFIERS;
+  return buildModifiers(upgrades, m).mods;
+}
+
 /** Current economy of a state including staff, managers, training and maintenance. */
 export function economyOf(state: Pick<GameState, 'upgrades' | 'management' | 'reputation' | 'snowDepth' | 'simTime' | 'pricing'>): Economy {
   return computeEconomy(state, economyModifiers(state));
@@ -573,4 +583,20 @@ export function progressTraining(state: GameState, dt: number, report: Managemen
   }
   m.training = keep;
   return completed;
+}
+
+/**
+ * People per visible role for the 3D view (basic staffing + additional
+ * staff). Construction crews show up on running projects at least.
+ */
+export function staffByRole(state: Pick<GameState, 'upgrades' | 'management' | 'construction'>): Record<'lift' | 'technician' | 'service' | 'instructor' | 'construction' | 'rescue', number> {
+  const n = (id: StaffGroupId) => baseStaff(state.upgrades, id) + state.management.staff[id];
+  return {
+    lift: n('lift'),
+    technician: n('ropeway_tech') + n('maintenance') + n('groomer_driver') + n('snow_master'),
+    service: n('gastro') + n('hotel'),
+    instructor: n('instructor'),
+    construction: Math.max(n('construction'), 2 * state.construction.projects.length),
+    rescue: n('rescue'),
+  };
 }

@@ -5,6 +5,9 @@
  *   level 3 (decision every 15 min, all permissions) stays within the same
  *   500 ms budget as the plain offline calculation (median of 3 runs).
  * - BENCH=1: timing statistics incl. the cold first run (`npm run bench:offline`).
+ *
+ * `npm test` runs this file alone after the others: a timing limit measured
+ * while three other test files load all cores says little about the game.
  */
 import { describe, expect, it } from 'vitest';
 import { AUTOPILOT_PERMISSION_IDS, MANAGER_IDS, type AutopilotStrategyId } from '../../src/game/config/staff';

@@ -2,7 +2,7 @@ import { BALANCE } from './config/balance';
 import { AUTOPILOT } from './config/staff';
 import { UPGRADES, UPGRADE_ORDER } from './config/upgrades';
 import { averageSnowDepth, clampPriceFactor, computeEconomy, computeSteadyEconomy, NO_MODIFIERS } from './economy';
-import { cloneManagement, forecastModifiers } from './management';
+import { cloneManagement, forecastModifiers, probeModifiers } from './management';
 import { plannedLevels } from './construction';
 import { cloneState } from './state';
 import type { Bottleneck, Economy, EconomyModifiers, GameState, UpgradeId, UpgradeLevels } from './types';
@@ -386,7 +386,7 @@ export function forecastManagement(state: Pick<GameState, 'upgrades' | 'manageme
   const before = steadyFor(levels, factor, forecastModifiers(state));
   const m = cloneManagement(state.management);
   change(m);
-  const after = steadyFor(levels, factor, forecastModifiers({ upgrades: state.upgrades, management: m }));
+  const after = steadyFor(levels, factor, probeModifiers(state.upgrades, m));
   return {
     netPerHour: after.netPerHour - before.netPerHour,
     visitorsPerHour: after.visitorsPerHour - before.visitorsPerHour,
