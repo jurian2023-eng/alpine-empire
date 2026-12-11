@@ -66,7 +66,7 @@ describe.runIf(!!process.env.LONGTERM_REPORT)('long-term report (60 days)', () =
   const players: Player[] = [];
   for (const checkIn of ['8h', 'daily', 'rare'] as const) {
     players.push(player(null, checkIn));
-    for (const strategy of ['balanced', 'growth', 'profit', 'satisfaction'] as const) players.push(player(strategy, checkIn));
+    for (const strategy of ['balanced', 'growth', 'profit', 'satisfaction', 'full_build'] as const) players.push(player(strategy, checkIn));
   }
 
   it('prints the matrix', () => {
