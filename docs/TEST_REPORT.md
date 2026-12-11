@@ -20,10 +20,10 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Bitgleichheit der Optimierung `0e90068` mit Management | 27 Szenarien (Autopilot: 3 Ausbaustände × CEO 1/3 × 4 Strategien; Wartungspläne mit abweichendem Zustand), je 30 Std. offline + 3 Std. online, vorher gegen nachher | ✅ byte-identisch |
 | Migration 0.2.1 / 0.3.0 / 0.4.0 → v5 | `migration-021/030/040.test.ts`, E2E | ✅ mit echten Live-Spielständen |
 | Offline-Benchmark inkl. Autopilot | `npm run bench:offline` | ✅ Tabellen in P5.4 |
-| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ CHROMIUM2 |
-| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ EXTRA2 |
+| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ **147 bestanden**, 6 übersprungen (Live-Tests), 0 fehlgeschlagen, 10,8 Min. (Build `28147dd1b1`) |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ **141 bestanden**, 12 übersprungen (Live-Tests; Firefox ohne WebGL 2 und Service Worker), 0 fehlgeschlagen, 9,7 Min. (Build `28147dd1b1`) |
 | Echte Update-Pfade mit Service Worker | Skripte, siehe P5.6 | ✅ 6 / 6 (0.4.0 → 0.5.0 auf zwei Builds und 0.3.0 → 0.4.0, je Chromium und WebKit) |
-| GitHub-CI | Push | CIRESULT |
+| GitHub-CI | Push | ✅ auf `0e90068` (Typecheck, 265 Unit-Tests inkl. beider Zeittests, Build, 147 Browser-Tests in 27 Min.) |
 
 ## P5.2 Neue Unit-Tests
 
@@ -101,7 +101,7 @@ Vor der Optimierung `0e90068` (gleicher Container, früherer Lauf) lagen die Med
   - Ein Zwischenstand hatte den Phase-01-Test in eine eigene Datei verschoben. Dort fehlte ihm das Aufwärmen durch die vorangehenden Tests derselben Datei; in der CI scheiterte er damit zweimal knapp (517 ms bei `89767ae`, 593 ms bei `5f43f5b`; bei `d7ec85c` und `4bede8b` bestand er). Er steht seit `0e90068` wieder unverändert an seinem Platz in `offline.test.ts`; die Datei ist identisch mit 0.4.0.
   - Die Optimierung `0e90068` senkt die Rechenzeit mit Management um rund 15 % (P5.4). In der CI lag `autopilot-perf.test.ts` vorher bei 533 ms.
   - Die Grenzen bleiben 500 ms; der Testcode ist unverändert.
-- Ergebnis: CIRESULT
+- Ergebnis: CI auf `0e90068` grün. Beide Zeittests bestanden im isolierten Durchlauf; die Browser-Tests (147 bestanden, 6 übersprungen) liefen 27 Min. Spätere Pushes enthalten nur Dokumentation.
 
 ## P5.6 Echte Update-Pfade mit Service Worker
 

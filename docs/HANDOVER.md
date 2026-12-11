@@ -3,7 +3,7 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 05 erreicht.** 0.5.0-alpha (Personal, Management & Alpine Autopilot) liegt auf dem Branch `claude/alpine-empire-phase-05`. Pull Request #PRNUM nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/PRNUM), nicht gemergt.
+**PHASE 05 erreicht.** 0.5.0-alpha (Personal, Management & Alpine Autopilot) liegt auf dem Branch `claude/alpine-empire-phase-05`. Pull Request #6 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/6), nicht gemergt.
 - **Nicht gemergt und nicht veröffentlicht.** Live ist 0.4.0-alpha (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`) unter https://jurian2023-eng.github.io/alpine-empire/.
 - Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung. Ablauf wie in Phase 04.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.4.0 → 0.5.0 (`.tmp/update-040-050.mjs` ist nicht im Repository; das Vorgehen steht im Testbericht).
 - Phase 06 erst nach Freigabe beginnen.

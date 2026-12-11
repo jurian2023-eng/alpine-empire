@@ -3,7 +3,7 @@
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
 ## [0.5.0-alpha] – 2026-12-11 – Phase 05: Personal, Automatisierung & Alpine Autopilot
-**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-05`, PR nach `main` ohne Merge. Live bleibt 0.4.0-alpha bis zur Freigabe.
+**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-05`, PR #6 nach `main` ohne Merge. Live bleibt 0.4.0-alpha bis zur Freigabe.
 
 ### Hinzugefügt
 - **Menü «Betrieb»** (6. Reiter der Navigation) mit sechs Bereichen: Personal, Abteilungen, Manager, Schulung, Autopilot, Berichte. Per Touch bedienbar, Hoch- und Querformat, auch in der 2D-Ansicht.

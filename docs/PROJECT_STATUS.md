@@ -43,7 +43,7 @@ Legende:
 | Spielstände | 0.2.1, 0.3.0, 0.4.0 → v5; keine neuen Kosten; Autopilot aus | ✅ | `migration-021/030/040.test.ts`, E2E; echter Update-Pfad 0.4.0 → 0.5.0 (Testbericht P5.6) |
 | Tests | Chromium, WebKit, Firefox, Produktions-Build, GitHub-CI | ✅ | `docs/TEST_REPORT.md` |
 | Geräte | echte Geräte | ⚠️ | nicht geprüft; eigener Abnahmepunkt des Auftraggebers |
-| Git | eigener Branch, PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR offen, nicht gemergt |
+| Git | eigener Branch, PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR #6 offen (https://github.com/jurian2023-eng/alpine-empire/pull/6), nicht gemergt; CI auf `0e90068` grün |
 
 ## Phase 04.1 – Veröffentlichung 0.4.0-alpha
 
