@@ -24,7 +24,7 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ⚠️ **158 bestanden**, 12 übersprungen, **1 fehlgeschlagen** (WebKit iPhone, Service-Worker-Update: alter Cache nach 10 s noch sichtbar). Gelegentlicher Fehler, in den Wiederholungen nicht dauerhaft nachgestellt, siehe P6.5. 11,2 Min. (Build `24180c0f8c`) |
 | Echter Update-Pfad 0.5.0 → 0.6.0 mit Service Worker | Skript, siehe P6.6 | ✅ Chromium 15 / 15, WebKit 15 / 15 Prüfungen |
 | 12 Screenshots | Skript, `docs/screenshots/phase-06/` | ✅ selbst gesichtet (P6.7) |
-| GitHub-CI | Push | ✅ auf `d2e6268` (Typecheck, Unit-Tests, Build, Browser-Tests). Der Zwischenstand `32be59e` war rot: ältere E2E-Tests erwarteten den alten Kalenderstart, behoben in `d2e6268`. Lauf auf `129fd37`: Ergebnis in PR #7 |
+| GitHub-CI | Push | ✅ auf `d2e6268` (Typecheck, Unit-Tests, Build, Browser-Tests). Der Zwischenstand `32be59e` war rot: ältere E2E-Tests erwarteten den alten Kalenderstart, behoben in `d2e6268`. ✅ auf `129fd37` (Code-Stand dieses Berichts): Typecheck, 346 Unit-Tests inkl. beider Zeittests, Build, Browser-Tests 163 bestanden + 2 «flaky» (bei der Wiederholung bestanden), 6 übersprungen, 39,6 Min. Die beiden flaky Tests (`phase04` «tapping a free plot …»: Kaufknopf nach 10 s noch gesperrt; `phase05` «hiring and dismissing …»: Einnahmen zwischen zwei Ablesungen grösser als der Lohn) waren schon in der CI von Phase 05 gelegentlich flaky (`76a5193`) und sind zeitabhängig auf dem langsamen CI-Rechner |
 
 ## P6.2 Neue und geänderte Unit-Tests
 
