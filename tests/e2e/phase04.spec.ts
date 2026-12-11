@@ -170,7 +170,7 @@ test.describe('mobile build menu', () => {
 });
 
 test.describe('saves from 0.3.0-alpha', () => {
-  test('the real localStorage save of 0.3.0-alpha loads, keeps its progress and is stored as v4', async ({ page }) => {
+  test('the real localStorage save of 0.3.0-alpha loads, keeps its progress and is stored in the current version', async ({ page }) => {
     const original = JSON.parse(LOCAL_030);
     await page.addInitScript(
       ({ key, text }) => {

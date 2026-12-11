@@ -4,7 +4,9 @@ import { useAppStore } from '../../app/store';
 import { BALANCE } from '../../game/config/balance';
 import { MILESTONES } from '../../game/config/milestones';
 import { UPGRADES } from '../../game/config/upgrades';
-import { formatCHF, formatDuration, formatNumber, formatSignedCHF } from '../../game/format';
+import { MANAGERS, PROGRAMS, type ManagerId, type ProgramId } from '../../game/config/staff';
+import { formatCHF, formatDuration, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
+import { describeLogEntry } from '../../game/managementText';
 import { Emblem, Icon } from './Icon';
 import { ConfirmDialog, Modal } from './Modal';
 
@@ -118,6 +120,7 @@ export function OfflineReportDialog() {
   const report = useAppStore((s) => s.offlineReport);
   if (!report) return null;
   const r = report.report;
+  const mg = r.management;
   return (
     <Modal labelledBy="offline-title" className="modal--report" onClose={() => gameController.dismissOfflineReport()}>
       <div className="report" data-testid="offline-report">
@@ -127,7 +130,7 @@ export function OfflineReportDialog() {
             <h2 id="offline-title" className="modal__title">Willkommen zurück!</h2>
             <p className="report__sub">
               Du warst <strong data-testid="offline-elapsed">{formatDuration(report.elapsedMs / 1000)}</strong> abwesend.
-              {report.capped ? <> Angerechnet wurden maximal {formatDuration(report.creditedSeconds)}.</> : null}
+              {report.capped ? <> Angerechnet wurden maximal {formatDuration(report.creditedSeconds).replace(/\.$/, '')}.</> : null}
             </p>
           </div>
         </div>
@@ -145,10 +148,79 @@ export function OfflineReportDialog() {
             <dd className="is-bad">−{formatCHF(r.costs)}</dd>
           </div>
           <div className="report__net">
-            <dt>Nettogewinn</dt>
+            <dt>{mg.invested > 0 ? 'Betriebsergebnis' : 'Nettogewinn'}</dt>
             <dd data-testid="offline-net">{formatSignedCHF(r.net)}</dd>
           </div>
+          {mg.invested > 0 ? (
+            <>
+              <div>
+                <dt>Investitionen Autopilot</dt>
+                <dd className="is-bad" data-testid="offline-invested">
+                  −{formatCHF(mg.invested)}
+                </dd>
+              </div>
+              <div>
+                <dt>Veränderung Guthaben</dt>
+                <dd data-testid="offline-balance">{formatSignedCHF(r.net - mg.invested)}</dd>
+              </div>
+            </>
+          ) : null}
         </dl>
+        {r.start && r.end ? (
+          <dl className="report__rows report__rows--compact" data-testid="offline-changes">
+            <Change label="Gäste / Std" from={r.start.visitorsPerHour} to={r.end.visitorsPerHour} format={(v) => formatNumber(v)} />
+            <Change label="Ruf" from={r.start.reputation} to={r.end.reputation} format={(v) => formatNumber(v)} />
+            <Change label="Zufriedenheit" from={r.start.satisfaction} to={r.end.satisfaction} format={(v) => formatPercent(v)} />
+            {r.end.extraStaff !== r.start.extraStaff ? <Change label="Zusatzpersonal" from={r.start.extraStaff} to={r.end.extraStaff} format={(v) => formatNumber(v)} /> : null}
+          </dl>
+        ) : null}
+        {mg.actionCount > 0 ? (
+          <section className="report__list" data-testid="offline-decisions">
+            <h3>Entscheidungen des Geschäftsführers ({formatNumber(mg.actionCount)})</h3>
+            <ul>
+              {mg.actions.slice(-6).reverse().map((a, i) => {
+                const d = describeLogEntry(a);
+                return (
+                  <li key={`${a.t}-${i}`}>
+                    <Icon name="check" size={14} />
+                    <span>
+                      {d.title}
+                      <span className="is-muted"> · {d.reason}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {mg.actionCount > 6 ? (
+              <button
+                className="btn btn--ghost report__more"
+                onClick={() => {
+                  gameController.dismissOfflineReport();
+                  useAppStore.setState({ managementTab: 'reports' });
+                  gameController.setPanel('management');
+                }}
+                data-testid="offline-all-decisions"
+              >
+                Alle Entscheidungen ansehen
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+        {mg.trainings.length > 0 ? (
+          <section className="report__list" data-testid="offline-trainings">
+            <h3>Weiterbildungen abgeschlossen</h3>
+            <ul>
+              {mg.trainings.map((t, i) => (
+                <li key={`${t.id}-${i}`}>
+                  <Icon name="star" size={14} />
+                  <span>
+                    {t.kind === 'program' ? PROGRAMS[t.id as ProgramId].name : `Führungsseminar ${MANAGERS[t.id as ManagerId].name}`} – Stufe {t.level}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {r.completed.length > 0 ? (
           <section className="report__list" data-testid="offline-completed">
             <h3>Fertiggestellt</h3>
@@ -246,6 +318,16 @@ export function LoadingScreen() {
     <div className="loading" role="status">
       <Emblem size={64} />
       <span>Skigebiet wird geladen …</span>
+    </div>
+  );
+}
+
+function Change({ label, from, to, format }: { label: string; from: number; to: number; format: (v: number) => string }) {
+  const same = format(from) === format(to);
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className={same ? '' : to > from ? 'is-good' : 'is-bad'}>{same ? format(to) : `${format(from)} → ${format(to)}`}</dd>
     </div>
   );
 }

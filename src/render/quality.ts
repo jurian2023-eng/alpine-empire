@@ -18,6 +18,8 @@ export interface QualityPreset {
   treeSegments: number;
   rocks: number;
   traffic: number;
+  /** Visible workers (Phase 05). */
+  maxStaff: number;
 }
 
 export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
@@ -39,6 +41,7 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     treeSegments: 5,
     rocks: 24,
     traffic: 3,
+    maxStaff: 18,
   },
   medium: {
     terrainSegments: 160,
@@ -58,6 +61,7 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     treeSegments: 6,
     rocks: 45,
     traffic: 6,
+    maxStaff: 36,
   },
   high: {
     terrainSegments: 200,
@@ -77,5 +81,6 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     treeSegments: 7,
     rocks: 70,
     traffic: 9,
+    maxStaff: 54,
   },
 };

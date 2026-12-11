@@ -3,16 +3,18 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 04 erreicht.** 0.4.0-alpha (Infrastruktur, Bauen & Resort-Ausbau) liegt auf dem Branch `claude/alpine-empire-phase-04`. Pull Request #5 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/5), nicht gemergt.
-- **Nicht gemergt und nicht veröffentlicht.** Live bleibt 0.3.0-alpha (Merge `ae83f5e`, Deploy-Lauf 48730189306) unter https://jurian2023-eng.github.io/alpine-empire/.
-- Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung.
-- Phase 05 (Personal & Automatisierung) erst nach Freigabe beginnen.
-- Der Branch `claude/alpine-empire-phase-01-49n1xz` ist mit PR #4 in `main` aufgegangen. Phase 04 wurde deshalb auf einem neuen Branch ab `main` entwickelt.
+**PHASE 05 erreicht.** 0.5.0-alpha (Personal, Management & Alpine Autopilot) liegt auf dem Branch `claude/alpine-empire-phase-05`. Pull Request #6 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/6), nicht gemergt.
+- **Nicht gemergt und nicht veröffentlicht.** Live ist 0.4.0-alpha (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`) unter https://jurian2023-eng.github.io/alpine-empire/.
+- Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung. Ablauf wie in Phase 04.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.4.0 → 0.5.0 (`.tmp/update-040-050.mjs` ist nicht im Repository; das Vorgehen steht im Testbericht).
+- Phase 06 erst nach Freigabe beginnen.
+- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05`, jeweils ab dem aktuellen `main`.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
 2. `npm install` → `npm test` → `npm run build` → `npm run test:e2e` (≈ 11 Min. in der Cloud, WebGL über SwiftShader).
    - Zusätzlich `npm run balance` und `npm run bench:offline`. Die Offline-Berechnung für 24 Std. braucht im Median ≈ 215 ms; der Unit-Test erlaubt 500 ms.
+   - `npm test` führt den Autopilot-Leistungstest (`autopilot-perf.test.ts`) **nach** den übrigen Tests allein aus, damit die Zeitmessung nicht mit parallelen Tests um die CPU konkurriert. Grenze ebenfalls 500 ms.
+   - Langzeitsimulation mit Autopilot (≈ 8 Min.): `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts --silent=false --testTimeout=1800000`.
 3. Visuelle Prüfung: `node scripts/serve-dist.mjs` (Port 4174, Pfad `/alpine-empire/`), dann `node scripts/capture-screenshots.mjs http://localhost:4174/alpine-empire/ <ordner> <präfix>` (einzelne Bilder: `ONLY=desktop-night,...`).
 4. Optional WebKit/Firefox: Browser einmalig nach `PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright install webkit firefox` (+ `npx playwright install-deps webkit`) holen – die Hosts `cdn.playwright.dev` und `playwright.download.prss.microsoft.com` müssen in der Umgebung erlaubt sein. **Chromium nie neu installieren.** Lauf: `PW_EXTRA=1 PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright test --workers 1`.
 
@@ -34,6 +36,10 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 | Menü «Bauen» (Bauplätze, Projekte, Fuhrpark, Ziele) / Karten | `src/ui/panels/ConstructPanel.tsx` / `src/ui/components/UpgradeCard.tsx` |
 | 3D: neue Lifte, Pisten, Gebäude, Baustellen, Auswahlflächen | `src/render/expansion.ts`, `buildings.ts`, `structures.ts`, `GameRenderer.updateSiteProxies()` |
 | Zusammenführen statischer Modelle (Vertex-Farben) | `src/render/merge.ts`, `materials.ts` (`vertexColorMat`) |
+| Personal, Abteilungen, Manager, Weiterbildung, Wartung (Phase 05) | `src/game/config/staff.ts`, `src/game/management.ts`, Texte `managementText.ts` |
+| Alpine Autopilot, CEO-Bericht | `src/game/autopilot.ts` (Konfiguration `AUTOPILOT` in `config/staff.ts`) |
+| Menü «Betrieb» (Management) | `src/ui/panels/ManagementPanel.tsx`; CEO-Bericht in `src/ui/components/Screens.tsx` |
+| Sichtbares Personal in 3D | `src/render/staff.ts` (`StaffCrowd`, Instancing) |
 | Wirtschaftsformeln | `src/game/economy.ts` (Cache der stufenabhängigen Werte: `levelStatics()`) |
 | Zeitschritt / Offline | `src/game/simulation.ts`, `src/game/offline.ts` |
 | Spielstände & Migration | `src/game/save/` |
@@ -80,10 +86,13 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 - Spielstände von Hand ändern (Tests): die Hülle hat eine Prüfsumme. Wer `state` ändert, muss `checksum` entfernen, sonst lädt das Spiel das Backup.
 - Ein Tab der App, der eine beliebige URL unter `/alpine-empire/` öffnet (auch `version.json` per Navigation), startet über den Service Worker das Spiel und speichert. Spielstände in Tests daher per `addInitScript` setzen.
 - Update-Tests mit echtem Service Worker: zwei Kopien von `dist/`, in der zweiten die Version in `sw.js` und `version.json` ändern, nacheinander über `scripts/serve-dist.mjs` (`DIST_DIR`, `PORT`) ausliefern. Das Vorgehen steht im Testbericht.
+- Management-Effekte nur als Kanal in `EconomyModifiers` mit Obergrenze (`config/staff.ts`). Ohne Management muss `economyModifiers()` `NO_MODIFIERS` liefern, sonst ändern sich alte Spielstände. Der DUMP-Vergleich in `offline-perf.test.ts` prüft das. Ändert ein neues Ereignis im Simulationsschritt Stufen oder Management, muss `stepMutable` den `StepCache` leeren (siehe `TECHNICAL_ARCHITECTURE.md`).
+- Der Autopilot darf nur über Spieleraktionen handeln (`purchaseUpgrade`, `hireStaff`, `startTraining`) und muss jede Berechtigung prüfen. Neue Entscheidungsarten brauchen eine Berechtigung, einen Fall im Unit-Test «never uses a permission that is switched off – online or offline» und einen Eintrag in `docs/AUTOPILOT.md`.
+- E2E mit Autopilot: zuerst die Berechtigungen setzen, dann den Autopilot einschalten. Sonst kann die erste Entscheidung schon mit den alten Berechtigungen fallen.
 - Der Cache in `economy.ts` ist an die **Werte** der Stufen gebunden, nicht an das Objekt: Stufen werden während der Simulation im selben Objekt geändert. Nie auf Objektidentität umstellen.
 
 ## Veröffentlichung
-- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.3.0-alpha (Phase 03.1):** https://jurian2023-eng.github.io/alpine-empire/
+- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.4.0-alpha (Phase 04.1):** https://jurian2023-eng.github.io/alpine-empire/
 - GitHub Pages ist aktiv (Source: GitHub Actions). Ein neuer Stand wird so veröffentlicht: nach Freigabe nach `main` mergen, dann Actions → „Deploy to GitHub Pages“ → *Run workflow*. Details: `docs/RELEASE_PROCESS.md`.
 - Live-Prüfung: `LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test` (plus `PW_EXTRA=1 …` für WebKit/Firefox). `tests/e2e/live.spec.ts` prüft Ressourcen und den Offline-Start mit komplett gekapptem Netz.
 - Die Cloud-Umgebung braucht dafür den Host `jurian2023-eng.github.io` in der Netzwerk-Freigabe (ist eingetragen).

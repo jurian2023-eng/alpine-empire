@@ -98,5 +98,5 @@ export async function expectLevel(page: Page, id: string, level: number): Promis
   await expect(page.getByTestId(`level-${id}`)).toHaveText(String(level));
 }
 
-/** Save version written by this build (Phase 04: construction projects and milestones). */
-export const CURRENT_SAVE_VERSION = 4;
+/** Save version written by this build (Phase 05: staff, managers, autopilot). */
+export const CURRENT_SAVE_VERSION = 5;

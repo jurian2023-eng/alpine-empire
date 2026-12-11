@@ -512,7 +512,9 @@ h3 {
   }
   .hud__grid {
     flex: 1 1 auto;
-    max-width: 860px;
+    max-width: 920px;
+    /* Netto/Std first: room for amounts in millions («+CHF 1.76 Mio.») */
+    grid-template-columns: minmax(176px, 1.35fr) repeat(4, minmax(0, 1fr));
   }
   .kpi {
     padding: 9px 12px;
@@ -1861,7 +1863,8 @@ h3 {
   padding: 3px;
   margin-bottom: 12px;
   border-radius: 10px;
-  background: rgba(159, 214, 245, 0.06);
+  /* opaque: content scrolling underneath must not show through (no blur on some engines) */
+  background: linear-gradient(rgba(159, 214, 245, 0.06), rgba(159, 214, 245, 0.06)), #0d1f37;
   border: 1px solid var(--line);
   position: sticky;
   top: -12px;
@@ -2618,4 +2621,254 @@ h3 {
     padding: 0 3px;
     font-size: 9.5px;
   }
+}
+
+/* ---------------------------------------------------------- Phase 05: Betrieb */
+
+/* six sections: scroll sideways on narrow phones instead of squeezing the labels */
+.seg--scroll {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.seg--scroll::-webkit-scrollbar {
+  display: none;
+}
+.seg--scroll .seg__btn {
+  flex: 1 0 auto;
+  padding: 0 10px;
+  overflow: visible;
+}
+
+.nav__dot {
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 16px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-good);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.mgmt-card {
+  gap: 8px;
+}
+.mgmt-card .card__tagline .is-warn,
+.is-warn {
+  color: var(--c-gold-hi);
+}
+
+.mgmt-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.mgmt-facts > div {
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(159, 214, 245, 0.05);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.mgmt-facts dt {
+  font-size: 11px;
+  color: var(--c-muted);
+  overflow-wrap: anywhere;
+}
+.mgmt-facts dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mgmt-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(159, 214, 245, 0.1);
+  overflow: hidden;
+}
+.mgmt-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--c-ice), var(--c-gold));
+}
+
+.mgmt-effects {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--c-muted);
+}
+.mgmt-effects strong {
+  color: var(--c-snow);
+  font-weight: 650;
+}
+
+.mgmt-forecast {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.mgmt-forecast svg {
+  flex: none;
+  margin-top: 2px;
+}
+.mgmt-forecast.is-good {
+  color: var(--c-good);
+}
+.mgmt-forecast.is-bad {
+  color: var(--c-bad);
+}
+
+.mgmt-actions {
+  display: flex;
+  gap: 8px;
+}
+.mgmt-actions .btn {
+  min-height: 42px;
+}
+.mgmt-actions .btn--gold,
+.mgmt-actions .btn:only-child {
+  flex: 1 1 auto;
+}
+
+.mgmt-list,
+.mgmt-unlock,
+.mgmt-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.mgmt-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.mgmt-unlock li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--c-muted);
+}
+.mgmt-unlock li.is-done {
+  color: var(--c-good);
+}
+.mgmt-log {
+  gap: 8px;
+}
+.mgmt-log li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(159, 214, 245, 0.05);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.mgmt-log li strong {
+  font-weight: 650;
+}
+.mgmt-log li span {
+  color: var(--c-muted);
+}
+
+.mgmt-choice {
+  margin: 10px 0 0;
+}
+.mgmt-choice__label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+.segmented--wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+.segmented--wrap button {
+  flex: 1 0 auto;
+  min-width: 64px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.mgmt-budget {
+  margin-bottom: 8px;
+}
+.toggle.is-disabled {
+  opacity: 0.5;
+}
+.report__split {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--c-muted);
+}
+.report__rows--compact {
+  margin-top: 8px;
+}
+.report__rows--compact dd {
+  font-size: 13px;
+}
+.report__more {
+  width: 100%;
+  margin-top: 8px;
+}
+/* three figures side by side also on phones (labels wrap instead) */
+.mgmt-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.mgmt-summary > div {
+  min-width: 0;
+  padding: 8px 10px;
+  /* label above the value also on narrow phones (the shared rule puts them side by side) */
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+}
+.mgmt-summary .fin-summary__label {
+  white-space: normal;
+  line-height: 1.25;
+}
+.mgmt-summary .fin-summary__value {
+  font-size: clamp(13px, 3.5vw, 15px);
+  /* «CHF» may move to its own line in a narrow tile instead of overflowing */
+  white-space: normal;
+  line-height: 1.2;
+}
+.mgmt-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.segmented--wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
+.segmented--wrap button {
+  min-width: 0;
+  padding: 0 6px;
+}
+.segmented--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mgmt-actions .btn {
+  flex-direction: column;
+  line-height: 1.2;
+}
+.mgmt-actions .btn {
+  gap: 1px;
+}
+.mgmt-actions .btn__sub {
+  font-size: 11.5px;
 }

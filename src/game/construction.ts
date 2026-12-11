@@ -135,14 +135,14 @@ export function progressConstruction(state: GameState, dt: number, report: Progr
  * for the part of a long absence beyond the offline limit: crews keep
  * working, but the resort earns nothing for time that is not credited.
  */
-export function advanceConstructionOnly(state: GameState, seconds: number, report: ProgressReport, atOffset: number): void {
+export function advanceConstructionOnly(state: GameState, seconds: number, report: ProgressReport, atOffset: number, speed = 1): void {
   let left = seconds;
   let elapsed = 0;
   for (let guard = 0; guard < 256 && left > 1e-9 && state.construction.projects.length > 0; guard++) {
-    const next = nextCompletionIn(state);
+    const next = nextCompletionIn(state) / speed;
     const sub = Math.min(left, next);
     elapsed += sub;
-    progressConstruction(state, sub, report, atOffset + elapsed);
+    progressConstruction(state, sub * speed, report, atOffset + elapsed);
     left -= sub;
   }
 }

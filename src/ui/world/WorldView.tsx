@@ -3,6 +3,7 @@ import { gameController } from '../../app/gameController';
 import { useAppStore, type CameraView } from '../../app/store';
 import { projectSnapshots } from '../../game/construction';
 import { isFacilityId, type FacilityId } from '../../game/facilities';
+import { staffByRole } from '../../game/management';
 import { unlockedSites } from '../../game/upgrades';
 import type { GameRenderer } from '../../render/GameRenderer';
 import { currentHour, formatHour, isNightHour, setHourOverride } from '../../shared/timeOfDay';
@@ -103,6 +104,7 @@ function ThreeWorld() {
             snowDepth: s.game.snowDepth,
             projects: projectSnapshots(s.game),
             unlocked: unlockedSites(s.game),
+            staff: { counts: staffByRole(s.game) },
           });
         };
         sync();

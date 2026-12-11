@@ -163,13 +163,17 @@ describe('Phase 01 save compatibility (v1 → v3)', () => {
   };
 
   it('loads a Phase 01 save with all progress and the new facilities unbuilt', () => {
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     const parsed = parseSave(envelopeText(), NOW);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.migratedFrom).toBe(1);
     const s = parsed.state;
-    expect(s.version).toBe(4);
+    expect(s.version).toBe(5);
+    // Phase 05: no additional staff, no managers, autopilot off.
+    expect(Object.values(s.management.staff).every((n) => n === 0)).toBe(true);
+    expect(Object.values(s.management.managers).every((n) => n === 0)).toBe(true);
+    expect(s.management.autopilot.enabled).toBe(false);
     expect(s.money).toBe(phase01State.money);
     expect(s.reputation).toBe(phase01State.reputation);
     expect(s.simTime).toBe(phase01State.simTime);

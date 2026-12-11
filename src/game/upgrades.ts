@@ -1,7 +1,8 @@
 import { BALANCE } from './config/balance';
 import { UPGRADE_ORDER, UPGRADES } from './config/upgrades';
 import { activeProjects, buildSeconds, plannedLevel, plannedLevels, projectFor } from './construction';
-import { computeEconomy, computeSteadyEconomy, fleetOf } from './economy';
+import { fleetOf } from './economy';
+import { economyOf, steadyEconomyOf } from './management';
 import { cloneState } from './state';
 import type { ConstructionProject, Economy, GameState, UpgradeId } from './types';
 
@@ -151,10 +152,10 @@ export function previewUpgrade(state: GameState, id: UpgradeId): UpgradePreview 
   const after = cloneState(state);
   after.upgrades[id] = Math.min(UPGRADES[id].maxLevel, after.upgrades[id] + 1);
   return {
-    before: computeEconomy(state),
-    after: computeEconomy(after),
-    steadyBefore: computeSteadyEconomy(state),
-    steadyAfter: computeSteadyEconomy(after),
+    before: economyOf(state),
+    after: economyOf(after),
+    steadyBefore: steadyEconomyOf(state),
+    steadyAfter: steadyEconomyOf(after),
   };
 }
 

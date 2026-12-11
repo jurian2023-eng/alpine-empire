@@ -17,6 +17,7 @@ import { Piste } from './piste';
 import { QUALITY_PRESETS, type QualityPreset } from './quality';
 import { buildForest, buildRocks, Sky, Stars } from './scenery';
 import { SkierSystem } from './skiers';
+import { StaffCrowd, staffSpots, type StaffSnapshot } from './staff';
 import { buildCars, buildKiosk, buildMarketing, buildParking, buildTalstation, buildTicketOffice } from './structures';
 import { GroomerFleet, SnowCannons, Traffic } from './vehicles';
 import { buildRoads, buildVillage, roadPolyline } from './village';
@@ -40,6 +41,8 @@ export interface WorldSnapshot {
   projects?: ProjectSnapshot[];
   /** Facilities whose requirements are met (plot shown as available). */
   unlocked?: Partial<Record<UpgradeId, boolean>>;
+  /** Staff per visible role (Phase 05). */
+  staff?: StaffSnapshot;
 }
 
 /** Height of the tap zone of a built facility or construction site (m). */
@@ -138,6 +141,7 @@ export class GameRenderer {
   private expansion: ResortExpansion;
   private skiers: SkierSystem;
   private groomers: GroomerFleet;
+  private staff: StaffCrowd;
   private cannons: SnowCannons | null = null;
   private snowfall: Snowfall;
   private spray: CannonSpray;
@@ -273,6 +277,8 @@ export class GameRenderer {
     this.groomers = new GroomerFleet(this.hf);
     this.groomers.group.name = 'groomers';
     this.scene.add(this.groomers.group);
+    this.staff = new StaffCrowd(this.hf, this.preset.maxStaff);
+    this.scene.add(this.staff.group);
 
     this.cars = buildCars(60);
     this.scene.add(this.cars);
@@ -562,6 +568,10 @@ export class GameRenderer {
       unlocked: snapshot.unlocked ?? {},
     });
     this.updateSiteProxies(u, snapshot.projects ?? []);
+    this.staff.configure(
+      staffSpots(u, snapshot.projects ?? [], (id) => expansionAnchor(UPGRADE_FACILITY[id])),
+      snapshot.staff?.counts ?? {},
+    );
     if (structureChanged) {
       this.skiers.setWorld(this.expansion.skierWorld(this.tbar));
       this.rebuildGlow();
@@ -765,6 +775,7 @@ export class GameRenderer {
     this.skiers.update(dt, this.elapsed);
     this.expansion.update(dt);
     this.groomers.update(dt, this.atmosphere.night);
+    this.staff.update(dt, this.elapsed);
     this.cannons?.update(dt);
     this.spray.update(dt);
     this.traffic.update(dt);
@@ -845,6 +856,7 @@ export class GameRenderer {
       riders: this.skiers.ridersByLift(),
       chairRiders: this.skiers.ridingChair,
       groomers: this.groomers.count,
+      staff: this.staff.count,
       snapshot: this.snapshot !== null,
       viewInset: Math.round(this.inset),
       hour: Math.round(this.hour * 100) / 100,
@@ -901,6 +913,7 @@ export class GameRenderer {
     el.removeEventListener('pointercancel', this.onPointerCancel);
     el.removeEventListener('contextmenu', this.onContextMenu);
     this.skiers.dispose();
+    this.staff.dispose();
     this.snowfall.dispose();
     this.spray.dispose();
     this.glow.dispose();

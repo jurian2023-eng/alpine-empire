@@ -5,6 +5,14 @@
  */
 
 import type { SegmentId } from './config/guests';
+import type {
+  AutopilotPermissionId,
+  AutopilotStrategyId,
+  MaintenancePlanId,
+  ManagerId,
+  ProgramId,
+  StaffGroupId,
+} from './config/staff';
 
 export const UPGRADE_IDS = [
   'lift_capacity',
@@ -111,6 +119,83 @@ export interface GameState {
   construction: ConstructionState;
   /** Reached milestones: id → simTime (s) when reached. */
   milestones: Record<string, number>;
+  /** Phase 05: staff, managers, training, maintenance, autopilot (save v5). */
+  management: ManagementState;
+}
+
+/** A training program or manager seminar in progress (simulated time, like construction). */
+export interface TrainingProject {
+  kind: 'program' | 'seminar';
+  id: ProgramId | ManagerId;
+  toLevel: number;
+  cost: number;
+  duration: number;
+  progress: number;
+}
+
+export type ManagementAction = 'upgrade' | 'hire' | 'training' | 'price' | 'plan';
+
+/**
+ * Why the autopilot acted. Stored as data; the UI writes the sentence.
+ *  payback: value = hours until the investment is earned back
+ *  satisfaction: value = change of satisfaction (0 … 1)
+ *  price_*: value = new price factor
+ *  plan: value = expected change of net income per hour
+ */
+export type ManagementReason = 'payback' | 'satisfaction' | 'growth' | 'price_profit' | 'price_growth' | 'price_satisfaction' | 'plan';
+
+export interface ManagementLogEntry {
+  /** simTime (s) of the decision. */
+  t: number;
+  action: ManagementAction;
+  /** Upgrade, staff group, program/manager, plan id or 'price'. */
+  target: string;
+  /** New level, number of hired persons, new plan … */
+  amount: number;
+  cost: number;
+  reason: ManagementReason;
+  value: number;
+  strategy: AutopilotStrategyId;
+  /** Decided during the offline calculation. */
+  offline: boolean;
+}
+
+export interface AutopilotSettings {
+  enabled: boolean;
+  /** Also decide during the calculated absence (offline progress). */
+  offline: boolean;
+  strategy: AutopilotStrategyId;
+  permissions: Record<AutopilotPermissionId, boolean>;
+  /** Safety reserve = max(minBalance, reserveHours × operating costs per hour). */
+  reserveHours: number;
+  minBalance: number;
+  /** Share of the money above the reserve one investment may use at most (< 1). */
+  maxShare: number;
+  /** Absolute budget per investment (0 = no extra limit). */
+  maxInvestment: number;
+  /** Automatic spending per simulated day at most. */
+  dailyLimit: number;
+}
+
+export interface ManagementState {
+  /** Additional employees per group (the basic staff is derived from the facilities). */
+  staff: Record<StaffGroupId, number>;
+  /** Experience level of hired managers (0 = not hired, 1 … 3). */
+  managers: Record<ManagerId, number>;
+  /** Completed level per training program (0 … 3). */
+  programs: Record<ProgramId, number>;
+  training: TrainingProject[];
+  maintenance: { plan: MaintenancePlanId; condition: number };
+  autopilot: AutopilotSettings;
+  /** Bookkeeping of the autopilot (all in simTime seconds). */
+  nextDecisionAt: number;
+  nextOperationsAt: number;
+  priceHoldUntil: number;
+  planHoldUntil: number;
+  budgetDay: number;
+  spentToday: number;
+  /** Bounded log of automatic decisions (newest last). */
+  log: ManagementLogEntry[];
 }
 
 export interface PricingState {
@@ -279,6 +364,20 @@ export interface EconomyModifiers {
   liftCapacity: number;
   satisfaction: number;
   costs: number;
+  /** Phase 05 (staff, managers, training, maintenance). Factors are 1, additions 0 by default. */
+  energy: number;
+  maintenance: number;
+  vehicles: number;
+  goods: number;
+  snowmaking: number;
+  grooming: number;
+  snowQuality: number;
+  gastronomy: number;
+  lodging: number;
+  services: number;
+  pisteCapacity: number;
+  /** Salaries of additional staff and managers per hour (part of «Personal»). */
+  payroll: number;
 }
 
 /** Derived, instantaneous economic snapshot of a game state. */
@@ -361,4 +460,30 @@ export interface ProgressReport {
   completed: { id: UpgradeId; level: number; at: number }[];
   /** Milestones reached in this span. */
   milestones: string[];
+  /** Phase 05: what the management did in this span. */
+  management: ManagementReport;
+  /** Resort before and after an absence (offline reports only, else null). */
+  start: ReportSnapshot | null;
+  end: ReportSnapshot | null;
+}
+
+export interface ReportSnapshot {
+  money: number;
+  reputation: number;
+  visitorsPerHour: number;
+  satisfaction: number;
+  /** Additional employees and hired managers. */
+  extraStaff: number;
+  managers: number;
+}
+
+export interface ManagementReport {
+  /** Money spent by the autopilot (investments, not operating costs). */
+  invested: number;
+  /** Automatic decisions (at most AUTOPILOT.reportActions, oldest first). */
+  actions: ManagementLogEntry[];
+  actionCount: number;
+  /** Trainings and seminars finished in this span (offset in seconds). */
+  trainings: { kind: TrainingProject['kind']; id: ProgramId | ManagerId; level: number; at: number }[];
+  hired: number;
 }

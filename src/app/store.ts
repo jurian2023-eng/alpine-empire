@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { computeEconomy } from '../game/economy';
+import { economyOf } from '../game/management';
 import type { OfflineResult } from '../game/offline';
 import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
@@ -9,7 +9,9 @@ import { defaultSettings } from './settings';
 
 export type AppPhase = 'loading' | 'title' | 'intro' | 'playing' | 'error';
 /** 'construct' = Bauen (build sites, projects, fleet, goals), 'build' = Ausbau (upgrades). */
-export type PanelId = 'resort' | 'construct' | 'build' | 'finance' | 'settings';
+export type PanelId = 'resort' | 'construct' | 'build' | 'management' | 'finance' | 'settings';
+/** Sections of «Betrieb» (Phase 05). */
+export type ManagementTab = 'staff' | 'departments' | 'managers' | 'training' | 'autopilot' | 'reports';
 export type ConstructTab = 'sites' | 'projects' | 'fleet' | 'goals';
 /** Category filter of the build sites (BuildGroup or all). */
 export type ConstructGroup = 'all' | 'lift' | 'piste' | 'gastronomy' | 'lodging' | 'service' | 'technical';
@@ -62,6 +64,7 @@ export interface AppState {
   panelExpanded: boolean;
   constructTab: ConstructTab;
   constructGroup: ConstructGroup;
+  managementTab: ManagementTab;
   /** Latest completions and milestones (newest first). */
   events: GameEvent[];
 }
@@ -71,7 +74,7 @@ const initialGame = createInitialState(Date.now());
 export const useAppStore = create<AppState>(() => ({
   phase: 'loading',
   game: initialGame,
-  economy: computeEconomy(initialGame),
+  economy: economyOf(initialGame),
   settings: defaultSettings(),
   panel: 'resort',
   offlineReport: null,
@@ -92,6 +95,7 @@ export const useAppStore = create<AppState>(() => ({
   panelExpanded: false,
   constructTab: 'sites',
   constructGroup: 'all',
+  managementTab: 'staff',
   events: [],
 }));
 

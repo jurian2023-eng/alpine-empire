@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/game/config/balance';
 import { SEGMENT_IDS, SEGMENTS } from '../../src/game/config/guests';
 import { UPGRADES, UPGRADE_ORDER } from '../../src/game/config/upgrades';
-import { computeEconomy, computeSteadyEconomy, priceDemandEffect, waitMinutes } from '../../src/game/economy';
+import { computeEconomy, computeSteadyEconomy, priceDemandEffect, waitMinutes, NO_MODIFIERS } from '../../src/game/economy';
 import { createInitialState } from '../../src/game/state';
 import type { GameState, UpgradeLevels } from '../../src/game/types';
 
@@ -188,7 +188,7 @@ describe('revenue and costs', () => {
   it('economy modifiers (hook for future managers) default to neutral', () => {
     const s = resort(MID, { reputation: 70 });
     const plain = computeEconomy(s);
-    const managed = computeEconomy(s, { demand: 1.1, liftCapacity: 1.1, satisfaction: 0.02, costs: 0.9 });
+    const managed = computeEconomy(s, { ...NO_MODIFIERS, demand: 1.1, liftCapacity: 1.1, satisfaction: 0.02, costs: 0.9 });
     expect(managed.costsPerHour).toBeLessThan(plain.costsPerHour * 1.05);
     expect(managed.liftCapacity).toBeCloseTo(plain.liftCapacity * 1.1, 6);
   });

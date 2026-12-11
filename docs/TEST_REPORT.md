@@ -1,12 +1,154 @@
-# Testbericht – Phase 04 (0.4.0-alpha)
+# Testbericht – Phase 05 (0.5.0-alpha)
 
-**Datum:** 2026-12-11 · **Version:** 0.4.0-alpha (Branch `claude/alpine-empire-phase-04`, nicht veröffentlicht)
+**Datum:** 2026-12-11 · **Version:** 0.5.0-alpha (Branch `claude/alpine-empire-phase-05`, nicht veröffentlicht) · **Live:** 0.4.0-alpha
 
 **Umgebung:** Cloud-Container (Linux, Node 22, 4 Kerne), Playwright 1.63.0.
 - Chromium headless mit WebGL 2 über SwiftShader (Software-Rendering)
 - Playwright-WebKit und Firefox (Linux) in einem separaten Browser-Pfad
 
-Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Es wurden **keine Tests auf echten Geräten** durchgeführt. Die Ergebnisse früherer Phasen stehen weiter unten.
+Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Es wurden **keine Tests auf echten Geräten** durchgeführt, und es gibt **keine Messwerte echter Mobilgeräte**. Die Release-Prüfung von 0.4.0 steht im Abschnitt «Phase 04.1» weiter unten.
+
+## P5.1 Zusammenfassung
+
+| Prüfung | Befehl | Ergebnis |
+|---|---|---|
+| TypeScript (strict) + Production-Build | `npm run build` | ✅ 0 Fehler, `version.json` = `0.5.0-alpha-28147dd1b1` |
+| Unit-Tests | `npm test` | ✅ **265 bestanden** (28 Dateien), 5 bewusst übersprungen: Benchmarks (`BENCH`), Szenario-Export (`DUMP_FILE`), Langzeitmatrix (`LONGTERM_REPORT`, 2 Tests). Davon die Dateien mit den 2 Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) im isolierten zweiten Durchlauf |
+| Balancing (erste 10 Std.) | `npm run balance` | ✅ 8 / 8, unverändert gegenüber 0.4.0 |
+| Langzeit 60 Tage, manuell gegen Autopilot | `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts …` | ✅ 6 / 6 in 506 s, Tabellen in `docs/BALANCING.md` Abschnitt 6 |
+| Bitgleichheit ohne Management | `DUMP_FILE` (0.4.0 gegen 0.5.0) | ✅ identisch (alle Szenarien, 10 Min. bis 30 Std.) |
+| Bitgleichheit der Optimierung `0e90068` mit Management | 27 Szenarien (Autopilot: 3 Ausbaustände × CEO 1/3 × 4 Strategien; Wartungspläne mit abweichendem Zustand), je 30 Std. offline + 3 Std. online, vorher gegen nachher | ✅ byte-identisch |
+| Migration 0.2.1 / 0.3.0 / 0.4.0 → v5 | `migration-021/030/040.test.ts`, E2E | ✅ mit echten Live-Spielständen |
+| Offline-Benchmark inkl. Autopilot | `npm run bench:offline` | ✅ Tabellen in P5.4 |
+| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ **147 bestanden**, 6 übersprungen (Live-Tests), 0 fehlgeschlagen, 10,8 Min. (Build `28147dd1b1`) |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ **141 bestanden**, 12 übersprungen (Live-Tests; Firefox ohne WebGL 2 und Service Worker), 0 fehlgeschlagen, 9,7 Min. (Build `28147dd1b1`) |
+| Echte Update-Pfade mit Service Worker | Skripte, siehe P5.6 | ✅ 6 / 6 (0.4.0 → 0.5.0 auf zwei Builds und 0.3.0 → 0.4.0, je Chromium und WebKit) |
+| GitHub-CI | Push | ✅ auf `0e90068` (Typecheck, 265 Unit-Tests inkl. beider Zeittests, Build, 147 Browser-Tests in 27 Min.) |
+
+## P5.2 Neue Unit-Tests
+
+| Datei | Tests | Prüft |
+|---|---|---|
+| `management.test.ts` | 21 | Konfiguration (12 Gruppen, 8 Abteilungen, 8 + 1 Manager, 8 Programme), Grundbesetzung ohne Zusatzkosten, Einstellen/Entlassen, abnehmender Nutzen, Obergrenzen aller Kanäle, Freischaltungen, CEO-Regeln, Bautempo, Weiterbildung (Kosten, Zeit, genau einmal, offline), Wartung (keine Ausfälle durch Abwesenheit), Normalisierung manipulierter Spielstände |
+| `autopilot.test.ts` | 26 | aus bei neuen Spielen; CEO nötig; Berechtigungen nie umgangen (online und offline); nur Abteilungen mit Leitung; Reserve, Anteil, Tageslimit; keine Doppelaufträge; nichts Sinnloses kaufen; Regel für ungenutztes Kapital; jede Strategie erreicht ihr Ziel; deterministisch; nur mit bereits verdientem Geld; Neuladen wiederholt nichts; zwei kurze Abwesenheiten = eine lange; 24-Std.-Grenze; manuelle Entscheidungen haben 24 Std. Vorrang; Protokoll begrenzt |
+| `migration-040.test.ts` | 5 | echte 0.4.0-Spielstände (lokal und Export) → v5, neutrales Management, keine neuen Kosten |
+| `longterm-autopilot.test.ts` | 4 (+2 Bericht) | 14 Tage täglich: Autopilot innerhalb von 90–150 % des manuellen Netto, Wert höchstens doppelt, CEO nach 1–5 Tagen, nie Verlust |
+| `autopilot-perf.test.ts` | 1 (+1 Benchmark) | 24 Std. offline, Vollausbau, CEO Stufe 3, alle Berechtigungen: Median aus 3 Läufen < 500 ms |
+
+## P5.3 Neue Browser-Tests (`tests/e2e/phase05.spec.ts`, je Profil)
+
+| Test | Prüft |
+|---|---|
+| Personal | Einstellen und Entlassen ändern Kopfzahl, Lohnsumme und Geld |
+| Manager und Schulung | Manager erst mit erfüllter Bedingung, CEO gesperrt, Seminar startet |
+| Autopilot aus | standardmässig aus; ohne CEO nicht einschaltbar |
+| Autopilot an | mit CEO einschalten, Reserve und Budget sichtbar, Entscheidungen im Bericht, Einstellungen gespeichert |
+| CEO-Bericht offline | 6 Std. Abwesenheit: Betriebsergebnis getrennt von Investitionen, Gründe aufgelistet |
+| Offline ohne Erlaubnis | keine automatischen Entscheidungen während der Abwesenheit |
+| 0.4.0-Spielstand | echter Live-Spielstand lädt mit neutralem Management, wird als v5 gespeichert |
+| Mobile Darstellung | sechs Navigationsreiter ≥ 44 px; alle sechs Management-Bereiche ohne Überlauf und ohne abgeschnittene Werte; Kennzahlen höchstens zweizeilig |
+
+## P5.4 Leistung (gemessen im Container)
+
+**Offline-Berechnung 24 Std. mit Autopilot** (`npm run bench:offline`, 15 Läufe, ms):
+
+| Szenario | Aktionen | erster (kalt) | Median | min | p90 | max |
+|---|---|---|---|---|---|---|
+| Vollausbau, Manager Stufe 1 | 49 | 332 | 264 | 213 | 292 | 332 |
+| Vollausbau, Manager Stufe 3 | 52 | 281 | 280 | 221 | 291 | 296 |
+| Spätphase, Manager Stufe 1 | 53 | 383 | 315 | 251 | 332 | 383 |
+| Spätphase, Manager Stufe 3 | 83 | 447 | 340 | 267 | 365 | 447 |
+| Spätphase, Stufe 3, Wachstum | 84 | 434 | 355 | 323 | 385 | 434 |
+
+Vor der Optimierung `0e90068` (gleicher Container, früherer Lauf) lagen die Mediane bei 309 / 335 / 382 / 411 / 415 ms und die kalten Läufe bis 529 ms. Die Zahl der Aktionen ist gleich geblieben.
+
+**Offline-Berechnung 24 Std. ohne Autopilot** (gleicher Lauf):
+
+| Szenario | erster (kalt) | Median | min | p90 | max |
+|---|---|---|---|---|---|
+| Start | 433 | 224 | 178 | 242 | 433 |
+| Mittelstand mit Projekten, Preis 120 % | 222 | 217 | 209 | 222 | 238 |
+| Spätphase mit Projekten, Preis 80 % | 236 | 228 | 177 | 244 | 250 |
+
+**Optimierung `0e90068`:** Wirtschaft und Wartung prüften bisher in jeder simulierten Sekunde je einmal den ganzen Management-Zustand (über 60 Werte). Der unveränderliche Teil wird jetzt nur noch einmal je Abschnitt zwischen zwei Ereignissen berechnet (Bauabschluss, Ende einer Weiterbildung, Autopilot-Entscheidung). Jede neue Berechnung beginnt leer, Änderungen des Spielers werden also immer übernommen. Ergebnisse byte-identisch (siehe P5.1).
+
+**Vergleich Phase 04 gegen Phase 05** (gleiche Maschine, abwechselnd, frischer Prozess, 24 Std. ab neuem Spiel, 3 Durchgänge à 8 Läufe, ms):
+
+| Stand | kalter erster Lauf | warmer Median |
+|---|---|---|
+| Phase 04 (`f371665`) | 340–395 | 184–202 |
+| Phase 05 vor `0e90068` | 419–429 | 237–254 |
+| Phase 05 mit `0e90068` | 367–448 | 177–222 |
+
+- Ohne Vitest (reines Node, 20 Läufe) sind Phase 04 und Phase 05 nach der Optimierung gleich schnell: warm je ≈ 170–190 ms.
+- Vollausbau, CEO Stufe 3, Autopilot (Median von 8 Läufen, zwei Durchgänge): vorher 359–369 ms, nachher 287–290 ms.
+
+**Bewertung:**
+- Die Unit-Grenze von 500 ms besteht für den Vollausbau mit Autopilot und für die Berechnung ohne Autopilot.
+- Die Spätphase mit Autopilot liegt im Median bei 315–355 ms; der kalte erste Lauf erreichte bis 447 ms. Die Grenze des Unit-Tests gilt für den Vollausbau und wurde nicht angehoben.
+- Die Messwerte schwanken in diesem Container deutlich (kalte Läufe ±60 ms zwischen Durchgängen).
+- Auf echten Mobilgeräten wurde nichts gemessen.
+- Optimierung der Autopilot-Entscheidung (Phase 05): Zwischenspeicher für Prognosen, bitgleich geprüft an 24 Szenarien; Vollausbau mit CEO Stufe 3 von ≈ 421–496 auf ≈ 334 ms.
+
+## P5.5 GitHub-CI und Zeittests
+
+- Die ersten fünf Pushes des Branches scheiterten in der CI:
+  - an den Zeittests `offline.test.ts` «computes 24 hours quickly» (590–623 ms) und `autopilot-perf.test.ts` (970–1'115 ms), die neben den neuen Langzeit- und Autopilot-Simulationen liefen;
+  - einmal an Phase-02/03/04-Browser-Tests (`bc3ec87`): Sie erwarteten die Spielstand-Version 4, gespeichert wurde 5. Die Tests prüfen seither die aktuelle Version (`CURRENT_SAVE_VERSION`);
+  - einmal am Layout-Test des Management-Menüs auf dem Desktop (`cc87e3c`): zwei Knöpfe «100'000» waren mit den Schriften des CI-Runners abgeschnitten. Behoben in `5932f38` (früherer Umbruch der Auswahlknöpfe).
+- **Massnahmen ohne Anheben einer Grenze:**
+  - `npm test` führt die Dateien mit den Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) nach allen anderen Tests in einem eigenen Durchlauf aus, eine Datei nach der anderen. So misst der Test die Berechnung und nicht die Last der parallel laufenden Langzeit-Simulationen.
+  - Ein Zwischenstand hatte den Phase-01-Test in eine eigene Datei verschoben. Dort fehlte ihm das Aufwärmen durch die vorangehenden Tests derselben Datei; in der CI scheiterte er damit zweimal knapp (517 ms bei `89767ae`, 593 ms bei `5f43f5b`; bei `d7ec85c` und `4bede8b` bestand er). Er steht seit `0e90068` wieder unverändert an seinem Platz in `offline.test.ts`; die Datei ist identisch mit 0.4.0.
+  - Die Optimierung `0e90068` senkt die Rechenzeit mit Management um rund 15 % (P5.4). In der CI lag `autopilot-perf.test.ts` vorher bei 533 ms.
+  - Die Grenzen bleiben 500 ms; der Testcode ist unverändert.
+- Ergebnis: CI auf `0e90068` grün. Beide Zeittests bestanden im isolierten Durchlauf; die Browser-Tests (147 bestanden, 6 übersprungen) liefen 27 Min. Spätere Pushes enthalten nur Dokumentation.
+
+## P5.6 Echte Update-Pfade mit Service Worker
+
+Skripte in `.tmp/` (nicht im Repository). Zwei Stände werden nacheinander unter derselben Adresse ausgeliefert; der Browser behält Service Worker und localStorage. Die Abwesenheit ist echt (75 s).
+
+| Pfad | Chromium | WebKit |
+|---|---|---|
+| Live 0.4.0 (`202c3749e7`) → 0.5.0 (`e802aa57e3`) | ✅ 13 / 13 Prüfungen: Hinweis erscheint, Update auf dem Startbildschirm bedienbar, ungelesener Bericht bleibt erhalten, v4 → v5, Management neutral (kein Personal, keine Manager, Plan Standard, Autopilot aus), Stufen, Preis, Verlauf, Bau und Meilensteine erhalten, Geld 193 → 527, alter Cache entfernt, kein zweiter Bericht, keine Doppelgutschrift | ✅ 13 / 13, Geld 185 → 448 |
+| Live 0.4.0 (`202c3749e7`) → finaler 0.5.0-Build (`28147dd1b1`) | ✅ 13 / 13, Geld 193 → 531 | ✅ 13 / 13, Geld 188 → 453 |
+| Gesicherter Live-Stand 0.3.0 → Live 0.4.0 (`202c3749e7`) | ✅ v3 → v4, Geld 192 → 538, alter Cache entfernt, keine Doppelgutschrift. Der Bericht wurde hier noch von 0.3.0 angezeigt (Hinweis vom Titelbild verdeckt, bekannte Einschränkung von 0.3.0) | ✅ Bericht nach dem Update angezeigt, Geld 185 → 447 |
+
+Zwischen `e802aa57e3` und dem finalen Build `28147dd1b1` änderten sich CSS (Reiterleiste, Kopfzeile) und die Optimierung `0e90068` (byte-identische Ergebnisse). Der Update-Pfad 0.4.0 → 0.5.0 wurde auf dem finalen Build wiederholt.
+
+## P5.7 Visuelle Prüfung
+
+13 Bilder in `docs/screenshots/phase-05/` (Build `595f357e37`, Chromium mit SwiftShader; der finale Build unterscheidet sich davon nur in der Simulationsberechnung mit gleichen Ergebnissen, nicht in der Darstellung):
+
+| Bild | Inhalt |
+|---|---|
+| 01 | Personalübersicht (Desktop) |
+| 02 | Manager |
+| 03 | Abteilungen |
+| 04 | Autopilot-Einstellungen |
+| 05 | automatische Investitionen (Berichte) |
+| 06 | CEO-Bericht nach 3 Std. (Desktop) |
+| 07 | entwickeltes Skigebiet |
+| 08, 09 | sichtbares Personal in 3D (Skischule, Talstation, Werkstatt) |
+| 10 | CEO-Bericht iPhone hochkant |
+| 11 | Personal iPhone (2D-Ansicht) |
+| 12 | Finanzsicherheit des Autopiloten, iPhone |
+| 13 | Manager auf dem iPad quer |
+
+**Befunde bei der Durchsicht, behoben:**
+- iPhone: Der gescrollte Inhalt schien durch die angeheftete Reiterleiste. Die Leiste hat jetzt einen deckenden Hintergrund.
+- Desktop: «+CHF 1.76 Mio.» wurde in der Kopfzeile gekürzt (bestand schon in 0.4.0 im Vollausbau). Die Netto-Kachel ist jetzt breiter.
+- Doppelter Punkt nach Zeitangaben («24 Std..»).
+- iPhone: Budget-Kacheln brachen Zahlen Buchstabe für Buchstabe um.
+
+## P5.8 Nicht durchgeführt / Einschränkungen
+
+- **Keine Tests auf echten Geräten** (iPhone, iPad, Mac, Android); keine FPS-, Akku- oder Rechenzeitmessungen auf Mobilgeräten.
+- Playwright-WebKit unter Linux ist nicht gleichbedeutend mit iOS-Safari.
+- Firefox hat im Container kein WebGL 2 und keinen Service Worker; die betroffenen Tests werden dort übersprungen.
+- Die Langzeitmatrix (8,5 Min.) läuft nicht in der CI, sondern nur mit `LONGTERM_REPORT=1`. Die CI prüft die 14-Tage-Variante.
+- Spätphase mit Autopilot: kalter Lauf bis 447 ms im Container (P5.4); Mobilgeräte sind langsamer und wurden nicht gemessen.
+
+# Phase 04 (0.4.0-alpha)
 
 ## P4.1 Zusammenfassung
 
@@ -200,6 +342,26 @@ Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 k
 - Keine FPS- oder Akkumessungen.
 - Kein geometrisches LOD.
 - Beim echten Update 0.3.0 → 0.4.0 kann der Offline-Bericht dieser Abwesenheit einmalig fehlen, wenn das Update auf dem Startbildschirm angewendet wird (1 von 3 WebKit-Läufen, zeitabhängig). Die Ursache liegt in 0.3.0; die Gutschrift ist in allen Läufen korrekt.
+
+## Phase 04.1 – Veröffentlichung und Live-Prüfung von 0.4.0-alpha (2026-12-11)
+
+| Prüfung | Ergebnis |
+|---|---|
+| PR #5 vor dem Merge | CI grün (Typecheck, 203 Unit-Tests, Build, 123 Browser-Tests); Commit `1dee3e3` wie freigegeben |
+| Sicherung des Live-Stands 0.3.0 | alle Dateien der Live-Seite als Archiv (lokal im Container). Byte-identisch mit einem Neubau von `ae83f5e`. Das Pages-Artefakt liess sich nicht laden (Download-Host gesperrt); ein Git-Tag war nicht möglich (Tag-API gesperrt) |
+| Merge PR #5 → `main` | `f3716656` |
+| Deploy-Workflow | Lauf 48780872279 erfolgreich; live `version.json` = `0.4.0-alpha-202c3749e7`. Die Live-Dateien sind byte-identisch mit dem getesteten Build |
+| `LIVE_URL=… npx playwright test` (Chromium desktop, iphone, ipad) | ✅ 123 bestanden, 6 übersprungen (Phase-02-Tests, die den lokalen Server brauchen), 0 fehlgeschlagen, 8,9 Min. |
+| `PW_EXTRA=1 LIVE_URL=…` (WebKit iPhone/iPad, Firefox) | ✅ 118 bestanden, 11 übersprungen, 0 fehlgeschlagen, 10,5 Min. |
+| Live-Regression im Einzelnen | Migration 0.3 → 0.4 (echte Spielstände), Bauen während der Abwesenheit, Service Worker, Offline-Bericht, Offline-Start mit gekapptem Netz (`live.spec.ts`), Zugriff ohne Anmeldung (frischer Browser-Kontext ohne Cookies und ohne Login: alle Ressourcen laden, das Spiel startet; `live.spec.ts` «loads every resource …») |
+| Echter Update-Pfad 0.3.0 → 0.4.0 | gesicherter Live-Stand 0.3.0 und Live-Stand 0.4.0 nacheinander unter derselben Adresse, echter Service Worker: siehe P5.6 |
+| Testdaten | echte 0.4.0-Spielstände aus der Live-Version → `tests/fixtures/*-0.4.0-alpha.json` |
+
+**Bekannte Einschränkung (dokumentiert in CHANGELOG und Projektstatus):**
+- Wird das Update von 0.3.0 auf dem Startbildschirm angewendet, kann der Offline-Bericht dieser einen Abwesenheit fehlen.
+- Ursache ist Code der Version 0.3.0, der nachträglich nicht änderbar ist.
+- Einnahmen gehen nicht verloren und werden nicht doppelt gutgeschrieben; die Gutschrift hängt am gespeicherten `lastTickAt`.
+- Ab 0.4.0 bleibt ein ungelesener Bericht über ein Update erhalten (geprüft im Pfad 0.4.0 → 0.5.0).
 
 ## Phase 03.1 – Veröffentlichung und Live-Prüfung von 0.3.0-alpha (2026-12-11)
 

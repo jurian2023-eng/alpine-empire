@@ -35,9 +35,9 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 4. Finanzen: alle fünf Reiter, Diagramme antippen, Preis ändern und übernehmen.
 5. Nach einigen Stunden Abwesenheit: Offline-Bericht und Verlauf gefüllt.
 
-## 2. Versionen 0.3.0-alpha und 0.4.0-alpha
+## 2. Versionen 0.3.0-alpha, 0.4.0-alpha und 0.5.0-alpha
 
-**Kein Test auf echter Hardware.** Weder 0.3.0-alpha (live seit 2026-12-11) noch 0.4.0-alpha (Branch) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
+**Kein Test auf echter Hardware.** Weder 0.3.0-alpha noch 0.4.0-alpha (live seit 2026-12-11, Phase 04.1) noch 0.5.0-alpha (Branch, nicht veröffentlicht) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Die Gerätetests bleiben ein eigener Abnahmepunkt des Auftraggebers. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
 
 ### Empfohlene Prüfpunkte für 0.4.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
 1. **Update von 0.3.0:** Hinweis «Neue Version verfügbar» erscheint. Nach «Speichern & aktualisieren» bleiben Kontostand, Stufen und Ticketpreis erhalten.
@@ -48,7 +48,21 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 6. **Bildrate und Wärme** im voll ausgebauten Gebiet (Qualität Mittel und Niedrig); Akkusparmodus.
 7. **2D-Ansicht im Hochformat:** Karte seitlich verschiebbar, Hotel-Bauplatz erreichbar.
 
-## 3. Referenzstand 0.3.0-alpha
+### Empfohlene Prüfpunkte für 0.5.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
+1. **Update von 0.4.0:** Kontostand, Stufen, laufende Bauprojekte und ein ungelesener Offline-Bericht bleiben erhalten. Im Menü «Betrieb» (Management) ist nichts eingestellt; der Autopilot ist aus.
+2. **Menü «Betrieb» (Management):** sechs Bereiche lesbar und per Daumen erreichbar; keine abgeschnittenen Zahlen in den Kacheln (Hoch- und Querformat).
+3. **Personal einstellen und entlassen**, einen Manager einstellen, eine Weiterbildung starten.
+4. **Autopilot:** CEO einstellen, eine Berechtigung einschalten, Autopilot einschalten. Nach 30 Min. stehen Entscheidungen im Protokoll.
+5. **Offline mit Autopilot:** «auch offline entscheiden» einschalten, App mehrere Stunden schliessen. Danach erscheint der CEO-Bericht mit Betriebsergebnis, Investitionen und Gründen.
+6. **Sichtbares Personal** in der 3D-Welt (Werkstatt, Skischule, Talstation); Bildrate im voll ausgebauten Gebiet.
+
+## 3. Referenzstand 0.4.0-alpha
+
+- Veröffentlichter Merge-Commit: `f3716656` (PR #5, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`).
+- Sicherung des vorherigen Live-Stands 0.3.0-alpha vor dem Deploy: alle Dateien der Live-Seite als Archiv (lokal im Container, nicht im Repository). Das Pages-Artefakt des alten Deploy-Laufs liess sich nicht herunterladen (Download-Host in der Cloud-Umgebung gesperrt). Die gesicherten Dateien sind byte-identisch mit einem Neubau von `ae83f5e`.
+- Echte Spielstände aus der Live-Version liegen als Testdaten in `tests/fixtures/` (`localstorage-save-0.4.0-alpha.json`, `export-0.4.0-alpha.json`). Sie werden in `migration-040.test.ts` und im E2E-Test «0.4.0 save → v5» geladen. Nur eine zufällige Sitzungs-ID, keine persönlichen Daten.
+
+## 4. Referenzstand 0.3.0-alpha
 
 - Veröffentlichter Merge-Commit: `ae83f5e` (PR #4, Deploy-Lauf 48730189306, `version.json` = `0.3.0-alpha-0e583e2f5b`).
 - Echte Spielstände aus der Live-Version liegen als Testdaten in `tests/fixtures/`:
@@ -56,7 +70,7 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
   - `export-0.3.0-alpha.json` – die Datei aus dem Export-Knopf
 - Erzeugt mit Playwright-Chromium gegen die Live-Seite. Der Spielstand enthält nur eine zufällige Sitzungs-ID, keine persönlichen Daten.
 
-## 4. Referenzstand 0.2.1-alpha
+## 5. Referenzstand 0.2.1-alpha
 
 - Veröffentlichter Commit: `965164f` (Deploy-Lauf 48607027581, `version.json` = `0.2.1-alpha-aa3754e84d`).
 - `main` mit Dokumentation: `e3eac1e`.

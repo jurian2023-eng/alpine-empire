@@ -4,7 +4,8 @@ export function Modal({ children, labelledBy, className = '', onClose }: { child
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    el?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    // preventScroll: long dialogs (reports) open at their top, not at the focused button
+    el?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
     if (!onClose) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

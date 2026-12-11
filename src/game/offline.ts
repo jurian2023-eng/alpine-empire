@@ -1,8 +1,9 @@
 import { BALANCE } from './config/balance';
 import { advanceConstructionOnly } from './construction';
+import { constructionSpeed, economyOf, headcount, progressTraining } from './management';
 import { advance, emptyReport } from './simulation';
 import { cloneState } from './state';
-import type { GameState, ProgressReport } from './types';
+import type { GameState, ProgressReport, ReportSnapshot } from './types';
 
 export type OfflineAnomaly = 'none' | 'invalid_timestamp' | 'clock_backwards';
 
@@ -64,13 +65,32 @@ export function computeOfflineProgress(state: GameState, now: number, options: O
   const creditedSeconds = Math.min(elapsedSeconds, maxSeconds) * efficiency;
 
   const step = Math.max(BALANCE.simStep, creditedSeconds / maxSteps);
-  const { state: next, report } = advance(state, creditedSeconds, step);
+  // The autopilot decides during the absence only if the player allowed it.
+  const { state: next, report } = advance(state, creditedSeconds, step, 'offline');
   // Beyond the credited time the crews keep working (real time passed), but
   // the resort earns nothing for it: completions there bring no income yet.
+  // Trainings finish as well; the autopilot does not act in this part.
   const uncredited = elapsedSeconds - creditedSeconds;
-  if (uncredited > 0 && next.construction.projects.length > 0) advanceConstructionOnly(next, uncredited, report, creditedSeconds);
+  if (uncredited > 0 && next.construction.projects.length > 0) advanceConstructionOnly(next, uncredited, report, creditedSeconds, constructionSpeed(next));
+  if (uncredited > 0 && next.management.training.length > 0) progressTraining(next, uncredited, report.management, creditedSeconds);
   next.lastTickAt = now;
   next.stats.offlineSeconds += creditedSeconds;
+  report.start = snapshot(state);
+  report.end = snapshot(next);
 
   return { state: next, report, elapsedMs, creditedSeconds, capped, anomaly: 'none' };
+}
+
+/** Key figures of a resort for the before/after part of the report. */
+export function snapshot(state: GameState): ReportSnapshot {
+  const eco = economyOf(state);
+  const team = headcount(state.upgrades, state.management);
+  return {
+    money: state.money,
+    reputation: state.reputation,
+    visitorsPerHour: eco.visitorsPerHour,
+    satisfaction: eco.satisfaction,
+    extraStaff: team.extra,
+    managers: team.managers,
+  };
 }

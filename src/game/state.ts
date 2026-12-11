@@ -1,9 +1,10 @@
 import { BALANCE } from './config/balance';
 import { cloneHistory, emptyHistory } from './history';
+import { cloneManagement, emptyManagement } from './management';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
 
 /** Save schema version – see save/migrations.ts for the history. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function emptyUpgrades(): UpgradeLevels {
   const levels = {} as UpgradeLevels;
@@ -34,6 +35,7 @@ export function createInitialState(now: number): GameState {
     tutorial: { introSeen: false, firstUpgradeDone: false },
     construction: { projects: [] },
     milestones: {},
+    management: emptyManagement(),
   };
 }
 
@@ -47,5 +49,6 @@ export function cloneState(state: GameState): GameState {
     tutorial: { ...state.tutorial },
     construction: { projects: state.construction.projects.map((p) => ({ ...p })) },
     milestones: { ...state.milestones },
+    management: cloneManagement(state.management),
   };
 }
