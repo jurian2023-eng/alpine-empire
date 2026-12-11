@@ -12,7 +12,7 @@ import { FallbackView } from './FallbackView';
 /** Automation / diagnostics hooks (used by e2e tests and screenshots). */
 export interface AlpineDebugApi {
   info: () => unknown;
-  breakdown: () => Record<string, number>;
+  breakdown: (depth?: number) => Record<string, number>;
   pickAt: (clientX: number, clientY: number) => FacilityId | null;
   setTimeOfDay: (hour: number | null) => void;
   setView: (view: CameraView, instant?: boolean) => void;
@@ -85,7 +85,7 @@ function ThreeWorld() {
         window.__alpineDebug = () => renderer.debugInfo();
         window.__alpine = {
           info: () => renderer.debugInfo(),
-          breakdown: () => renderer.drawBreakdown(),
+          breakdown: (depth?: number) => renderer.drawBreakdown(depth),
           pickAt: (x, y) => renderer.pick(x, y),
           setTimeOfDay: (hour) => setHourOverride(hour),
           setView: (view, instant = true) => renderer.setView(view, instant),

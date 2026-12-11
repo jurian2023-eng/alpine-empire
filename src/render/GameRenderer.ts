@@ -862,18 +862,27 @@ export class GameRenderer {
   }
 
   /** Visible draw objects per top-level scene node (performance analysis). */
-  drawBreakdown(): Record<string, number> {
+  drawBreakdown(depth = 1): Record<string, number> {
     const out: Record<string, number> = {};
-    this.scene.children.forEach((child, i) => {
+    const count = (node: THREE.Object3D) => {
       let n = 0;
-      child.traverseVisible((o) => {
+      node.traverseVisible((o) => {
         if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) n++;
       });
-      if (n > 0) {
-        const key = child.name || `${child.type}#${i}`;
-        out[key] = (out[key] ?? 0) + n;
-      }
-    });
+      return n;
+    };
+    const walk = (node: THREE.Object3D, prefix: string, level: number) => {
+      node.children.forEach((child, i) => {
+        if (!child.visible) return;
+        const key = prefix + (child.name || `${child.type}#${i}`);
+        if (level < depth && child.children.length > 0) walk(child, `${key}/`, level + 1);
+        else {
+          const n = count(child);
+          if (n > 0) out[key] = (out[key] ?? 0) + n;
+        }
+      });
+    };
+    walk(this.scene, '', 1);
     return out;
   }
 

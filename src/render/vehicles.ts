@@ -4,12 +4,18 @@ import { litMat, mat, PALETTE } from './materials';
 import { box, cylinder } from './parts';
 import { Polyline } from './path';
 import type { Piste } from './piste';
+import { mergeStatic } from './merge';
 
 export type GroomerKind = 'standard' | 'compact' | 'winch';
 
+/** Groomer model, merged into a few draw calls (it moves as one piece). */
 function buildGroomerModel(kind: GroomerKind = 'standard'): THREE.Group {
+  return mergeStatic(groomerParts(kind));
+}
+
+function groomerParts(kind: GroomerKind = 'standard'): THREE.Group {
   if (kind === 'compact') {
-    const c = buildGroomerModel('standard');
+    const c = groomerParts('standard');
     c.scale.setScalar(0.78);
     return c;
   }
@@ -173,6 +179,8 @@ export class SnowCannons {
 
   constructor(hf: HeightField, pistes: Piste[], level: number) {
     const count = Math.min(8, level);
+    // masts and bases of all cannons share one merged mesh; only the heads turn
+    const statics = new THREE.Group();
     const n = new THREE.Vector2();
     const p = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
@@ -191,9 +199,9 @@ export class SnowCannons {
       const y = hf.heightAt(x, z);
       const cannon = new THREE.Group();
       const mast = cylinder(0.08, 0.1, 2.4, PALETTE.steel, 6);
-      mast.position.y = 1.2;
-      cannon.add(mast);
-      cannon.add(box(0.6, 0.3, 0.6, PALETTE.steelDark, 0, 0.15, 0));
+      mast.position.set(x, y + 1.2, z);
+      statics.add(mast);
+      statics.add(box(0.6, 0.3, 0.6, PALETTE.steelDark, x, y + 0.15, z));
       const head = new THREE.Group();
       const barrel = cylinder(0.32, 0.22, 0.9, '#f2b234', 10);
       barrel.rotation.x = Math.PI / 2.6;
@@ -208,6 +216,7 @@ export class SnowCannons {
       this.nozzles.push(nozzle);
       this.cannons.push({ head, baseYaw: aim, phase: i * 1.7, nozzle, top: new THREE.Vector3(x, y + 2.6, z) });
     }
+    if (count > 0) this.group.add(mergeStatic(statics));
     this.update(0);
   }
 
@@ -353,7 +362,7 @@ export class SnowmobileFleet {
       if (!piste) break;
       let s = this.sleds[i];
       if (!s) {
-        const obj = buildSnowmobile();
+        const obj = mergeStatic(buildSnowmobile());
         this.group.add(obj);
         s = { obj, piste, d: piste.center.length * (0.2 + 0.3 * i) % piste.center.length, dir: i % 2 ? 1 : -1, side: i % 2 ? 1 : -1 };
         this.sleds.push(s);
@@ -427,7 +436,7 @@ export class ServiceVehicles {
     }
     while (this.cars.length < count) {
       const i = this.cars.length;
-      const obj = buildPickup();
+      const obj = mergeStatic(buildPickup());
       this.group.add(obj);
       this.cars.push({ obj, d: (this.route.length * (0.15 + i * 0.35)) % this.route.length, dir: i % 2 ? -1 : 1, pause: 0 });
     }
