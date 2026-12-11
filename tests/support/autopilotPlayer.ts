@@ -235,7 +235,7 @@ export interface PlayerOptions {
 }
 
 export function player(strategy: AutopilotStrategyId | null, checkIn: keyof typeof CHECK_INS, options: PlayerOptions = {}): Player {
-  const labels: Record<AutopilotStrategyId, string> = { growth: 'Wachstum', profit: 'Nettogewinn', satisfaction: 'Zufriedenheit', balanced: 'Ausgewogen' };
+  const labels: Record<AutopilotStrategyId, string> = { growth: 'Wachstum', profit: 'Nettogewinn', satisfaction: 'Zufriedenheit', balanced: 'Ausgewogen', full_build: 'Gebietsausbau' };
   const visits: Record<keyof typeof CHECK_INS, string> = { '8h': 'alle 8 h', daily: 'täglich', rare: 'alle 3 Tage' };
   const suffix = options.suffix ?? '';
   return {

@@ -15,7 +15,7 @@ import {
   runAutopilot,
   withAutopilotSettings,
 } from '../../src/game/autopilot';
-import { emptyManagement, emptyManagementReport, economyOf, setMaintenancePlan } from '../../src/game/management';
+import { emptyManagement, emptyManagementReport, economyOf, setMaintenancePlan, steadyEconomyOf } from '../../src/game/management';
 import { describeLogEntry } from '../../src/game/managementText';
 import { computeOfflineProgress } from '../../src/game/offline';
 import { advance } from '../../src/game/simulation';
@@ -254,10 +254,12 @@ describe('strategies', () => {
 
   it('each strategy reaches its own goal better than the others', () => {
     const r = Object.fromEntries((['growth', 'profit', 'satisfaction', 'balanced'] as const).map((k) => [k, run(k)]));
-    const eco = (k: string) => economyOf(r[k].state);
+    // Phase 06: the goals are long-term (over the year), today's weather would only add noise.
+    const eco = (k: string) => steadyEconomyOf(r[k].state);
     for (const other of ['growth', 'profit', 'satisfaction', 'balanced']) {
       expect(eco('growth').visitorsPerHour, other).toBeGreaterThanOrEqual(eco(other).visitorsPerHour);
-      expect(eco('profit').netPerHour, other).toBeGreaterThanOrEqual(eco(other).netPerHour);
+      // profit = what was really earned during the absence (operating result)
+      expect(r.profit.report.net, other).toBeGreaterThanOrEqual(r[other].report.net);
       expect(eco('satisfaction').satisfaction, other).toBeGreaterThanOrEqual(eco(other).satisfaction);
     }
     for (const k of Object.keys(r)) expect(r[k].report.management.actionCount, k).toBeGreaterThan(0);

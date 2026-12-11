@@ -2,9 +2,10 @@ import { BALANCE } from './config/balance';
 import { cloneHistory, emptyHistory } from './history';
 import { cloneManagement, emptyManagement } from './management';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
+import { cloneWorld, createWorld, effectiveSnow, seedFrom } from './world';
 
 /** Save schema version – see save/migrations.ts for the history. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function emptyUpgrades(): UpgradeLevels {
   const levels = {} as UpgradeLevels;
@@ -13,6 +14,8 @@ export function emptyUpgrades(): UpgradeLevels {
 }
 
 export function createInitialState(now: number): GameState {
+  // Phase 06: a new resort starts on 1 December of year 1 with its own weather seed.
+  const world = createWorld(seedFrom(now), 0);
   return {
     version: SAVE_VERSION,
     createdAt: now,
@@ -20,7 +23,7 @@ export function createInitialState(now: number): GameState {
     simTime: 0,
     money: BALANCE.startMoney,
     reputation: BALANCE.startReputation,
-    snowDepth: BALANCE.startSnowDepth,
+    snowDepth: effectiveSnow(world.snow),
     upgrades: emptyUpgrades(),
     pricing: { ticketFactor: BALANCE.pricing.defaultFactor },
     stats: {
@@ -36,6 +39,7 @@ export function createInitialState(now: number): GameState {
     construction: { projects: [] },
     milestones: {},
     management: emptyManagement(),
+    world,
   };
 }
 
@@ -50,5 +54,6 @@ export function cloneState(state: GameState): GameState {
     construction: { projects: state.construction.projects.map((p) => ({ ...p })) },
     milestones: { ...state.milestones },
     management: cloneManagement(state.management),
+    world: cloneWorld(state.world),
   };
 }

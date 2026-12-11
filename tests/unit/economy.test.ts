@@ -47,7 +47,8 @@ describe('economy', () => {
   });
 
   it('congestion lowers satisfaction', () => {
-    const s = createInitialState(NOW);
+    // Snow as at the start of 0.5.0 (the scenario is about congestion, not snow).
+    const s = { ...createInitialState(NOW), snowDepth: 52 };
     const calm = computeEconomy({ ...s, upgrades: { ...s.upgrades, lift_capacity: 5 } });
     const crowded = computeEconomy({ ...s, upgrades: { ...s.upgrades, marketing: 6 } });
     expect(crowded.utilization).toBeGreaterThan(1);
@@ -69,9 +70,12 @@ describe('economy', () => {
   });
 
   it('steady economy converges reputation to its target', () => {
+    // Phase 06: the annual mean of four season fixed points – converged, so
+    // it does not depend on the reputation it starts from.
     const s = createInitialState(NOW);
-    const steady = computeSteadyEconomy(s);
-    const check = computeEconomy({ ...s, reputation: steady.reputationTarget });
-    expect(Math.abs(check.reputationTarget - steady.reputationTarget)).toBeLessThan(0.5);
+    const low = computeSteadyEconomy({ ...s, reputation: 10 });
+    const high = computeSteadyEconomy({ ...s, reputation: 95 });
+    expect(Math.abs(low.reputationTarget - high.reputationTarget)).toBeLessThan(0.5);
+    expect(Math.abs(low.netPerHour - high.netPerHour) / Math.abs(high.netPerHour)).toBeLessThan(0.01);
   });
 });

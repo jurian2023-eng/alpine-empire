@@ -41,9 +41,11 @@ describe('upgrade forecast', () => {
     expect(Math.round(f.before.liftCapacity)).toBe(588);
     expect(Math.round(f.after.liftCapacity)).toBe(756);
     expect(f.bottleneck).toBe('demand');
-    expect(f.deltaVisitors).toBeCloseTo(0, 6);
+    // Phase 06: over the year a few sunny peak days fill the T-bar, so the
+    // forecast sees a handful more guests – still far from paying the costs.
+    expect(f.deltaVisitors).toBeLessThan(0.005 * f.before.visitorsPerHour);
     expect(f.deltaNet).toBeLessThan(0);
-    expect(f.deltaNet).toBeCloseTo(-f.deltaCosts, 6);
+    expect(f.deltaRevenue).toBeLessThan(0.5 * f.deltaCosts);
     expect(f.reason).toBe('demand_limited');
     expect(f.paybackHours).toBeNull();
     // something that raises demand makes it worthwhile

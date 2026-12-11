@@ -28,6 +28,7 @@ import { clampPriceFactor } from './economy';
 import {
   cloneManagement,
   departmentManager,
+  economyOf,
   forecastModifiers,
   probeModifiers,
   halfStaff,
@@ -38,6 +39,8 @@ import {
   trainingOffer,
 } from './management';
 import { getUpgradeInfo, purchaseUpgrade, upgradeCost } from './upgrades';
+import { DAY_SECONDS, EVENT_IDS, EVENTS, SKI_INTEREST, SUMMER_INTEREST, type EventId } from './config/world';
+import { calendarOfDay, dayIndex, eventAvailable, interestAt, planEvent } from './world';
 import type { AutopilotSettings, Economy, EconomyModifiers, GameState, ManagementLogEntry, ManagementReason, ManagementReport, TrainingProject, UpgradeId, UpgradeLevels } from './types';
 
 /**
@@ -141,7 +144,9 @@ export function autopilotBudget(state: GameState): AutopilotBudget {
   const ap = m.autopilot;
   // Running costs of everything ordered (facilities under construction will cost too).
   const costsPerHour = steadyFor(plannedLevels(state), state.pricing.ticketFactor, forecastModifiers(state)).costsPerHour;
-  const reserve = Math.max(ap.minBalance, ap.reserveHours * costsPerHour);
+  let reserve = Math.max(ap.minBalance, ap.reserveHours * costsPerHour);
+  // Phase 06: the finance manager keeps more back before a quiet season.
+  if (m.managers.finance_manager > 0 && quietSeasonAhead(state)) reserve = Math.max(ap.minBalance, ap.reserveHours * costsPerHour * AUTOPILOT.quietReserve);
   const available = Math.max(0, state.money - reserve);
   let perInvestment = available * ap.maxShare;
   if (ap.maxInvestment > 0) perInvestment = Math.min(perInvestment, ap.maxInvestment);
@@ -155,6 +160,10 @@ export function autopilotBudget(state: GameState): AutopilotBudget {
 /** Which permission covers buying the next level of an upgrade. */
 export function permissionFor(levels: UpgradeLevels, id: UpgradeId): AutopilotPermissionId {
   const def = UPGRADES[id];
+  // Phase 06: summer offers and safety facilities need their own permission –
+  // also for further levels, so no existing permission is silently widened.
+  if (def.group === 'summer') return 'summer_offers';
+  if (def.group === 'safety') return 'safety';
   if (def.kind === 'vehicle') return 'vehicles';
   if (def.kind === 'upgrade' || levels[id] > 0) return 'upgrade_existing';
   if (def.group === 'lift') return 'lifts';
@@ -244,7 +253,8 @@ function effectiveGain(strategy: AutopilotStrategyId, before: Economy, after: Ec
     after.netPerHour - before.netPerHour +
     s.visitorWeight * (after.visitorsPerHour - before.visitorsPerHour) +
     satValue * (after.satisfaction - before.satisfaction) +
-    (isNew ? s.unlockBonus : 0)
+    (isNew ? s.unlockBonus : 0) +
+    (strategy === 'full_build' && c.kind === 'upgrade' ? AUTOPILOT.fullBuildLevelValue : 0)
   );
 }
 
@@ -255,7 +265,13 @@ interface Scored {
   value: number;
 }
 
-/** Strategy value of a change per hour (CHF-equivalent) and whether it is acceptable. */
+/** Levels still missing to the full build (all upgrades at their maximum). */
+export function openLevels(levels: UpgradeLevels): number {
+  let n = 0;
+  for (const id of UPGRADE_ORDER) n += UPGRADES[id].maxLevel - levels[id];
+  return n;
+}
+
 /** How much longer a payback may be because the money would otherwise lie idle (1 … maxStretch). */
 export function idleStretch(available: number, cost: number): number {
   const { ratio, maxStretch } = AUTOPILOT.idleCapital;
@@ -272,6 +288,12 @@ function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c
   const effective = effectiveGain(strategy, before, after, c, levels);
   const maxPayback = s.maxPaybackHours * idleStretch(available, cost);
   if (!(effective > 0.5) || !(cost > 0)) return null;
+  if (strategy === 'full_build' && c.kind === 'upgrade') {
+    // Every allowed level is built, cheapest first (the level value dominates
+    // the score). Never into an annual loss: the resort must stay profitable.
+    if (after.netPerHour <= 0 && dNet < 0) return null;
+    return { candidate: c, score: effective / cost, reason: 'full_build', value: openLevels(levels) };
+  }
   if (cost / effective > maxPayback) return null;
   if (strategy === 'satisfaction') {
     // Guest experience weighs heavily (in `effective`); a single step may
@@ -463,6 +485,7 @@ export function targetPriceFactor(state: GameState, strategy: AutopilotStrategyI
       case 'satisfaction':
         return eco.netPerHour >= AUTOPILOT.satisfactionPriceShare * bestNet ? eco.satisfaction : -Infinity;
       case 'balanced':
+      case 'full_build':
         return eco.netPerHour >= 0.95 * bestNet ? eco.netPerHour + 0.3 * eco.grossPerHour * eco.satisfaction : -Infinity;
     }
   };
@@ -501,6 +524,49 @@ export function targetPlan(state: GameState, strategy: AutopilotStrategyId): { p
   return { plan: best.plan, gain: best.value - currentNet };
 }
 
+/** Little demand in the coming game days (late spring, November)? */
+export function quietSeasonAhead(state: GameState): boolean {
+  const today = dayIndex(state.world, state.simTime);
+  let sum = 0;
+  for (let d = 0; d < AUTOPILOT.quietDays; d++) {
+    const doy = calendarOfDay(today + d).dayOfYear;
+    sum += interestAt(SKI_INTEREST, doy) + interestAt(SUMMER_INTEREST, doy);
+  }
+  return sum / AUTOPILOT.quietDays < AUTOPILOT.quietInterest;
+}
+
+/** Expected extra income of an event, from today's economy (CHF). */
+export function eventValue(state: GameState, id: EventId): number {
+  const def = EVENTS[id];
+  const eco = economyOf(state);
+  const hours = (def.days * DAY_SECONDS) / 3600;
+  return hours * (eco.grossPerHour * def.demand * 0.8 + eco.visitorsPerHour * (1 + def.demand) * def.revenuePerGuest);
+}
+
+/**
+ * Events (permission «Veranstaltungen», marketing lead): the one with the
+ * best expected surplus, if it covers its cost with a margin and fits the
+ * budget. Never more than the event limit, never twice (world.ts rules).
+ */
+function decideEvent(state: GameState, report: ManagementReport | null, offline: boolean): void {
+  const m = state.management;
+  if (!m.autopilot.permissions.events || m.managers.marketing_lead <= 0) return;
+  const b = autopilotBudget(state);
+  let best: { id: EventId; value: number } | null = null;
+  for (const id of EVENT_IDS) {
+    if (eventAvailable(state, id) !== null || EVENTS[id].cost > b.budget) continue;
+    const value = eventValue(state, id);
+    if (value < EVENTS[id].cost * AUTOPILOT.eventPayback) continue;
+    if (!best || value - EVENTS[id].cost > best.value - EVENTS[best.id].cost) best = { id, value };
+  }
+  if (!best) return;
+  const result = planEvent(state, best.id, true);
+  if (!result.ok) return;
+  adopt(state, result.state);
+  spend(state, report, result.cost);
+  record(state, report, { t: state.simTime, action: 'event', target: best.id, amount: 1, cost: result.cost, reason: 'event', value: best.value, strategy: m.autopilot.strategy, offline });
+}
+
 /** Price and maintenance plan (every AUTOPILOT.operationsHours, mutable). */
 export function decideOperations(state: GameState, report: ManagementReport | null, offline: boolean): void {
   const m = state.management;
@@ -524,6 +590,7 @@ export function decideOperations(state: GameState, report: ManagementReport | nu
       record(state, report, { t: state.simTime, action: 'plan', target: plan, amount: 0, cost: 0, reason: 'plan', value: gain, strategy, offline });
     }
   }
+  decideEvent(state, report, offline);
 }
 
 /**

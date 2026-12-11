@@ -10,6 +10,7 @@ import { MemoryStorage } from '../../src/game/save/storage';
 import { SAVE_VERSION } from '../../src/game/state';
 import { NO_MODIFIERS } from '../../src/game/economy';
 import type { UpgradeId } from '../../src/game/types';
+import { currentConditions } from '../../src/game/world';
 
 /**
  * Real saves written by the published 0.4.0-alpha (live site, Chromium,
@@ -42,7 +43,8 @@ describe('migration of real 0.4.0-alpha saves (v4 → v5)', () => {
         expect(s.construction).toEqual(original.state.construction);
         expect(s.construction.projects.map((p) => p.id)).toEqual(['restaurant']);
         expect(s.milestones).toEqual(original.state.milestones);
-        expect(s.history).toEqual(original.state.history);
+        // Phase 06 adds the revenue line «events» (0 for old saves); everything else is unchanged.
+        expect(JSON.parse(JSON.stringify(s.history, (k, v) => (k === 'events' && v === 0 ? undefined : v)))).toEqual(original.state.history);
         expect(s.stats).toEqual(original.state.stats);
       });
 
@@ -58,7 +60,8 @@ describe('migration of real 0.4.0-alpha saves (v4 → v5)', () => {
         for (const p of AUTOPILOT_PERMISSION_IDS) expect(m.autopilot.permissions[p], p).toBe(false);
         expect(m.log).toEqual([]);
         expect(economyModifiers(parsed.state)).toBe(NO_MODIFIERS);
-        expect(economyOf(parsed.state)).toEqual(computeEconomy(parsed.state));
+        // No management effects: the same economy as without modifiers (on the game day's conditions, Phase 06).
+        expect(economyOf(parsed.state)).toEqual(computeEconomy(parsed.state, NO_MODIFIERS, currentConditions(parsed.state, NO_MODIFIERS)));
       });
 
       it('finishes the running construction during an absence exactly once', () => {

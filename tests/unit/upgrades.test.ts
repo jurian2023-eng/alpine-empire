@@ -67,7 +67,7 @@ describe('upgrades', () => {
     // pistes of the new lifts exist, so a new lift is connected once built
     const unlocked = {
       ...s,
-      upgrades: { ...s.upgrades, lift_capacity: 3, piste_grooming: 1, marketing: 1, chairlift: 1, blue_piste: 1, kiosk: 1, larch_piste: 1, red_piste: 1, black_piste: 1, gondola: 1 },
+      upgrades: { ...s.upgrades, lift_capacity: 3, piste_grooming: 1, snowmaking: 2, marketing: 1, chairlift: 1, blue_piste: 1, kiosk: 1, larch_piste: 1, red_piste: 1, black_piste: 1, gondola: 1, hiking_trails: 1, bike_trails: 1 },
     };
     const rev = (e: ReturnType<typeof previewUpgrade>['after'], id: string) => e.revenue.find((r) => r.id === id)!.perHour;
     const cost = (e: ReturnType<typeof previewUpgrade>['after'], id: string) => e.costs.find((c) => c.id === id)!.perHour;
@@ -102,6 +102,18 @@ describe('upgrades', () => {
       groomer_winch: (p) => p.after.grooming.power > p.before.grooming.power,
       snowmobile: (p) => p.after.satisfaction > p.before.satisfaction,
       service_vehicle: (p) => cost(p.after, 'maintenance') < cost(p.before, 'maintenance'),
+      // Phase 06: summer offers and safety facilities act over the year (annual forecast).
+      hiking_trails: (p) => p.steadyAfter.summerVisitors > p.steadyBefore.summerVisitors,
+      bike_trails: (p) => p.steadyAfter.summerVisitors > p.steadyBefore.summerVisitors,
+      bike_rental: (p) => rev(p.steadyAfter, 'services') > rev(p.steadyBefore, 'services'),
+      viewing_platform: (p) => p.steadyAfter.summerVisitors > p.steadyBefore.summerVisitors,
+      summer_toboggan: (p) => p.steadyAfter.summerVisitors > p.steadyBefore.summerVisitors,
+      weather_station: (p) => p.steadyAfter.liftAvailability > p.steadyBefore.liftAvailability && p.steadyAfter.snowQuality > p.steadyBefore.snowQuality,
+      water_reservoir: (p) => p.steadyAfter.snowQuality > p.steadyBefore.snowQuality,
+      snowmaking_hp: (p) => p.steadyAfter.snowQuality > p.steadyBefore.snowQuality,
+      wind_protection: (p) => p.steadyAfter.liftAvailability > p.steadyBefore.liftAvailability,
+      avalanche_protection: (p) => p.steadyAfter.pisteAvailability > p.steadyBefore.pisteAvailability,
+      rescue_station: (p) => p.steadyAfter.satisfaction > p.steadyBefore.satisfaction,
     };
     for (const id of UPGRADE_IDS) {
       expect(effects[id](previewUpgrade(unlocked, id)), id).toBe(true);

@@ -122,6 +122,17 @@ const UPGRADE_FACILITY: Record<UpgradeId, FacilityId> = {
   groomer_winch: 'grooming',
   snowmobile: 'grooming',
   service_vehicle: 'workshop',
+  hiking_trails: 'hiking_trails',
+  bike_trails: 'bike_trails',
+  bike_rental: 'bike_rental',
+  viewing_platform: 'viewing_platform',
+  summer_toboggan: 'summer_toboggan',
+  weather_station: 'weather_station',
+  water_reservoir: 'water_reservoir',
+  snowmaking_hp: 'snowmaking',
+  wind_protection: 'wind_protection',
+  avalanche_protection: 'avalanche_protection',
+  rescue_station: 'rescue_station',
 };
 
 /**

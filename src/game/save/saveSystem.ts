@@ -22,6 +22,7 @@ import { emptyManagement } from '../management';
 import { normalizeAutopilot } from '../autopilot';
 import {
   AUTOPILOT,
+  AUTOPILOT_STRATEGY_IDS,
   MAINTENANCE,
   MAINTENANCE_PLAN_IDS,
   MANAGER_IDS,
@@ -34,6 +35,9 @@ import {
 } from '../config/staff';
 import type { ManagementLogEntry, ManagementState, TrainingProject } from '../types';
 import type { KeyValueStorage } from './storage';
+import { EVENT_IDS, EVENTS, MAX_EVENTS, SNOW, type EventId } from '../config/world';
+import { createWorld, dayIndex, effectiveSnow, seedFrom } from '../world';
+import type { PlannedEvent, WorldState } from '../types';
 
 export const SAVE_KEYS = {
   main: 'alpine-empire.save',
@@ -167,8 +171,8 @@ function normalizeMilestones(raw: unknown): Record<string, number> | null {
   return out;
 }
 
-const LOG_ACTIONS = ['upgrade', 'hire', 'training', 'price', 'plan'] as const;
-const LOG_REASONS = ['payback', 'satisfaction', 'growth', 'price_profit', 'price_growth', 'price_satisfaction', 'plan'] as const;
+const LOG_ACTIONS = ['upgrade', 'hire', 'training', 'price', 'plan', 'event'] as const;
+const LOG_REASONS = ['payback', 'satisfaction', 'growth', 'price_profit', 'price_growth', 'price_satisfaction', 'plan', 'full_build', 'event'] as const;
 
 function normalizeLog(raw: unknown): ManagementLogEntry[] {
   const list = Array.isArray(raw) ? raw : [];
@@ -185,7 +189,7 @@ function normalizeLog(raw: unknown): ManagementLogEntry[] {
       cost: num(e.cost, 0, 0, 1e15),
       reason: e.reason as ManagementLogEntry['reason'],
       value: num(e.value, 0, -1e15, 1e15),
-      strategy: (['growth', 'profit', 'satisfaction', 'balanced'] as const).includes(e.strategy as 'growth') ? (e.strategy as ManagementLogEntry['strategy']) : 'balanced',
+      strategy: (AUTOPILOT_STRATEGY_IDS as readonly string[]).includes(e.strategy as string) ? (e.strategy as ManagementLogEntry['strategy']) : 'balanced',
       offline: e.offline === true,
     });
   }
@@ -246,6 +250,40 @@ export function normalizeManagement(raw: unknown, simTime: number): ManagementSt
 }
 
 /**
+ * Phase 06 world. A save without a world (0.5.0 and older, migrated to v6)
+ * starts its calendar on 1 December at its current simTime – the resort
+ * continues in winter, as before – with a weather seed from its creation
+ * time and its snow spread over the three zones.
+ */
+export function normalizeWorld(raw: unknown, simTime: number, createdAt: number, snowDepth: number): WorldState {
+  const r = obj(raw);
+  const seed = typeof r.seed === 'number' && Number.isInteger(r.seed) && r.seed >= 0 && r.seed <= 0xffffffff ? r.seed : seedFrom(createdAt);
+  const world = createWorld(seed, num(r.epoch, simTime, simTime - 1e10, simTime));
+  // Zones from the save (each clamped; a broken zone falls back to the
+  // spread of the stored depth), or – without a world – from the stored depth.
+  const scale = snowDepth / effectiveSnow(SNOW.start);
+  const snow = Array.isArray(r.snow) ? (r.snow as unknown[]) : [];
+  world.snow = [0, 1, 2].map((z) => num(snow[z], SNOW.start[z] * scale, 0, 1000)) as [number, number, number];
+  const ev = obj(r.events);
+  const today = dayIndex(world, simTime);
+  const planned: PlannedEvent[] = [];
+  for (const item of Array.isArray(ev.planned) ? ev.planned : []) {
+    const e = obj(item);
+    const id = e.id as EventId;
+    if (!EVENT_IDS.includes(id) || planned.some((x) => x.id === id) || planned.length >= MAX_EVENTS) continue;
+    const def = EVENTS[id];
+    const planDay = Math.floor(num(e.planDay, today, 0, today));
+    const openDay = Math.floor(num(e.openDay, planDay + def.prepDays, planDay, planDay + def.prepDays));
+    planned.push({ id, planDay, openDay, endDay: openDay + def.days, cost: num(e.cost, def.cost, 0, 1e12), auto: bool(e.auto, false), earned: num(e.earned, 0, 0, 1e15) });
+  }
+  const last: WorldState['events']['last'] = {};
+  const lastRaw = obj(ev.last);
+  for (const id of EVENT_IDS) if (typeof lastRaw[id] === 'number') last[id] = Math.floor(num(lastRaw[id], 0, -1e6, today));
+  world.events = { planned, last, held: Math.floor(num(ev.held, 0, 0, 1e9)) };
+  return world;
+}
+
+/**
  * Turns arbitrary (migrated) JSON into a valid GameState. Missing or broken
  * fields fall back to defaults; unknown upgrade ids are dropped; levels are
  * clamped to the valid range. This makes adding fields in later versions safe.
@@ -294,8 +332,14 @@ export function normalizeState(raw: unknown, now: number): GameState {
     construction: { projects: normalizeProjects(r.construction, upgrades) },
     milestones: {},
     management: emptyManagement(),
+    world: base.world,
   };
   state.management = normalizeManagement(r.management, state.simTime);
+  state.world = normalizeWorld(r.world, state.simTime, state.createdAt, state.snowDepth);
+  // The effective depth follows the zones. A migrated save keeps its stored
+  // depth exactly (its zones were derived from it; loading again changes nothing).
+  const effective = effectiveSnow(state.world.snow);
+  if (Math.abs(effective - state.snowDepth) > 0.01) state.snowDepth = effective;
   // Older saves: milestones already met are recorded without a notice.
   state.milestones = normalizeMilestones(r.milestones) ?? metMilestones(state);
   return state;

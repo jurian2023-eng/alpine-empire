@@ -1,7 +1,7 @@
 import { BALANCE } from './config/balance';
 import { AUTOPILOT } from './config/staff';
 import { UPGRADES, UPGRADE_ORDER } from './config/upgrades';
-import { averageSnowDepth, clampPriceFactor, computeEconomy, computeSteadyEconomy, NO_MODIFIERS } from './economy';
+import { clampPriceFactor, computeQuickAnnualEconomy, computeSteadyEconomy, NO_MODIFIERS } from './economy';
 import { cloneManagement, forecastModifiers, probeModifiers } from './management';
 import { plannedLevels } from './construction';
 import { cloneState } from './state';
@@ -48,6 +48,17 @@ export const UPGRADE_ROLE: Record<UpgradeId, UpgradeRole> = {
   groomer_winch: 'quality',
   snowmobile: 'quality',
   service_vehicle: 'cost',
+  hiking_trails: 'offer',
+  bike_trails: 'offer',
+  bike_rental: 'spend',
+  viewing_platform: 'offer',
+  summer_toboggan: 'offer',
+  weather_station: 'quality',
+  water_reservoir: 'quality',
+  snowmaking_hp: 'quality',
+  wind_protection: 'lift',
+  avalanche_protection: 'quality',
+  rescue_station: 'quality',
 };
 
 /** Upgrades that change capacity or demand – candidates that can make another one pay off. */
@@ -138,10 +149,8 @@ export function steadyFor(upgrades: UpgradeLevels, factor: number, mods: Economy
  * other; decisions themselves are always checked with steadyFor.
  */
 export function estimateAt(upgrades: UpgradeLevels, factor: number, reputation: number, mods: EconomyModifiers = NO_MODIFIERS): Economy {
-  return computeEconomy(
-    { upgrades, pricing: { ticketFactor: factor }, reputation, snowDepth: averageSnowDepth(upgrades), simTime: 0 },
-    mods,
-  );
+  // Annual mean (winter and summer) so summer and safety investments rank fairly.
+  return computeQuickAnnualEconomy({ upgrades, pricing: { ticketFactor: factor }, reputation, snowDepth: 0, simTime: 0 }, mods);
 }
 
 const withLevel = (upgrades: UpgradeLevels, id: UpgradeId, delta = 1): UpgradeLevels => ({

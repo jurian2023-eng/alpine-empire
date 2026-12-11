@@ -9,7 +9,10 @@ const MAX_LEVELS = UPGRADE_ORDER.reduce((s, id) => s + UPGRADES[id].maxLevel, 0)
 const TOTAL = 30 * 24 * H;
 
 const runs = new Map<string, StrategyRun>();
-for (const s of STRATEGIES) runs.set(s.id, runStrategy(s, TOTAL, CHECKPOINTS, MAX_LEVELS, s.checkInEvery === 0 ? 20 : 10));
+// Phase 06: the 150 % price runs into the second winter – its summer
+// reputation stays below the gondola's last requirement (see below).
+const LONG = 50 * 24 * H;
+for (const s of STRATEGIES) runs.set(s.id, runStrategy(s, s.id === 'priceMax' ? LONG : TOTAL, CHECKPOINTS, MAX_LEVELS, s.checkInEvery === 0 ? 20 : 10));
 
 if (process.env.BALANCE_REPORT) {
   const fmt = (n: number) => Math.round(n).toLocaleString('de-CH');
@@ -20,7 +23,7 @@ if (process.env.BALANCE_REPORT) {
       console.log(`| ${formatDuration(s.t)} | ${s.levels}/${MAX_LEVELS} | ${fmt(s.money)} | ${fmt(s.netPerHour)} | ${fmt(s.visitorsPerHour)} | ${s.reputation.toFixed(0)} | ${fmt(s.invested)} |`);
     }
     console.log('Stufen am Ende', JSON.stringify(run.state.upgrades));
-    console.log(`komplett ausgebaut: ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht innerhalb von 30 Tagen'}; min Netto/h ${fmt(run.minNet)}`);
+    console.log(`komplett ausgebaut: ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht innerhalb von 30 Tagen'}; min Netto/h ${fmt(run.minNet)}; max Netto/h ${fmt(run.maxNet)}; min Kontostand ${fmt(run.minMoney)}`);
     const firsts = ['chairlift', 'blue_piste', 'restaurant', 'larch_lift', 'express_lift', 'hotel', 'gondola', 'black_piste'].map((id) => `${id} @ ${run.purchases.find((p) => p.id === id) ? formatDuration(run.purchases.find((p) => p.id === id)!.t) : '–'}`);
     console.log(firsts.join(', '));
   }
@@ -53,9 +56,17 @@ describe('long-term progression (30 days, real offline code)', () => {
   });
 
   it('the current content can be completed (no dead end) within 30 days', () => {
-    for (const id of ['active', 'checkin8h', 'daily', 'priceMax', 'priceMin']) {
+    for (const id of ['active', 'checkin8h', 'daily', 'priceMin']) {
       expect(runs.get(id)!.completedAt).toBeLessThan(TOTAL);
     }
+  });
+
+  it('the 150 % price completes too, but only after its reputation recovers in the second winter', () => {
+    // 42 days = one game year: in summer the expensive resort lacks the
+    // reputation for the last gondola level, in the next winter it gets it.
+    const max = runs.get('priceMax')!;
+    expect(max.completedAt).toBeGreaterThan(TOTAL);
+    expect(max.completedAt).toBeLessThan(LONG);
   });
 
   it('income grows strongly from the first hour to the developed resort', () => {
@@ -64,8 +75,15 @@ describe('long-term progression (30 days, real offline code)', () => {
     expect(at(24 * H).netPerHour).toBeGreaterThan(at(H).netPerHour * 3);
   });
 
-  it('every strategy stays profitable – no punishment for absence', () => {
-    for (const run of runs.values()) expect(run.minNet).toBeGreaterThan(0);
+  // Phase 06: off-season and closed pistes (no snow, danger) cost standby
+  // costs – a resort with nothing to offer may lose a little for a while, but
+  // nobody ever goes into debt and the losses stay small against its season.
+  it('every strategy stays solvent – no punishment for absence', () => {
+    for (const run of runs.values()) {
+      expect(run.minMoney).toBeGreaterThanOrEqual(0);
+      expect(run.minNet).toBeGreaterThan(-0.1 * run.maxNet);
+      expect(run.snapshots.at(-1)!.money + run.snapshots.at(-1)!.invested).toBeGreaterThan(run.snapshots[0].money + run.snapshots[0].invested);
+    }
   });
 
   it('extreme prices earn less than the default price', () => {

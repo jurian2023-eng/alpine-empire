@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/game/config/balance';
 import { SEGMENT_IDS, SEGMENTS } from '../../src/game/config/guests';
 import { UPGRADES } from '../../src/game/config/upgrades';
-import { chairliftCapacity, computeEconomy, tbarCapacity } from '../../src/game/economy';
+import { chairliftCapacity, computeEconomy, NO_MODIFIERS, tbarCapacity } from '../../src/game/economy';
+import { currentConditions } from '../../src/game/world';
 import { FACILITIES, FACILITY_IDS, facilityReport } from '../../src/game/facilities';
 import { advance } from '../../src/game/simulation';
 import { createInitialState } from '../../src/game/state';
@@ -128,6 +129,6 @@ describe('facility reports', () => {
     // the valley station shows the whole operation
     const t = facilityReport(s, 'talstation');
     expect(t.upgrade).toBeNull();
-    expect(t.contributionPerHour).toBeCloseTo(computeEconomy(s).netPerHour, 6);
+    expect(t.contributionPerHour).toBeCloseTo(computeEconomy(s, NO_MODIFIERS, currentConditions(s, NO_MODIFIERS)).netPerHour, 6);
   });
 });

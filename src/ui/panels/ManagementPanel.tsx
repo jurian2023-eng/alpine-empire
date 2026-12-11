@@ -60,6 +60,7 @@ const STRATEGY_HINT: Record<AutopilotStrategyId, string> = {
   profit: 'Nur Investitionen, die sich schnell bezahlt machen; Preis auf höchsten Gewinn.',
   satisfaction: 'Zufriedene Gäste zuerst – nichts, was das Erlebnis verschlechtert.',
   balanced: 'Gewinn, Wachstum und Zufriedenheit im Gleichgewicht.',
+  full_build: 'Baut alle erlaubten Stufen nach und nach aus, die günstigsten zuerst – unabhängig von der Amortisation, aber nie in einen Jahresverlust. Reserve, Limiten und Erlaubnisse gelten weiter.',
 };
 
 /** Structural key: forecasts only change when levels, staff, managers, programs, plan or price change. */
