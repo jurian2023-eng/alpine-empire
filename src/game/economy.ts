@@ -439,14 +439,27 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const fee = parkingFee(u);
   const kioskBase = UPGRADES.kiosk.effectPerLevel * u.kiosk;
 
-  // Lifts: allocate the transported guests by capacity (for display only –
-  // each guest is counted once). Mountain riders eat on the mountain.
-  const liftCap = lifts.reduce((s, l) => s + l.capacity, 0);
+  // Lifts: allocate the transported guests (for display and meals – each
+  // guest is counted once). Beginners and part of the families stay on the
+  // valley T-bar, the others ride the mountain lifts; whatever one side
+  // cannot carry moves to the other. Within a side guests spread by capacity.
+  // So a bigger T-bar never pulls guests off the mountain while the mountain
+  // lifts have room. Mountain riders eat on the mountain.
+  const tbarLift = lifts.find((l) => l.id === 'tbar');
+  const tbarCap = tbarLift?.capacity ?? 0;
+  const mountainCap = lifts.reduce((s, l) => s + (l.id === 'tbar' ? 0 : l.capacity), 0);
+  const valleyWant = mountainCap > 0 ? visitorsBy.reduce((s, v, k) => s + v * SEGMENTS[SEGMENT_IDS[k]].valleyShare, 0) : visitorsPerHour;
+  let valleyUse = Math.min(tbarCap, valleyWant);
+  let mountainUse = Math.min(mountainCap, visitorsPerHour - valleyUse);
+  valleyUse = Math.min(tbarCap, visitorsPerHour - mountainUse);
+  mountainUse = Math.max(0, visitorsPerHour - valleyUse);
   let mountainShare = 0;
   let summitShare = 0;
   for (const l of lifts) {
-    const share = liftCap > 0 ? l.capacity / liftCap : 0;
-    l.usage = visitorsPerHour * share;
+    const side = l.id === 'tbar' ? valleyUse : mountainUse;
+    const sideCap = l.id === 'tbar' ? tbarCap : mountainCap;
+    l.usage = sideCap > 0 ? side * (l.capacity / sideCap) : 0;
+    const share = visitorsPerHour > 0 ? l.usage / visitorsPerHour : 0;
     const def = LIFTS.find((x) => x.id === l.id);
     if (l.id === 'chairlift' || def?.mountain) mountainShare += share;
     if (def?.summit) summitShare += share;

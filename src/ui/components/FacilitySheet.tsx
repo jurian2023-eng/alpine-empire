@@ -3,12 +3,14 @@ import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
 import { UPGRADES } from '../../game/config/upgrades';
 import { facilityReport, type FacilityId } from '../../game/facilities';
-import { formatCHF, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
+import { formatCHF, formatDuration, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
 import type { Economy, LiftId, PisteId } from '../../game/types';
-import { previewUpgrade } from '../../game/upgrades';
+import { projectViews } from '../../game/construction';
+import { previewUpgrade, siteStatus } from '../../game/upgrades';
 import { requirementText } from '../explain';
 import { PRIMARY } from '../metrics';
 import { Icon } from './Icon';
+import { ProjectProgress, SITE_STATUS_LABEL } from './UpgradeCard';
 
 /** Guard against the tap that opened the sheet also hitting its buy button. */
 const ARM_DELAY_MS = 450;
@@ -126,6 +128,9 @@ function Sheet({ id }: { id: FacilityId }) {
   const cap = capacityLine(id, report.economy, report.built);
   const affordable = info?.status === 'available';
   const isNew = def?.kind === 'facility' && (info?.level ?? 0) === 0;
+  const isFacility = def?.kind === 'facility';
+  const site = upgradeId && isFacility ? siteStatus(game, upgradeId) : null;
+  const view = useMemo(() => (upgradeId ? (projectViews(game).find((v) => v.project.id === upgradeId) ?? null) : null), [game, upgradeId]);
   const gain = preview ? preview.steadyAfter.netPerHour - preview.steadyBefore.netPerHour : 0;
   const shared = id === 'grooming' || id === 'beginner_piste';
 
@@ -140,6 +145,14 @@ function Sheet({ id }: { id: FacilityId }) {
           <span>
             {report.def.type}
             {info ? ` · Stufe ${info.level}/${info.maxLevel}` : ''}
+            {site ? (
+              <>
+                {' · '}
+                <strong className={`sheet__site sheet__site--${site}`} data-testid="sheet-site">
+                  {SITE_STATUS_LABEL[site]}
+                </strong>
+              </>
+            ) : null}
           </span>
         </div>
         <button className="icon-btn" onClick={() => gameController.selectFacility(null)} aria-label="Schliessen" data-testid="sheet-close">
@@ -175,6 +188,12 @@ function Sheet({ id }: { id: FacilityId }) {
         </p>
       ) : null}
 
+      {isNew && info && info.status !== 'locked' && !view ? (
+        <p className="sheet__note" data-testid="sheet-plot">
+          Freier Bauplatz. Bauzeit ca. {formatDuration(info.buildSeconds)} – Einnahmen und Betriebskosten beginnen erst mit der Fertigstellung.
+        </p>
+      ) : null}
+
       {preview && upgradeId ? (
         <dl className="card__effects">
           <div>
@@ -194,8 +213,10 @@ function Sheet({ id }: { id: FacilityId }) {
         </dl>
       ) : null}
 
+      {view ? <ProjectProgress view={view} testId="sheet-project" /> : null}
+
       <div className="sheet__actions">
-        {info && upgradeId ? (
+        {info && upgradeId && !view ? (
           info.status === 'max_level' ? (
             <p className="card__maxed">
               <Icon name="check" size={16} /> Maximal ausgebaut
@@ -214,9 +235,14 @@ function Sheet({ id }: { id: FacilityId }) {
               <span className="btn__label">
                 {info.status === 'locked' ? (
                   <>Gesperrt · {formatCHF(info.cost ?? 0)}</>
+                ) : info.status === 'queue_full' ? (
+                  <>Bauliste voll · {formatCHF(info.cost ?? 0)}</>
+                ) : info.status === 'no_slot' ? (
+                  <>Kein Fahrzeugplatz · {formatCHF(info.cost ?? 0)}</>
                 ) : affordable ? (
                   <>
                     <Icon name={isNew ? 'build' : 'up'} size={16} /> {isNew ? 'Bauen' : 'Ausbauen'} · {formatCHF(info.cost ?? 0)}
+                    {info.buildSeconds > 0 ? <span className="btn__sub"> · {formatDuration(info.buildSeconds)}</span> : null}
                   </>
                 ) : (
                   <>
@@ -231,11 +257,12 @@ function Sheet({ id }: { id: FacilityId }) {
           className="btn btn--ghost"
           onClick={() => {
             gameController.selectFacility(null);
-            gameController.setPanel(id === 'talstation' ? 'finance' : 'build');
+            if (isFacility) useAppStore.setState({ constructTab: view ? 'projects' : 'sites', constructGroup: 'all' });
+            gameController.setPanel(id === 'talstation' ? 'finance' : isFacility ? 'construct' : 'build');
           }}
           data-testid="sheet-menu"
         >
-          {id === 'talstation' ? 'Finanzen öffnen' : 'Im Ausbau-Menü'}
+          {id === 'talstation' ? 'Finanzen öffnen' : isFacility ? (view ? 'Zu den Bauprojekten' : 'Im Bau-Menü') : 'Im Ausbau-Menü'}
         </button>
       </div>
     </section>

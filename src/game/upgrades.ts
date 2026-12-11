@@ -1,6 +1,6 @@
 import { BALANCE } from './config/balance';
 import { UPGRADE_ORDER, UPGRADES } from './config/upgrades';
-import { buildSeconds, plannedLevel, plannedLevels, projectFor } from './construction';
+import { activeProjects, buildSeconds, plannedLevel, plannedLevels, projectFor } from './construction';
 import { computeEconomy, computeSteadyEconomy, fleetOf } from './economy';
 import { cloneState } from './state';
 import type { ConstructionProject, Economy, GameState, UpgradeId } from './types';
@@ -169,4 +169,26 @@ export function unlockedSites(state: GameState): Partial<Record<UpgradeId, boole
     out[id] = unmetRequirements(state, id).length === 0;
   }
   return out;
+}
+
+/**
+ * State of a build site / facility as the build menu shows it (§5 of the
+ * Phase 04 order). "Fertiggestellt" (just completed) is a session notice in
+ * the UI and not part of the game state.
+ *  - locked:    requirements not met (Gesperrt)
+ *  - available: can be ordered now or once the money is there (Verfügbar)
+ *  - planned:   ordered, waiting for a free construction crew (Geplant)
+ *  - building:  a crew is working on it (Im Bau / Ausbau läuft)
+ *  - operating: built and running, further levels possible (In Betrieb)
+ *  - complete:  highest level reached (Vollständig ausgebaut)
+ */
+export type SiteStatus = 'locked' | 'available' | 'planned' | 'building' | 'operating' | 'complete';
+
+export function siteStatus(state: GameState, id: UpgradeId): SiteStatus {
+  const index = state.construction.projects.findIndex((p) => p.id === id);
+  if (index >= 0) return activeProjects(state)[index] ? 'building' : 'planned';
+  const level = state.upgrades[id];
+  if (level >= UPGRADES[id].maxLevel) return 'complete';
+  if (level > 0) return 'operating';
+  return unmetRequirements(state, id).length > 0 ? 'locked' : 'available';
 }

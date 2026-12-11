@@ -10,6 +10,7 @@ import { FacilitySheet } from './ui/components/FacilitySheet';
 import { Icon } from './ui/components/Icon';
 import { gameController } from './app/gameController';
 import { BuildPanel } from './ui/panels/BuildPanel';
+import { ConstructPanel } from './ui/panels/ConstructPanel';
 import { FinancePanel } from './ui/panels/FinancePanel';
 import { SettingsPanel } from './ui/panels/SettingsPanel';
 import { WorldView } from './ui/world/WorldView';
@@ -54,7 +55,7 @@ export function App() {
                   </button>
                 </div>
               </div>
-              {panel === 'build' ? <BuildPanel /> : panel === 'finance' ? <FinancePanel /> : <SettingsPanel />}
+              {panel === 'construct' ? <ConstructPanel /> : panel === 'build' ? <BuildPanel /> : panel === 'finance' ? <FinancePanel /> : <SettingsPanel />}
             </aside>
           )}
           <NavBar />

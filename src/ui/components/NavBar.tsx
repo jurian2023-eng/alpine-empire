@@ -4,13 +4,15 @@ import { Icon } from './Icon';
 
 const TABS: { id: PanelId; label: string; icon: string }[] = [
   { id: 'resort', label: 'Skigebiet', icon: 'mountain' },
-  { id: 'build', label: 'Ausbau', icon: 'build' },
+  { id: 'construct', label: 'Bauen', icon: 'crane' },
+  { id: 'build', label: 'Ausbau', icon: 'up' },
   { id: 'finance', label: 'Finanzen', icon: 'finance' },
   { id: 'settings', label: 'Optionen', icon: 'settings' },
 ];
 
 export function NavBar() {
   const panel = useAppStore((s) => s.panel);
+  const projects = useAppStore((s) => s.game.construction.projects.length);
   const hint = useAppStore((s) => !s.game.tutorial.firstUpgradeDone);
   return (
     <nav className="nav" aria-label="Hauptmenü">
@@ -24,6 +26,11 @@ export function NavBar() {
         >
           <Icon name={tab.icon} size={22} />
           <span>{tab.label}</span>
+          {tab.id === 'construct' && projects > 0 ? (
+            <span className="nav__count" data-testid="nav-projects" aria-label={`${projects} Bauprojekte`}>
+              {projects}
+            </span>
+          ) : null}
         </button>
       ))}
     </nav>

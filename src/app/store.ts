@@ -11,6 +11,8 @@ export type AppPhase = 'loading' | 'title' | 'intro' | 'playing' | 'error';
 /** 'construct' = Bauen (build sites, projects, fleet, goals), 'build' = Ausbau (upgrades). */
 export type PanelId = 'resort' | 'construct' | 'build' | 'finance' | 'settings';
 export type ConstructTab = 'sites' | 'projects' | 'fleet' | 'goals';
+/** Category filter of the build sites (BuildGroup or all). */
+export type ConstructGroup = 'all' | 'lift' | 'piste' | 'gastronomy' | 'lodging' | 'service' | 'technical';
 
 /** Something that happened while playing (completed project, milestone) – session only. */
 export interface GameEvent {
@@ -59,6 +61,7 @@ export interface AppState {
   /** Phones: management panel at full height instead of the compact half. */
   panelExpanded: boolean;
   constructTab: ConstructTab;
+  constructGroup: ConstructGroup;
   /** Latest completions and milestones (newest first). */
   events: GameEvent[];
 }
@@ -88,6 +91,7 @@ export const useAppStore = create<AppState>(() => ({
   updateAvailable: false,
   panelExpanded: false,
   constructTab: 'sites',
+  constructGroup: 'all',
   events: [],
 }));
 

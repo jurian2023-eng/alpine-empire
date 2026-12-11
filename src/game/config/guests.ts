@@ -51,6 +51,11 @@ export interface SegmentDefinition {
   varietyWeight: number;
   /** Average hours on the slopes (visual estimate for the 3D world). */
   stayHours: number;
+  /**
+   * Share of the group that stays on the valley T-bar and the practice slope
+   * once mountain lifts exist (the rest rides the mountain lifts).
+   */
+  valleyShare: number;
 }
 
 export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
@@ -75,6 +80,7 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
     comfortWeight: 0.6,
     varietyWeight: 0.5,
     stayHours: 0.14,
+    valleyShare: 0.85,
   },
   families: {
     id: 'families',
@@ -97,6 +103,7 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
     comfortWeight: 1.0,
     varietyWeight: 1.0,
     stayHours: 0.16,
+    valleyShare: 0.45,
   },
   intermediate: {
     id: 'intermediate',
@@ -119,6 +126,7 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
     comfortWeight: 1.0,
     varietyWeight: 1.4,
     stayHours: 0.15,
+    valleyShare: 0.1,
   },
   experts: {
     id: 'experts',
@@ -142,6 +150,7 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
     comfortWeight: 0.8,
     varietyWeight: 0.6,
     stayHours: 0.12,
+    valleyShare: 0.03,
   },
   tourists: {
     id: 'tourists',
@@ -164,5 +173,6 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
     comfortWeight: 1.4,
     varietyWeight: 0.8,
     stayHours: 0.18,
+    valleyShare: 0.3,
   },
 };
