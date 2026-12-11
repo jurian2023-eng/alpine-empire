@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonize } from './season';
 import type { HeightField } from './heightfield';
 import { pisteCurve, ROAD, ROAD_SPURS, SPOTS, VILLAGE_HOUSES, type PisteLayout } from './layout';
 import { mat, PALETTE } from './materials';
@@ -191,6 +192,7 @@ export function buildRoads(hf: HeightField): THREE.Mesh {
 export function buildTrack(hf: HeightField, points: [number, number][], width: number): THREE.Mesh {
   const material = new THREE.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.7, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.06, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 });
   material.userData.owned = true;
+  seasonize(material, 'ground');
   const mesh = new THREE.Mesh(ribbon(hf, curvePoints(points, 1.2), width, 0.1), material);
   mesh.receiveShadow = true;
   return mesh;

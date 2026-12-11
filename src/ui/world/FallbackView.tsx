@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -13,6 +15,11 @@ import type { FacilityId } from "../../game/facilities";
 import type { UpgradeId } from "../../game/types";
 import { unlockedSites } from "../../game/upgrades";
 import { Icon } from "../components/Icon";
+import { seasonColors, WeatherControl } from "../components/WeatherPanel";
+import { WINTER_LOOK, worldLook } from "../../game/world";
+
+/** Season colours of the 2D map: roofs and pistes (snow in winter, bare in summer). */
+const Season2D = createContext({ roof: "#f4f8fc", piste: "#ffffff", edge: "#dfeaf5" });
 
 /** State of a Phase 04 facility in the 2D map. */
 type SiteState = { level: number; progress: number | null; unlocked: boolean };
@@ -80,6 +87,7 @@ function Site2D({
   h,
   color,
   s,
+  flat = false,
 }: {
   id: FacilityId;
   label: string;
@@ -89,7 +97,10 @@ function Site2D({
   h: number;
   color: string;
   s: SiteState;
+  /** Open-air facility (pond, barriers, trails): no roof and windows. */
+  flat?: boolean;
 }) {
+  const { roof } = useContext(Season2D);
   return (
     <Hit id={id} label={s.level > 0 ? label : `Bauplatz ${label}`}>
       <rect
@@ -99,12 +110,19 @@ function Site2D({
         height={h + 20}
         fill="rgba(0,0,0,0.001)"
       />
-      {s.level > 0 ? (
+      {s.level > 0 && flat ? (
+        <g>
+          <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={color} />
+          {s.progress !== null ? (
+            <Works x={x + w + 2} y={y} w={6} h={h} progress={s.progress} />
+          ) : null}
+        </g>
+      ) : s.level > 0 ? (
         <g>
           <rect x={x} y={y} width={w} height={h} fill={color} />
           <polygon
             points={`${x - 3},${y + 1} ${x + w / 2},${y - Math.min(12, h * 0.6)} ${x + w + 3},${y + 1}`}
-            fill="#f4f8fc"
+            fill={roof}
             stroke="#3a2c25"
             strokeWidth="1.5"
           />
@@ -253,6 +271,7 @@ function Piste2D({
   marker: string;
   s: SiteState;
 }) {
+  const colors = useContext(Season2D);
   if (s.level <= 0 && s.progress === null && !s.unlocked) return null;
   return (
     <Hit id={id} label={s.level > 0 ? label : `Bauplatz ${label}`}>
@@ -260,14 +279,14 @@ function Piste2D({
         <>
           <path
             d={d}
-            stroke="#dfeaf5"
+            stroke={colors.edge}
             strokeWidth="36"
             fill="none"
             strokeLinecap="round"
           />
           <path
             d={d}
-            stroke="#ffffff"
+            stroke={colors.piste}
             strokeWidth="28"
             fill="none"
             strokeLinecap="round"
@@ -379,6 +398,9 @@ export function FallbackView() {
     ),
   );
   const game = useAppStore((s) => s.game);
+  const seasonLook = useAppStore((s) => s.settings.seasonLook);
+  const look = seasonLook === "winter" ? WINTER_LOOK : worldLook(game);
+  const colors = seasonColors(look);
   const site = useMemo(() => {
     const projects = projectSnapshots(game);
     const unlocked = unlockedSites(game);
@@ -408,6 +430,7 @@ export function FallbackView() {
           role="img"
           aria-label="Übersicht des Skigebiets"
         >
+          <Season2D.Provider value={colors}>
           <rect width="800" height="500" fill="#bcd5ea" />
           <polygon
             points="0,260 120,120 210,200 330,60 470,190 560,110 700,210 800,150 800,500 0,500"
@@ -415,13 +438,14 @@ export function FallbackView() {
           />
           <polygon
             points="0,320 160,190 300,95 420,170 520,140 680,260 800,240 800,500 0,500"
-            fill="#eef4fa"
+            fill={colors.slope}
+            data-testid="world-2d-slope"
           />
           <polygon
             points="300,95 330,135 312,128 290,150 270,138"
-            fill="#c9d8e6"
+            fill={colors.summit}
           />
-          <rect y="400" width="800" height="100" fill="#f3f6f9" />
+          <rect y="400" width="800" height="100" fill={colors.valley} />
           {/* forest */}
           {Array.from({ length: 34 }, (_, i) => {
             const x = 30 + ((i * 97) % 740);
@@ -439,14 +463,14 @@ export function FallbackView() {
           <Hit id="beginner_piste" label="Anfängerpiste">
             <path
               d={piste}
-              stroke="#dfeaf5"
+              stroke={colors.edge}
               strokeWidth="46"
               fill="none"
               strokeLinecap="round"
             />
             <path
               d={piste}
-              stroke="#ffffff"
+              stroke={colors.piste}
               strokeWidth="38"
               fill="none"
               strokeLinecap="round"
@@ -513,14 +537,14 @@ export function FallbackView() {
             <Hit id="blue_piste" label="Blaue Piste">
               <path
                 d={bluePiste}
-                stroke="#dfeaf5"
+                stroke={colors.edge}
                 strokeWidth="40"
                 fill="none"
                 strokeLinecap="round"
               />
               <path
                 d={bluePiste}
-                stroke="#ffffff"
+                stroke={colors.piste}
                 strokeWidth="32"
                 fill="none"
                 strokeLinecap="round"
@@ -680,7 +704,7 @@ export function FallbackView() {
               <rect x="-54" y="34" width="108" height="10" fill="#8d9198" />
               <polygon
                 points="-62,2 0,-30 62,2"
-                fill="#f4f8fc"
+                fill={colors.roof}
                 stroke="#3a2c25"
                 strokeWidth="3"
               />
@@ -708,7 +732,7 @@ export function FallbackView() {
               />
               <polygon
                 points={`-18,2 ${u.ticket_office >= 3 ? 12 : 6},-12 ${u.ticket_office >= 3 ? 42 : 30},2`}
-                fill="#f4f8fc"
+                fill={colors.roof}
               />
             </g>
           </Hit>
@@ -853,6 +877,17 @@ export function FallbackView() {
             color="#553420"
             s={site("mountain_hut")}
           />
+          {/* Phase 06: summer offers and safety infrastructure */}
+          <Site2D id="weather_station" label="Wetterstation" x={438} y={72} w={14} h={12} color="#8e99a6" s={site("weather_station")} />
+          <Site2D id="rescue_station" label="Rettungsstation" x={458} y={96} w={26} h={16} color="#c8352e" s={site("rescue_station")} />
+          <Site2D id="viewing_platform" label="Aussichtsplattform" x={96} y={150} w={26} h={6} color="#56606c" s={site("viewing_platform")} flat />
+          <Site2D id="avalanche_protection" label="Lawinenverbauung" x={16} y={252} w={32} h={6} color="#56606c" s={site("avalanche_protection")} flat />
+          <Site2D id="wind_protection" label="Windschutz" x={560} y={152} w={30} h={6} color="#7a4c2a" s={site("wind_protection")} flat />
+          <Site2D id="hiking_trails" label="Wanderwege" x={448} y={204} w={20} h={8} color="#e9b824" s={site("hiking_trails")} flat />
+          <Site2D id="bike_trails" label="Bike-Trails" x={700} y={286} w={26} h={8} color="#7b6247" s={site("bike_trails")} flat />
+          <Site2D id="summer_toboggan" label="Sommerrodelbahn" x={456} y={300} w={22} h={14} color="#553420" s={site("summer_toboggan")} />
+          <Site2D id="water_reservoir" label="Speichersee" x={700} y={340} w={44} h={16} color="#3d6f8e" s={site("water_reservoir")} flat />
+          <Site2D id="bike_rental" label="Bike-Verleih" x={730} y={402} w={30} h={18} color="#7a4c2a" s={site("bike_rental")} />
           <Site2D
             id="panorama_restaurant"
             label="Panorama-Restaurant"
@@ -883,7 +918,11 @@ export function FallbackView() {
               />
             ))}
           </Hit>
+          </Season2D.Provider>
         </svg>
+      </div>
+      <div className="world-controls">
+        <WeatherControl />
       </div>
       <div className="world__notice">
         <Icon name="info" size={16} />

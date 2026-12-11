@@ -32,6 +32,8 @@ const GROUPS: { id: ConstructGroup; label: string }[] = [
   { id: 'lodging', label: 'Unterkunft' },
   { id: 'service', label: 'Service' },
   { id: 'technical', label: 'Technik' },
+  { id: 'summer', label: 'Sommer' },
+  { id: 'safety', label: 'Sicherheit' },
 ];
 
 const FACILITIES: UpgradeId[] = UPGRADE_ORDER.filter((id) => UPGRADES[id].kind === 'facility');

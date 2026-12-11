@@ -88,9 +88,19 @@ const SITE_LABELS: Record<SiteId, string> = {
   workshop: 'WERKSTATT',
   vehicle_hall: 'FAHRZEUGHALLE',
   parking_garage: 'PARKHAUS',
+  hiking_trails: 'WANDERWEGE',
+  bike_trails: 'BIKE-TRAILS',
+  bike_rental: 'BIKE-VERLEIH',
+  viewing_platform: 'AUSSICHTSPLATTFORM',
+  summer_toboggan: 'SOMMERRODELBAHN',
+  weather_station: 'WETTERSTATION',
+  water_reservoir: 'SPEICHERSEE',
+  wind_protection: 'WINDSCHUTZ',
+  avalanche_protection: 'LAWINENVERBAUUNG',
+  rescue_station: 'RETTUNGSSTATION',
 };
 
-const BIG_SITES = new Set<SiteId>(['hotel', 'panorama_restaurant', 'parking_garage', 'vehicle_hall']);
+const BIG_SITES = new Set<SiteId>(['hotel', 'panorama_restaurant', 'parking_garage', 'vehicle_hall', 'water_reservoir', 'summer_toboggan']);
 
 function liftFrame(l: LiftLayout) {
   const dir = new THREE.Vector2().subVectors(l.top, l.bottom).normalize();

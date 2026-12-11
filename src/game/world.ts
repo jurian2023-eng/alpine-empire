@@ -856,3 +856,72 @@ export function planEvent(state: GameState, id: EventId, auto = false): PlanEven
   next.world.events.planned.push({ id, planDay: day, openDay, endDay: openDay + def.days, cost: def.cost, auto, earned: 0 });
   return { ok: true, state: next, cost: def.cost };
 }
+
+// ------------------------------------------------------------------ view
+
+/** What the renderer needs to show the day: purely descriptive, read-only. */
+export interface WorldLook {
+  season: SeasonId;
+  month: number;
+  dayOfYear: number;
+  kind: WeatherId;
+  /** Snow pack per zone (cm): valley, mountain, summit. */
+  snow: [number, number, number];
+  /** Falling precipitation and its strength 0 … 1. */
+  precip: 'snow' | 'rain' | null;
+  intensity: number;
+  /** Fog density 0 … 1 and wind 0 … 1. */
+  fog: number;
+  wind: number;
+  /** Autumn colours of the meadows and larches 0 … 1. */
+  autumn: number;
+  /** Snow machines running in at least one zone (cannon spray). */
+  machines: boolean;
+}
+
+/** The look of the current game day (season, weather, snow) for the renderer and the 2D view. */
+export function worldLook(state: Pick<GameState, 'world' | 'simTime' | 'upgrades'>): WorldLook {
+  const day = dayIndex(state.world, state.simTime);
+  const cal = calendarOfDay(day);
+  const w = weatherOn(state.world.seed, day);
+  const snowing = w.snowfall[1] > 0 || w.snowfall[0] > 0;
+  const precip = w.precip > 0 ? (snowing ? 'snow' : 'rain') : null;
+  const intensity = precip ? clamp(0.25 + w.precip / 20, 0.25, 1) : 0;
+  const fog = w.kind === 'fog' ? 0.85 : w.kind === 'blizzard' ? 0.7 : w.kind === 'heavy_snow' ? 0.45 : w.kind === 'rain' || w.kind === 'thunderstorm' ? 0.3 : w.kind === 'overcast' ? 0.15 : 0;
+  // October and November: larches and meadows turn golden
+  const autumn = clamp(1 - Math.abs(cal.dayOfYear - 315) / 45, 0, 1);
+  return {
+    season: cal.season,
+    month: cal.month,
+    dayOfYear: cal.dayOfYear,
+    kind: w.kind,
+    snow: [state.world.snow[0], state.world.snow[1], state.world.snow[2]],
+    precip,
+    intensity,
+    fog,
+    wind: clamp((w.wind - 10) / 70, 0, 1),
+    autumn,
+    machines: state.upgrades.snowmaking > 0 && machinesRunning(state.world, conditionsFor(state.world, day, state.upgrades, LOOK_MODS)),
+  };
+}
+
+const LOOK_MODS: WorldMods = { snowmakingEffect: 1, windSensitivity: 1, seasonDemand: 1 };
+
+function machinesRunning(world: WorldState, cond: Conditions): boolean {
+  return machineRunning(cond, world.snow[0], 0) || machineRunning(cond, world.snow[1], 1) || machineRunning(cond, world.snow[2], 2);
+}
+
+/** The constant winter look (visual preference «immer Winter», games without a world). */
+export const WINTER_LOOK: WorldLook = Object.freeze({
+  season: 'winter',
+  month: 1,
+  dayOfYear: 45,
+  kind: 'light_clouds',
+  snow: [45, 70, 90] as [number, number, number],
+  precip: 'snow',
+  intensity: 0.35,
+  fog: 0,
+  wind: 0.2,
+  autumn: 0,
+  machines: true,
+}) as WorldLook;

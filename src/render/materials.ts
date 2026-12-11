@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonize } from './season';
 
 /** Shared flat-shaded materials – one instance per colour keeps draw state small. */
 const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -17,6 +18,7 @@ export function mat(color: string, opts: { emissive?: string; emissiveIntensity?
       m.emissive = new THREE.Color(opts.emissive);
       m.emissiveIntensity = opts.emissiveIntensity ?? 1;
     }
+    if (color === PALETTE.snow) seasonize(m, 'snow');
     cache.set(key, m);
   }
   return m;
@@ -27,7 +29,7 @@ export function vertexColorMat(roughness: number, metalness: number, flatShading
   const key = `vc|${roughness.toFixed(2)}|${metalness.toFixed(2)}|${flatShading ? 1 : 0}`;
   let m = cache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading, roughness, metalness });
+    m = seasonize(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading, roughness, metalness }), 'object');
     cache.set(key, m);
   }
   return m;

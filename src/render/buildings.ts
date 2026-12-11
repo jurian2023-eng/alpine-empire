@@ -69,7 +69,7 @@ export class Crowd {
 
   /** 0 … 1 utilisation → share of visible guests (at least one when open). */
   setActivity(share: number): void {
-    const n = share <= 0 ? 0 : Math.max(1, Math.min(this.spots, Math.round(this.spots * Math.min(1, share))));
+    const n = share <= 0 || this.spots === 0 ? 0 : Math.max(1, Math.min(this.spots, Math.round(this.spots * Math.min(1, share))));
     if (n === this.shown) return;
     this.shown = n;
     this.mesh.count = n;
@@ -512,6 +512,227 @@ function parkingGarage(level: number): Model {
   };
 }
 
+
+// ------------------------------------------------ Phase 06: summer & safety
+
+const TRAIL_YELLOW = '#e9b824';
+const EARTH = '#7b6247';
+
+/** Hiking trailhead: yellow signpost, info board, benches; later a shelter. */
+function hikingTrails(level: number): Model {
+  const g = new THREE.Group();
+  g.add(box(0.16, 2.6, 0.16, PALETTE.steelDark, -1.6, 1.3, 0.4));
+  for (let i = 0; i < Math.min(4, 1 + level); i++) {
+    const arm = box(1.4, 0.3, 0.06, TRAIL_YELLOW, -1.6 + (i % 2 ? -0.6 : 0.6), 2.3 - i * 0.38, 0.4);
+    arm.rotation.y = (i % 2 ? -1 : 1) * 0.25;
+    g.add(arm);
+  }
+  g.add(box(1.8, 1.2, 0.12, PALETTE.woodDark, 1.2, 1.5, -0.8));
+  g.add(box(1.6, 1.0, 0.04, '#e6dcc4', 1.2, 1.5, -0.72));
+  g.add(box(0.12, 1.0, 0.12, PALETTE.woodDark, 0.5, 0.5, -0.85));
+  g.add(box(0.12, 1.0, 0.12, PALETTE.woodDark, 1.9, 0.5, -0.85));
+  g.add(box(1.6, 0.1, 0.4, PALETTE.woodLight, 0.6, 0.45, 1.4));
+  // stone cairn
+  for (let i = 0; i < 4; i++) g.add(box(0.7 - i * 0.14, 0.26, 0.6 - i * 0.12, i % 2 ? PALETTE.stone : PALETTE.stoneDark, 2.3, 0.13 + i * 0.26, 1.2));
+  if (level >= 3) {
+    g.add(box(2.6, 0.12, 1.8, PALETTE.wood, -0.3, 2.4, -1.2));
+    for (const x of [-1.5, 0.9]) g.add(box(0.14, 2.3, 0.14, PALETTE.woodDark, x, 1.15, -1.2));
+  }
+  return { statics: g, crowd: spotsIn(-2.2, 1.0, 2.2, 1.8, 1.1), signs: [{ text: 'WANDERWEGE', w: 2.4, h: 0.45, pos: [1.2, 2.35, -0.72] }] };
+}
+
+/** Bike park start: timber start ramp, berms and a pump track that grows. */
+function bikeTrails(level: number): Model {
+  const g = new THREE.Group();
+  const ramp = box(1.6, 0.2, 4.0, PALETTE.woodLight, -2.0, 1.1, 0);
+  ramp.rotation.x = -0.45;
+  g.add(ramp);
+  g.add(box(1.8, 0.2, 1.4, PALETTE.woodLight, -2.0, 2.0, -2.2));
+  for (const x of [-2.8, -1.2]) for (const z of [-2.8, -1.6]) g.add(box(0.14, 2.0, 0.14, PALETTE.woodDark, x, 1.0, z));
+  // start arch
+  for (const x of [-2.9, -1.1]) g.add(box(0.16, 3.6, 0.16, PALETTE.steelDark, x, 2.1, -2.9));
+  g.add(box(2.2, 0.5, 0.1, PALETTE.orange, -2.0, 3.8, -2.9));
+  for (let i = 0; i < Math.min(5, 1 + level); i++) {
+    const berm = box(1.6, 0.55, 1.0, EARTH, 0.4 + (i % 3) * 1.4, 0.27, -1.8 + i * 1.0);
+    berm.rotation.y = 0.5 * (i % 2 ? 1 : -1);
+    g.add(berm);
+  }
+  return { statics: g, crowd: spotsIn(0.5, 1.8, 3.0, 2.4, 1.2), signs: [{ text: 'BIKE PARK', w: 2.0, h: 0.45, pos: [-2.0, 3.8, -2.84] }] };
+}
+
+/** Bike rental chalet with racks of bikes in front. */
+function bikeRental(level: number): Model {
+  const g = new THREE.Group();
+  const w = 6.2;
+  const top = chaletBody(g, w, 3.8, 1, { plasterGround: true, z: -0.9 });
+  const roof = snowyRoof(w + 1.0, 4.8, 1.4);
+  roof.position.set(0, top, -0.9);
+  g.add(roof);
+  door(g, -w / 2 + 1.0, 1.03, 1.1, 2.0, PALETTE.green);
+  const bikes = Math.min(10, 3 + level * 2);
+  g.add(box(w, 0.1, 0.1, PALETTE.steelDark, 0, 0.6, 2.2));
+  for (let i = 0; i < bikes; i++) {
+    const x = -w / 2 + 0.4 + (i * (w - 0.8)) / Math.max(1, bikes - 1);
+    const col = [PALETTE.red, PALETTE.navy, PALETTE.orange, '#2aa38a'][i % 4];
+    g.add(box(0.06, 0.55, 1.4, col, x, 0.55, 2.2));
+    g.add(box(0.05, 0.6, 0.6, '#1d1f22', x, 0.3, 1.65));
+    g.add(box(0.05, 0.6, 0.6, '#1d1f22', x, 0.3, 2.75));
+  }
+  return { statics: g, crowd: spotsIn(-w / 2 + 0.6, 3.2, w / 2 - 0.6, 3.2, 1.0), signs: [{ text: 'BIKE-VERLEIH', w: 3.0, h: 0.55, pos: [0.6, 2.7, 1.03] }] };
+}
+
+/** Cantilevered viewing deck with glass parapet; telescopes and a roof later. */
+function viewingPlatform(level: number): Model {
+  const g = new THREE.Group();
+  const w = 7;
+  g.add(box(w, 0.35, 4.2, PALETTE.steelDark, 0, 1.6, 0.8, { metalness: 0.3, roughness: 0.5 }));
+  for (const x of [-w / 2 + 0.4, w / 2 - 0.4]) g.add(box(0.3, 1.6, 0.3, PALETTE.steelDark, x, 0.8, -0.9));
+  const strut = box(0.25, 0.25, 3.4, PALETTE.steel, 0, 0.9, 1.4);
+  strut.rotation.x = 0.45;
+  g.add(strut);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, 0.06), glassMaterial());
+  glass.position.set(0, 2.3, 2.88);
+  g.add(glass);
+  for (const sx of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 4.2), glassMaterial());
+    side.position.set((sx * w) / 2, 2.3, 0.8);
+    g.add(side);
+  }
+  g.add(box(w, 0.08, 0.1, PALETTE.steel, 0, 2.82, 2.88));
+  for (let i = 0; i < Math.min(3, level); i++) {
+    g.add(cylinder(0.06, 0.06, 1.1, PALETTE.steelDark, 6).translateX(-2 + i * 2).translateY(2.3).translateZ(2.2));
+    g.add(box(0.2, 0.2, 0.6, PALETTE.navy, -2 + i * 2, 2.95, 2.2));
+  }
+  if (level >= 4) g.add(box(w * 0.6, 0.15, 2.2, PALETTE.wood, 0, 4.4, -0.3));
+  return { statics: g, crowd: spotsIn(-w / 2 + 0.7, 0, w / 2 - 0.7, 2.0, 1.1, 1.8), signs: [{ text: 'AUSSICHTSPLATTFORM', w: 3.6, h: 0.5, pos: [0, 1.25, 2.95] }] };
+}
+
+/** Summer toboggan run: start hut and a winding steel track on posts. */
+function summerToboggan(level: number): Model {
+  const g = new THREE.Group();
+  const top = chaletBody(g, 3.6, 3.0, 1, { x: -5, z: -2 });
+  const roof = snowyRoof(4.4, 3.8, 1.1);
+  roof.position.set(-5, top, -2);
+  g.add(roof);
+  const loops = 2 + Math.min(3, level);
+  let px = -3;
+  let pz = -1;
+  for (let i = 0; i < loops * 6; i++) {
+    const t = i / 6;
+    const nx = -3 + (i / (loops * 6)) * 9;
+    const nz = Math.sin(t * Math.PI) * 2.4;
+    const len = Math.hypot(nx - px, nz - pz);
+    const seg = box(0.7, 0.12, len + 0.1, '#c7ccd1', (px + nx) / 2, 0.75, (pz + nz) / 2, { metalness: 0.4, roughness: 0.4 });
+    seg.rotation.y = Math.atan2(nx - px, nz - pz);
+    g.add(seg);
+    if (i % 2 === 0) g.add(box(0.1, 0.7, 0.1, PALETTE.steelDark, nx, 0.35, nz));
+    px = nx;
+    pz = nz;
+  }
+  return { statics: g, crowd: spotsIn(-6.5, 0.4, -3.5, 1.4, 1.0), signs: [{ text: 'RODELBAHN', w: 2.6, h: 0.5, pos: [-5, 2.7, -0.47] }] };
+}
+
+/** Weather station: mast with anemometer, instrument hut and solar panel; radar dome later. */
+function weatherStation(level: number): Model {
+  const g = new THREE.Group();
+  g.add(box(0.12, 6, 0.12, PALETTE.steel, 0, 3, 0));
+  g.add(box(1.2, 0.06, 0.06, PALETTE.steelDark, 0, 5.8, 0));
+  for (const x of [-0.6, 0.6]) g.add(cylinder(0.12, 0.12, 0.12, PALETTE.red, 6).translateX(x).translateY(5.9));
+  g.add(box(0.06, 0.06, 1.0, PALETTE.steelDark, 0, 5.2, 0.3));
+  g.add(box(0.9, 1.0, 0.9, '#d6dde3', 1.4, 1.3, 0.8));
+  for (const x of [1.0, 1.8]) g.add(box(0.08, 0.8, 0.08, PALETTE.steelDark, x, 0.4, 0.8));
+  const panel = box(1.4, 0.06, 0.9, PALETTE.navy, -1.3, 1.4, 0.8, { metalness: 0.4, roughness: 0.3 });
+  panel.rotation.x = -0.6;
+  g.add(panel);
+  if (level >= 3) {
+    g.add(box(1.6, 1.4, 1.6, PALETTE.steel, -1.2, 0.7, -1.3));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#d6dde3'));
+    dome.position.set(-1.2, 1.4, -1.3);
+    g.add(dome);
+  }
+  return { statics: g, crowd: spotsIn(0.6, 1.8, 1.6, 1.8, 1.0), signs: [{ text: 'WETTERSTATION', w: 2.2, h: 0.4, pos: [1.4, 2.05, 1.27] }] };
+}
+
+/** Storage pond for snowmaking with earth dam and pump house. */
+function waterReservoir(level: number): Model {
+  const g = new THREE.Group();
+  const w = 9 + Math.min(4, level);
+  const d = 6 + Math.min(2, level * 0.5);
+  g.add(box(w + 1.6, 0.9, d + 1.6, EARTH, 0, 0.45, 0));
+  const water = box(w, 0.2, d, '#3d6f8e', 0, 0.85, 0, { roughness: 0.15, metalness: 0.2 });
+  g.add(water);
+  const house = 2.6;
+  g.add(box(house, 2.4, 2.2, PALETTE.stone, w / 2 + 2.0, 1.2, d / 2 - 1.2));
+  g.add(box(house + 0.4, 0.3, 2.6, PALETTE.snow, w / 2 + 2.0, 2.55, d / 2 - 1.2));
+  g.add(box(0.5, 0.5, w * 0.6, PALETTE.steelDark, w / 2 + 2.0, 0.25, -0.5).rotateY(Math.PI / 2));
+  return { statics: g, crowd: spotsIn(w / 2 + 1.2, d / 2 + 0.6, w / 2 + 2.6, d / 2 + 0.6, 1.0), signs: [{ text: 'SPEICHERSEE', w: 2.4, h: 0.45, pos: [w / 2 + 2.0, 1.8, d / 2 - 0.07] }] };
+}
+
+/** Wind fence: posts with slatted panels; each level adds a section. */
+function windProtection(level: number): Model {
+  const g = new THREE.Group();
+  const sections = 2 + Math.min(4, level);
+  const len = 8;
+  for (let i = 0; i <= sections; i++) g.add(box(0.18, 3.2, 0.18, PALETTE.woodDark, -len / 2 + (i * len) / sections, 1.6, 0));
+  for (let k = 0; k < 6; k++) g.add(box(len, 0.22, 0.06, k % 2 ? PALETTE.wood : PALETTE.woodLight, 0, 0.6 + k * 0.45, 0.1));
+  for (const x of [-len / 2, len / 2]) {
+    const brace = box(0.12, 2.6, 0.12, PALETTE.woodDark, x, 1.2, -0.9);
+    brace.rotation.x = 0.55;
+    g.add(brace);
+  }
+  return { statics: g, crowd: [], signs: [{ text: 'WINDSCHUTZ', w: 2.0, h: 0.4, pos: [0, 3.4, 0.2] }] };
+}
+
+/** Steel snow bridges (avalanche barriers) in staggered rows. */
+function avalancheProtection(level: number): Model {
+  const g = new THREE.Group();
+  const rows = 1 + Math.min(4, level);
+  for (let r = 0; r < rows; r++) {
+    const z = 2 - r * 1.6;
+    const off = r % 2 ? 1.2 : 0;
+    for (let k = 0; k < 3; k++) {
+      const x = -4 + k * 4 + off;
+      const grid = new THREE.Group();
+      for (let b = 0; b < 4; b++) grid.add(box(3.2, 0.1, 0.1, PALETTE.steelDark, 0, 0.4 + b * 0.5, 0));
+      for (const sx of [-1.4, 1.4]) grid.add(box(0.14, 2.2, 0.14, PALETTE.steelDark, sx, 1.1, 0));
+      grid.rotation.x = -0.35;
+      grid.position.set(x, 0, z);
+      g.add(grid);
+      for (const sx of [-1.4, 1.4]) {
+        const strut = box(0.1, 0.1, 1.8, PALETTE.steel, x + sx, 0.7, z - 0.7);
+        strut.rotation.x = -0.7;
+        g.add(strut);
+      }
+    }
+  }
+  return { statics: g, crowd: [], signs: [] };
+}
+
+/** Mountain rescue station: red-and-white building, garage, helipad later. */
+function rescueStation(level: number): Model {
+  const g = new THREE.Group();
+  const w = 6;
+  g.add(box(w, 3.0, 4.4, PALETTE.plaster, 0, 1.5, -0.8));
+  g.add(box(w + 0.1, 0.6, 4.5, PALETTE.red, 0, 2.7, -0.8));
+  g.add(box(w + 0.6, 0.3, 5.0, PALETTE.snow, 0, 3.15, -0.8));
+  g.add(box(2.4, 2.2, 0.1, PALETTE.red, -1.4, 1.1, 1.43));
+  const win = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), windowMaterial());
+  win.position.set(1.5, 1.6, 1.43);
+  g.add(win);
+  // white cross on red field
+  g.add(box(0.9, 0.9, 0.05, PALETTE.red, 1.5, 2.65, 1.5));
+  g.add(box(0.6, 0.18, 0.06, '#f2f2f0', 1.5, 2.65, 1.53));
+  g.add(box(0.18, 0.6, 0.06, '#f2f2f0', 1.5, 2.65, 1.53));
+  if (level >= 3) {
+    g.add(box(3.6, 0.1, 3.6, PALETTE.asphalt, 0, 0.05, 3.6));
+    g.add(box(0.3, 0.12, 1.8, PALETTE.gold, -0.6, 0.06, 3.6));
+    g.add(box(0.3, 0.12, 1.8, PALETTE.gold, 0.6, 0.06, 3.6));
+    g.add(box(1.5, 0.12, 0.3, PALETTE.gold, 0, 0.06, 3.6));
+  }
+  lampPost(g, w / 2 + 0.5, 1.6, 3.6);
+  return { statics: g, crowd: spotsIn(-2.2, 1.8, -0.6, 1.8, 0.8), signs: [{ text: 'RETTUNG', w: 2.0, h: 0.45, pos: [-1.4, 2.65, 1.5] }] };
+}
+
 const MODELS: Record<SiteId, (level: number) => Model> = {
   restaurant,
   mountain_hut: mountainHut,
@@ -524,6 +745,16 @@ const MODELS: Record<SiteId, (level: number) => Model> = {
   workshop,
   vehicle_hall: vehicleHall,
   parking_garage: parkingGarage,
+  hiking_trails: hikingTrails,
+  bike_trails: bikeTrails,
+  bike_rental: bikeRental,
+  viewing_platform: viewingPlatform,
+  summer_toboggan: summerToboggan,
+  weather_station: weatherStation,
+  water_reservoir: waterReservoir,
+  wind_protection: windProtection,
+  avalanche_protection: avalancheProtection,
+  rescue_station: rescueStation,
 };
 
 export interface FacilityModel {

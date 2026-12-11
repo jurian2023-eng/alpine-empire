@@ -13,7 +13,14 @@ export interface Settings {
   showFps: boolean;
   /** 'cycle' = visual day–night cycle, 'day' = always daylight. Purely cosmetic. */
   dayNight: DayNightMode;
+  /**
+   * 'auto' = landscape follows calendar and weather, 'winter' = always the
+   * snowy winter look. Purely cosmetic – the simulation is unaffected (Phase 06).
+   */
+  seasonLook: SeasonLook;
 }
+
+export type SeasonLook = 'auto' | 'winter';
 
 export const SETTINGS_KEY = 'alpine-empire.settings';
 
@@ -36,6 +43,7 @@ export function defaultSettings(): Settings {
     batterySaver: false,
     showFps: false,
     dayNight: 'cycle',
+    seasonLook: 'auto',
   };
 }
 
@@ -53,6 +61,7 @@ export function loadSettings(storage: KeyValueStorage | null): Settings {
       batterySaver: typeof data.batterySaver === 'boolean' ? data.batterySaver : defaults.batterySaver,
       showFps: typeof data.showFps === 'boolean' ? data.showFps : defaults.showFps,
       dayNight: data.dayNight === 'cycle' || data.dayNight === 'day' ? data.dayNight : defaults.dayNight,
+      seasonLook: data.seasonLook === 'auto' || data.seasonLook === 'winter' ? data.seasonLook : defaults.seasonLook,
     };
   } catch {
     return defaults;

@@ -5,9 +5,11 @@ import { projectSnapshots } from '../../game/construction';
 import { isFacilityId, type FacilityId } from '../../game/facilities';
 import { staffByRole } from '../../game/management';
 import { unlockedSites } from '../../game/upgrades';
+import { WINTER_LOOK, worldLook } from '../../game/world';
 import type { GameRenderer } from '../../render/GameRenderer';
 import { currentHour, formatHour, isNightHour, setHourOverride } from '../../shared/timeOfDay';
 import { Icon } from '../components/Icon';
+import { WeatherChip, WeatherPanel } from '../components/WeatherPanel';
 import { FallbackView } from './FallbackView';
 
 /** Automation / diagnostics hooks (used by e2e tests and screenshots). */
@@ -105,6 +107,7 @@ function ThreeWorld() {
             projects: projectSnapshots(s.game),
             unlocked: unlockedSites(s.game),
             staff: { counts: staffByRole(s.game) },
+            look: s.settings.seasonLook === 'winter' ? WINTER_LOOK : worldLook(s.game),
           });
         };
         sync();
@@ -133,6 +136,7 @@ function ThreeWorld() {
           if (s.panel !== prev.panel || s.panelExpanded !== prev.panelExpanded) scheduleInset();
           if (s.game !== prev.game || s.economy !== prev.economy) sync();
           if (s.settings !== prev.settings) {
+            if (s.settings.seasonLook !== prev.settings.seasonLook) sync();
             renderer.setEffects({ snowEffects: s.settings.snowEffects, batterySaver: s.settings.batterySaver, dayNight: s.settings.dayNight });
           }
           if (s.selectedFacility !== prev.selectedFacility) renderer.setSelected(s.selectedFacility);
@@ -186,6 +190,7 @@ function WorldControls() {
   const chairBuilt = useAppStore((s) => s.game.upgrades.chairlift > 0);
   const sheetOpen = useAppStore((s) => s.selectedFacility !== null);
   const [open, setOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const [hour, setHour] = useState(() => currentHour(dayNight));
 
   useEffect(() => {
@@ -209,7 +214,10 @@ function WorldControls() {
         <span>{dayNight === 'cycle' ? formatHour(hour) : 'Immer Tag'}</span>
       </button>
       <div className={`view-switch ${open ? 'is-open' : ''}`}>
-        <button className="world-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Ansicht wählen" data-testid="view-toggle">
+        <button className="world-chip" onClick={() => {
+            setOpen((o) => !o);
+            setWeatherOpen(false);
+          }} aria-expanded={open} aria-label="Ansicht wählen" data-testid="view-toggle">
           <Icon name="view" size={16} />
           <span>{VIEWS.find((v) => v.id === view)?.label ?? 'Freie Ansicht'}</span>
         </button>
@@ -232,6 +240,16 @@ function WorldControls() {
             ))}
           </div>
         ) : null}
+      </div>
+      <div className="weather-wrap">
+        <WeatherChip
+          open={weatherOpen}
+          onToggle={() => {
+            setWeatherOpen((o) => !o);
+            setOpen(false);
+          }}
+        />
+        {weatherOpen ? <WeatherPanel onClose={() => setWeatherOpen(false)} /> : null}
       </div>
     </div>
   );

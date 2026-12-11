@@ -33,7 +33,7 @@ export function Hud() {
           label="Schneehöhe"
           testId="hud-snow"
           value={`${Math.round(snowDepth)} cm`}
-          suffix={snowTrend > 1 ? '↑' : snowTrend < -1 ? '↓' : ''}
+          suffix={snowDepth < 1 ? '' : snowTrend > 1 ? '↑' : snowTrend < -1 ? '↓' : ''}
         />
         <Kpi icon="star" label="Reputation" testId="hud-reputation" value={`${Math.round(reputation)}`} meter={reputation / 100} />
       </div>

@@ -14,7 +14,7 @@ export type PanelId = 'resort' | 'construct' | 'build' | 'management' | 'finance
 export type ManagementTab = 'staff' | 'departments' | 'managers' | 'training' | 'autopilot' | 'reports';
 export type ConstructTab = 'sites' | 'projects' | 'fleet' | 'goals';
 /** Category filter of the build sites (BuildGroup or all). */
-export type ConstructGroup = 'all' | 'lift' | 'piste' | 'gastronomy' | 'lodging' | 'service' | 'technical';
+export type ConstructGroup = 'all' | 'lift' | 'piste' | 'gastronomy' | 'lodging' | 'service' | 'technical' | 'summer' | 'safety';
 
 /** Something that happened while playing (completed project, milestone) – session only. */
 export interface GameEvent {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonize } from './season';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HeightField } from './heightfield';
 import {
@@ -204,7 +205,7 @@ function isFree(x: number, z: number, keep: KeepOut[], margin = 0): boolean {
  */
 export function buildForest(hf: HeightField, maxTrees: number, segments: number): THREE.Group {
   const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
+  const material = seasonize(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), 'tree');
   const variants = [new THREE.InstancedMesh(firGeometry(0.3, segments), material, maxTrees), new THREE.InstancedMesh(firGeometry(0.55, segments), material, maxTrees)];
   const counts = [0, 0];
   const rand = mulberry32(7);

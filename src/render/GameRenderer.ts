@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import type { GraphicsQuality } from '../app/settings';
 import type { FacilityId } from '../game/facilities';
 import type { Economy, UpgradeId, UpgradeLevels } from '../game/types';
+import type { WorldLook } from '../game/world';
 import { currentHour, type DayNightMode } from '../shared/timeOfDay';
 import { CameraRig, type CameraViewId } from './camera';
 import { atmosphereAt, createAtmosphere, lightDirection } from './daylight';
 import { CannonSpray, GlowLayer, Snowfall } from './effects';
 import { createTerrainMaterial, HeightField } from './heightfield';
 import { expansionAnchor, LIFT_ENTRIES, PISTE_ENTRIES, ResortExpansion, type ProjectSnapshot } from './expansion';
-import { BUILD_SITES, PISTE_BEGINNER, pisteCurve, SPOTS, TBAR } from './layout';
+import { BUILD_SITES, CHAIRLIFT, GONDOLA, PISTE_BEGINNER, pisteCurve, SPOTS, TBAR } from './layout';
 import { buildConstructionSite, TBarLift } from './lifts';
 import { disposeMaterialCache, setNightLevel } from './materials';
 import { mulberry32 } from './noise';
@@ -16,6 +17,7 @@ import { disposeObject } from './parts';
 import { Piste } from './piste';
 import { QUALITY_PRESETS, type QualityPreset } from './quality';
 import { buildForest, buildRocks, Sky, Stars } from './scenery';
+import { seasonUniforms, snowLineFor, type ZoneHeights } from './season';
 import { SkierSystem } from './skiers';
 import { StaffCrowd, staffSpots, type StaffSnapshot } from './staff';
 import { buildCars, buildKiosk, buildMarketing, buildParking, buildTalstation, buildTicketOffice } from './structures';
@@ -43,7 +45,12 @@ export interface WorldSnapshot {
   unlocked?: Partial<Record<UpgradeId, boolean>>;
   /** Staff per visible role (Phase 05). */
   staff?: StaffSnapshot;
+  /** Season, weather and zone snow for the visuals (Phase 06). */
+  look?: WorldLook;
 }
+
+/** Sky and haze colour of fog, rain and storm days (Phase 06). */
+const STORM_SKY = new THREE.Color('#b4bfca');
 
 /** Height of the tap zone of a built facility or construction site (m). */
 const SITE_PROXY_HEIGHT = 7;
@@ -188,6 +195,13 @@ export class GameRenderer {
   private batterySaver: boolean;
   private dayNight: DayNightMode;
   private snowIntensity = 0.4;
+  /** Phase 06 season visuals: zone heights (valley, mountain, summit) and targets. */
+  private zoneHeights: ZoneHeights = [0, 0, 0];
+  private snowLineTarget = -1000;
+  private autumnTarget = 0;
+  private fogTarget = 0;
+  private fogLevel = 0;
+  private flakeDir = new THREE.Vector3();
   private agentScale = 14;
   private hour = 11;
   private pickables = new THREE.Group();
@@ -241,6 +255,7 @@ export class GameRenderer {
 
     // landscape
     this.hf = new HeightField(this.preset.terrainSegments);
+    this.zoneHeights = [this.hf.heightAt(TBAR.bottom.x, TBAR.bottom.y), this.hf.heightAt(CHAIRLIFT.top.x, CHAIRLIFT.top.y), this.hf.heightAt(GONDOLA.top.x, GONDOLA.top.y)];
     const terrainMaterial = createTerrainMaterial();
     this.terrain = new THREE.Mesh(this.hf.buildGeometry(), terrainMaterial);
     this.terrain.receiveShadow = true;
@@ -546,7 +561,7 @@ export class GameRenderer {
     this.snowEffects = opts.snowEffects;
     this.batterySaver = opts.batterySaver;
     this.dayNight = opts.dayNight;
-    this.snowfall.points.visible = opts.snowEffects;
+    this.snowfall.points.visible = opts.snowEffects && this.snowIntensity > 0;
   }
 
   // ---------------------------------------------------------------- sync
@@ -606,7 +621,10 @@ export class GameRenderer {
 
     const eco = snapshot.economy;
     this.agentScale = Math.max(14, eco.demand / this.preset.maxSkiers);
-    const desired = Math.max(eco.visitorsPerHour, Math.min(eco.demand, eco.visitorsPerHour * 1.6)) / this.agentScale;
+    // visible skiers only for winter guests; summer guests ride the lifts and
+    // show up at the summer facilities (Phase 06)
+    const skiShare = eco.visitorsPerHour > 0 ? Math.max(0, 1 - eco.summerVisitors / eco.visitorsPerHour) : 1;
+    const desired = (Math.max(eco.visitorsPerHour, Math.min(eco.demand, eco.visitorsPerHour * 1.6)) / this.agentScale) * skiShare;
     const runOf: Record<string, number> = {
       chairlift: (this.expansion.pistes.get('blue')?.center.length ?? 40 + this.beginner.center.length) / 4.4,
       larch: (this.expansion.pistes.get('larch_blue')?.center.length ?? 200) / 4.4,
@@ -637,9 +655,23 @@ export class GameRenderer {
     const fill = Math.min(1, Math.max(0.15, eco.carGuestsPerHour / Math.max(1, eco.parkingCapacity)));
     this.layoutCars(fill);
 
-    // it snows while natural snow depth is building up
-    const trend = eco.snowTarget - snapshot.snowDepth;
-    this.snowIntensity = Math.min(1, Math.max(0.12, 0.3 + trend / 10));
+    const look = snapshot.look;
+    if (look) {
+      // Phase 06: precipitation, fog and the snow line follow the day's weather
+      this.snowIntensity = look.precip ? look.intensity : 0;
+      if (look.precip) this.snowfall.setPrecip(look.precip, look.wind);
+      this.snowLineTarget = snowLineFor(look.snow, this.zoneHeights);
+      this.autumnTarget = look.autumn;
+      this.fogTarget = look.fog;
+      this.spray.active = look.machines;
+    } else {
+      // it snows while natural snow depth is building up
+      const trend = eco.snowTarget - snapshot.snowDepth;
+      this.snowIntensity = Math.min(1, Math.max(0.12, 0.3 + trend / 10));
+    }
+    this.snowfall.points.visible = this.snowEffects && this.snowIntensity > 0;
+    // groomers stay in the garage while no piste is open (summer)
+    this.groomers.group.visible = eco.pisteAvailability > 0 || !look;
     this.levels = { ...u };
   }
 
@@ -713,6 +745,19 @@ export class GameRenderer {
 
   // ---------------------------------------------------------- atmosphere
 
+  /** Moves snow line, autumn tint and weather fog smoothly towards the snapshot. */
+  private updateSeason(dt: number): void {
+    const u = seasonUniforms;
+    const line = u.uSnowLine.value;
+    // a jump (first frame, preference change) snaps; daily changes glide
+    u.uSnowLine.value = Math.abs(this.snowLineTarget - line) > 150 ? this.snowLineTarget : line + (this.snowLineTarget - line) * Math.min(1, dt * 0.8);
+    u.uAutumn.value += (this.autumnTarget - u.uAutumn.value) * Math.min(1, dt * 0.8);
+    this.fogLevel += (this.fogTarget - this.fogLevel) * Math.min(1, dt * 0.6);
+    const f = this.fogLevel;
+    this.fog.near = 260 * (1 - f) * (1 - f);
+    this.fog.far = 1350 * (1 - f * 0.9);
+  }
+
   private updateAtmosphere(): void {
     this.hour = currentHour(this.dayNight);
     const atm = atmosphereAt(this.hour, this.atmosphere);
@@ -723,11 +768,19 @@ export class GameRenderer {
     this.sky.uniforms.sunColor.value.copy(atm.sun);
     this.sky.uniforms.sunStrength.value = 1 - atm.night;
     this.fog.color.copy(atm.fog);
+    // Phase 06: grey skies and softer sun on fog, rain and storm days
+    const grey = this.fogLevel * 0.75;
+    if (grey > 0.01) {
+      this.sky.uniforms.top.value.lerp(STORM_SKY, grey);
+      this.sky.uniforms.horizon.value.lerp(STORM_SKY, grey);
+      this.fog.color.lerp(STORM_SKY, grey);
+      this.sky.uniforms.sunStrength.value *= 1 - grey;
+    }
     this.hemi.color.copy(atm.hemiSky);
     this.hemi.groundColor.copy(atm.hemiGround);
     this.hemi.intensity = atm.hemiIntensity;
     this.sun.color.copy(atm.sun);
-    this.sun.intensity = atm.sunIntensity;
+    this.sun.intensity = atm.sunIntensity * (1 - this.fogLevel * 0.55);
     this.renderer.toneMappingExposure = atm.exposure;
     this.stars.setVisibility(atm.stars);
     setNightLevel(atm.night);
@@ -783,6 +836,7 @@ export class GameRenderer {
     }
     this.rig.update(camDt);
     if (this.frame % 3 === 0 || this.rig.flying) this.updateAtmosphere();
+    this.updateSeason(dt);
     this.skiers.update(dt, this.elapsed);
     this.expansion.update(dt);
     this.groomers.update(dt, this.atmosphere.night);
@@ -791,7 +845,11 @@ export class GameRenderer {
     this.spray.update(dt);
     this.traffic.update(dt);
     if (this.snowEffects) {
-      this.snowfall.points.position.set(this.rig.controls.target.x, this.rig.controls.target.y - 10, this.rig.controls.target.z);
+      // the flakes fall in a box just in front of the camera, so they are visible from every distance
+      this.camera.getWorldDirection(this.flakeDir);
+      const ahead = Math.min(38, this.camera.position.distanceTo(this.rig.controls.target) * 0.5);
+      this.snowfall.points.position.copy(this.camera.position).addScaledVector(this.flakeDir, ahead);
+      this.snowfall.points.position.y -= 34;
       this.snowfall.update(dt, this.elapsed, this.snowIntensity);
     }
     for (let i = 0; i < this.banners.length; i++) {

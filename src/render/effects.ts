@@ -49,6 +49,19 @@ export class Snowfall {
     this.points.frustumCulled = false;
   }
 
+  /** Snow drifts slowly; rain falls fast as thin bluish streaks (Phase 06). */
+  setPrecip(kind: 'snow' | 'rain', wind: number): void {
+    const m = this.points.material as THREE.PointsMaterial;
+    this.rain = kind === 'rain';
+    this.wind = wind;
+    m.size = this.rain ? 0.3 : 0.6;
+    m.opacity = this.rain ? 0.6 : 0.95;
+    m.color.set(this.rain ? '#8ea3b6' : '#ffffff');
+  }
+
+  private rain = false;
+  private wind = 0;
+
   update(dt: number, time: number, intensity: number): void {
     const attr = this.points.geometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
@@ -57,8 +70,8 @@ export class Snowfall {
     this.points.geometry.setDrawRange(0, active);
     for (let i = 0; i < active; i++) {
       const k = i * 3;
-      arr[k + 1] -= this.velocities[i] * dt;
-      arr[k] += Math.sin(time * 0.7 + i) * 0.4 * dt + 0.35 * dt;
+      arr[k + 1] -= this.velocities[i] * (this.rain ? 9 : 1) * dt;
+      arr[k] += Math.sin(time * 0.7 + i) * 0.4 * dt + (0.35 + this.wind * (this.rain ? 6 : 9)) * dt;
       if (arr[k + 1] < -2) {
         arr[k + 1] = this.size.y;
         arr[k] = (this.rand() - 0.5) * this.size.x;
@@ -108,8 +121,11 @@ export class CannonSpray {
     this.life.fill(0);
   }
 
+  /** Phase 06: the cannons only spray while the simulation runs the machines. */
+  active = true;
+
   update(dt: number): void {
-    if (this.nozzles.length === 0) {
+    if (this.nozzles.length === 0 || !this.active) {
       this.points.geometry.setDrawRange(0, 0);
       return;
     }
