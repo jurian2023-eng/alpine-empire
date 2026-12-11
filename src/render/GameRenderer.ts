@@ -795,8 +795,9 @@ export class GameRenderer {
       }
     }
 
-    this.renderer.render(this.scene, this.camera);
-
+    // FPS bookkeeping runs before the draw: a resolution step resizes the
+    // drawing buffer (which clears it), so the frame must be rendered after it
+    // or the canvas would stay empty until the next frame (visible flicker).
     this.fpsFrames++;
     this.fpsTime += dt;
     if (this.fpsTime >= 1) {
@@ -806,6 +807,8 @@ export class GameRenderer {
       this.fpsFrames = 0;
       this.fpsTime = 0;
     }
+
+    this.renderer.render(this.scene, this.camera);
   };
 
   /**

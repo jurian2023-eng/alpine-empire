@@ -31,6 +31,31 @@ const AUTOSAVE_MS = 10_000;
 /** Gaps longer than this while the page is open (e.g. suspended tab) get a report. */
 const RESUME_REPORT_SECONDS = 5 * 60;
 
+/**
+ * An offline report that was not yet acknowledged survives an update reload
+ * here (sessionStorage, this tab only). It is display-only: the credit itself
+ * is already in the save, so restoring it can never pay out twice.
+ */
+const PENDING_REPORT_KEY = 'alpine-empire.pending-report';
+const PENDING_REPORT_MAX_AGE_MS = 10 * 60 * 1000;
+
+interface PendingReport {
+  savedAt: number;
+  createdAt: number;
+  report: ProgressReport;
+  elapsedMs: number;
+  creditedSeconds: number;
+  capped: boolean;
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 function makeSessionId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `s-${Date.now().toString(36)}-${rand}`;
@@ -84,11 +109,18 @@ export class GameController {
       }
       if (result.creditedSeconds >= BALANCE.offline.reportThresholdSeconds) {
         useAppStore.setState({ offlineReport: result });
+      } else {
+        this.restorePendingReport(now);
       }
     } else {
       this.state = createInitialState(now);
     }
 
+    try {
+      sessionStore()?.removeItem(PENDING_REPORT_KEY);
+    } catch {
+      /* storage unavailable – nothing to clean up */
+    }
     const hasExistingSave = loaded.kind === 'loaded';
     useAppStore.setState({ hasExistingSave, phase: 'title' });
     this.publish();
@@ -337,7 +369,56 @@ export class GameController {
   installUpdate(): void {
     this.tick();
     this.save();
+    this.stashPendingReport();
     if (!applyUpdate()) window.location.reload();
+  }
+
+  /** Keeps an unread offline report for the version that takes over. */
+  private stashPendingReport(): void {
+    const pending = useAppStore.getState().offlineReport;
+    if (!pending) return;
+    const data: PendingReport = {
+      savedAt: this.now(),
+      createdAt: this.state.createdAt,
+      report: pending.report,
+      elapsedMs: pending.elapsedMs,
+      creditedSeconds: pending.creditedSeconds,
+      capped: pending.capped,
+    };
+    try {
+      sessionStore()?.setItem(PENDING_REPORT_KEY, JSON.stringify(data));
+    } catch {
+      /* best effort: without storage the report is simply not shown again */
+    }
+  }
+
+  /** Shows a report stashed by stashPendingReport() – same game, recent only. */
+  private restorePendingReport(now: number): void {
+    let data: PendingReport | null = null;
+    try {
+      const raw = sessionStore()?.getItem(PENDING_REPORT_KEY);
+      data = raw ? (JSON.parse(raw) as PendingReport) : null;
+    } catch {
+      data = null;
+    }
+    if (!data || !data.report || data.createdAt !== this.state.createdAt) return;
+    const age = now - data.savedAt;
+    if (!(age >= 0 && age <= PENDING_REPORT_MAX_AGE_MS)) return;
+    const report: ProgressReport = {
+      ...data.report,
+      completed: Array.isArray(data.report.completed) ? data.report.completed.filter((c) => c && c.id in UPGRADES) : [],
+      milestones: Array.isArray(data.report.milestones) ? data.report.milestones : [],
+    };
+    useAppStore.setState({
+      offlineReport: {
+        state: this.state,
+        report,
+        elapsedMs: data.elapsedMs,
+        creditedSeconds: data.creditedSeconds,
+        capped: data.capped,
+        anomaly: 'none',
+      },
+    });
   }
 
   /** Called by the renderer when WebGL is unavailable or the context was lost. */

@@ -16,7 +16,7 @@ const fixture = (name: string) => readFileSync(resolve(__dirname, '../fixtures',
 const LOCAL = fixture('localstorage-save-0.2.1-alpha.json');
 const EXPORT = fixture('export-0.2.1-alpha.json');
 
-describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
+describe('migration of real 0.2.1-alpha saves (v2 → current)', () => {
   for (const [label, text] of [
     ['localStorage entry', LOCAL],
     ['export file', EXPORT],
@@ -64,7 +64,7 @@ describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
         expect(later.state.history.samples.length).toBe(32);
       });
 
-      it('is written back as v3, keeps the old save as backup and reloads identically', () => {
+      it('is written back in the current format, keeps the old save as backup and reloads identically', () => {
         const storage = new MemoryStorage();
         storage.setItem(SAVE_KEYS.main, text);
         const first = loadGame(storage, now);

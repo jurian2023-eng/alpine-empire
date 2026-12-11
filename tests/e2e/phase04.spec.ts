@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { continueGame, CURRENT_SAVE_VERSION, makeSave, readMoney, SAVE_KEY, seedSave, SETTINGS_2D, useSettings } from './helpers';
+import { continueGame, CURRENT_SAVE_VERSION, expectLevel, makeSave, readMoney, SAVE_KEY, seedSave, SETTINGS_2D, useSettings } from './helpers';
+
+const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
+const LOCAL_030 = readFileSync(resolve(FIXTURES, 'localstorage-save-0.3.0-alpha.json'), 'utf8');
 
 /** Phase 04 – build menu, construction projects, fleet, milestones, build sites in the world. */
 
@@ -160,5 +166,45 @@ test.describe('mobile build menu', () => {
     }
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('saves from 0.3.0-alpha', () => {
+  test('the real localStorage save of 0.3.0-alpha loads, keeps its progress and is stored as v4', async ({ page }) => {
+    const original = JSON.parse(LOCAL_030);
+    await page.addInitScript(
+      ({ key, text }) => {
+        if (sessionStorage.getItem('__seeded')) return;
+        sessionStorage.setItem('__seeded', '1');
+        localStorage.setItem(key, text);
+      },
+      { key: SAVE_KEY, text: LOCAL_030 },
+    );
+    await page.goto('./');
+    await continueGame(page);
+    await dismissReport(page);
+    for (const [id, level] of Object.entries(original.state.upgrades as Record<string, number>)) await expectLevel(page, id, level);
+    await expectLevel(page, 'gondola', 0);
+    await page.getByTestId('construct-tab-goals').click();
+    await expect(page.getByTestId('goal-first_chairlift')).toHaveAttribute('data-reached', 'true');
+    await page.getByTestId('nav-settings').click();
+    await page.getByTestId('save-now').click();
+    const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), SAVE_KEY);
+    expect(stored.version).toBe(CURRENT_SAVE_VERSION);
+    expect(stored.state.pricing.ticketFactor).toBe(original.state.pricing.ticketFactor);
+    expect(stored.state.upgrades).toMatchObject(original.state.upgrades);
+    expect(stored.state.money).toBeGreaterThanOrEqual(original.state.money);
+  });
+
+  test('the export file of 0.3.0-alpha can be imported', async ({ page }) => {
+    await page.goto('./');
+    await page.getByTestId('start-game').click();
+    await page.getByTestId('intro-skip').click();
+    await page.getByTestId('nav-settings').click();
+    await page.getByTestId('import-file').setInputFiles(resolve(FIXTURES, 'export-0.3.0-alpha.json'));
+    await page.getByRole('dialog').getByRole('button', { name: 'Importieren' }).click();
+    await dismissReport(page);
+    await expectLevel(page, 'chairlift', 3);
+    await expectLevel(page, 'lift_capacity', 6);
   });
 });
