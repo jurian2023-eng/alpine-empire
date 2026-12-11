@@ -1,12 +1,220 @@
-# Testbericht – Phase 05 (0.5.0-alpha)
+# Testbericht – Phase 06 (0.6.0-alpha)
 
-**Datum:** 2026-12-11 · **Version:** 0.5.0-alpha (Branch `claude/alpine-empire-phase-05`, nicht veröffentlicht) · **Live:** 0.4.0-alpha
+**Datum:** 2026-12-11 · **Version:** 0.6.0-alpha (Branch `claude/alpine-empire-phase-06`, nicht veröffentlicht) · **Live:** 0.5.0-alpha
 
 **Umgebung:** Cloud-Container (Linux, Node 22, 4 Kerne), Playwright 1.63.0.
 - Chromium headless mit WebGL 2 über SwiftShader (Software-Rendering)
 - Playwright-WebKit und Firefox (Linux) in einem separaten Browser-Pfad
 
-Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Es wurden **keine Tests auf echten Geräten** durchgeführt, und es gibt **keine Messwerte echter Mobilgeräte**. Die Release-Prüfung von 0.4.0 steht im Abschnitt «Phase 04.1» weiter unten.
+Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Es wurden **keine Tests auf echten Geräten** durchgeführt, und es gibt **keine Messwerte echter Mobilgeräte**. Die Berichte der Phasen 05 und früher folgen weiter unten.
+
+## P6.1 Zusammenfassung
+
+| Prüfung | Befehl | Ergebnis |
+|---|---|---|
+| TypeScript (strict) + Production-Build | `npm run build` | ✅ 0 Fehler, `version.json` = `0.6.0-alpha-24180c0f8c` |
+| Unit-Tests | `npm test` | ✅ **346 bestanden** (33 Dateien), 5 bewusst übersprungen: Benchmarks (`BENCH`), Szenario-Export (`DUMP_FILE`), Langzeitmatrix (`LONGTERM_REPORT`, 2 Tests). Davon die 2 Dateien mit Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) im isolierten zweiten Durchlauf |
+| Balancing (erste 10 Std.) | `npm run balance` | ✅ 8 / 8 |
+| Langzeit 30 Tage ohne Autopilot | `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false` | ✅ 11 / 11, Tabellen in `docs/BALANCING.md` 7.2 |
+| Langzeit 3 Spieljahre (126 Tage), 18 Spieler | `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts -t "long-term report" --silent=false` | ✅ 2 / 2 in 197 s, Tabellen in `docs/BALANCING.md` 7.3–7.4 |
+| Offline-Benchmark | `npm run bench:offline` (3 Durchgänge à 15 Läufe) | ✅ Tabellen in P6.4 |
+| Ruhige Schritte gegen 1-s-Schritte | `quiet-step.test.ts` + Messung | ✅ Abweichung ≤ 0,006 %, nicht bitgleich (P6.4) |
+| Draw Calls, Dreiecke, Bundle: 0.5.0 (live) gegen 0.6.0 | Playwright-Skript, `renderer.info` | ✅ P6.4 |
+| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ **165 bestanden**, 6 übersprungen (Live-Tests), 0 fehlgeschlagen, 12,5 Min. (Build `24180c0f8c`) |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ⚠️ **158 bestanden**, 12 übersprungen, **1 fehlgeschlagen** (WebKit iPhone, Service-Worker-Update: alter Cache nach 10 s noch sichtbar). Gelegentlicher Fehler, in den Wiederholungen nicht dauerhaft nachgestellt, siehe P6.5. 11,2 Min. (Build `24180c0f8c`) |
+| Echter Update-Pfad 0.5.0 → 0.6.0 mit Service Worker | Skript, siehe P6.6 | ✅ Chromium 15 / 15, WebKit 15 / 15 Prüfungen |
+| 12 Screenshots | Skript, `docs/screenshots/phase-06/` | ✅ selbst gesichtet (P6.7) |
+| GitHub-CI | Push | ✅ auf `d2e6268` (Typecheck, Unit-Tests, Build, Browser-Tests). Der Zwischenstand `32be59e` war rot: ältere E2E-Tests erwarteten den alten Kalenderstart, behoben in `d2e6268`. Lauf auf `129fd37`: Ergebnis in PR #7 |
+
+## P6.2 Neue und geänderte Unit-Tests
+
+**Neu:**
+
+| Datei | Tests | Prüft |
+|---|---|---|
+| `world.test.ts` | 33 | Kalender (42 Tage = 360 Spieltage, Saisons, exakte Tagesgrenzen); Wetter deterministisch, alle 10 Arten in plausibler Saison, Wertebereiche; Prognose = geplantes Wetter, ändert sich nicht bei Eintreffen; Schnee exakt (ein langer = viele kurze Schritte), Schmelze, Neuschnee, Beschneiung nur in Kältemonaten, Speichersee/Hochleistung; Wind je Lifttyp, nie unspielbar; Lawinensperren und Verbauung; Rettungsstation; jeder Gast einmal (Winter/Sommer); Verleih und Skischule nur im Winter; kein Bankrott ohne Sommer; Sommerangebote erhöhen das Jahresergebnis; Wirkungen gedeckelt; Veranstaltungen (nur in Saison, einmal bezahlt, Ruf genau einmal, höchstens zwei, nichts ohne Spieler); Offline = Online über mehrere Spieltage; Schrittweite unabhängig vom Tag; 24-Std.-Grenze auch für Wettertage; neue Anlagen vollständig konfiguriert und bei alten Spielständen 0 |
+| `season-look.test.ts` | 18 | Darstellung folgt Kalender, simuliertem Wetter und Schnee; Niederschlagsart; Nebel; Herbstfarben; Beschneiungsfahnen nur bei laufenden Kanonen; «immer Winter»; Darstellung ändert den Spielstand nie; Schneegrenze (tief, keine, Frühling, steigt monoton); 2D-Farben; Einstellung `seasonLook`; Kalenderstart (16.–30. Dez., deterministisch, kein Sturmtag; neue Spiele wieder liftgebunden) |
+| `migration-050.test.ts` | 14 (7 × lokal/Export) | echte 0.5.0-Spielstände → v6: Werte unverändert, Autopilot-Einstellungen erhalten, neue Erlaubnisse aus, Kalenderstart, erster Winter verdient wie 0.5.0, Abwesenheit deterministisch, Backup, Re-Export |
+| `autopilot-phase06.test.ts` | 11 | neue Erlaubnisse aus; keine stille Erweiterung; Sommer/Sicherheit brauchen eigene Erlaubnis; Vollausbau-Strategie (alle Stufen, Reserve, Erlaubnisse, mehr als Nettogewinn); ruhige Saison; Veranstaltungen nur mit Erlaubnis und Marketingleitung |
+| `quiet-step.test.ts` | 3 | ruhige Schritte (60 s) gegen 1-s-Schritte: Einnahmen < 0,01 %, Ruf < 0,01, Schnee < 0,01 cm, gleiche Stufen |
+
+**Geänderte bestehende Tests** (begründet, keine Lockerung, um Fehler zu verdecken):
+
+| Datei | Änderung | Begründung |
+|---|---|---|
+| `longterm.test.ts` | «immer Gewinn» → «zahlungsfähig»: Kontostand nie < 0, tiefstes Netto > −10 % des besten, Wert wächst | In der Nebensaison kostet ein Gebiet ohne Angebot Stillstandskosten. Ein kurzer kleiner Verlust ist gewollt, ein Bankrott nicht (Auftrag §10). |
+| `longterm.test.ts` | Höchstpreis 150 % läuft 50 statt 30 Tage, eigener Test «completes too, but only after its reputation recovers in the second winter» | Im ersten Sommer fehlt dem teuren Gebiet der Ruf für die letzte Gondelstufe; der Test prüft jetzt, dass der Ausbau im zweiten Winter fertig wird (gemessen 34 Tage 18 Std.). |
+| `analysis.test.ts` | Ausbau ohne Nutzen: «0 Gäste mehr» → «< 0,5 % mehr Gäste und Mehreinnahmen < 50 % der Kosten» | Über das Jahr füllen einige Spitzentage den Schlepplift, die Jahresprognose sieht deshalb wenige Gäste mehr. Die Aussage «lohnt sich nicht» bleibt geprüft. |
+| `autopilot.test.ts` | Ziel der Strategien am Jahresmittel (`steadyEconomyOf`); Gewinn-Strategie am tatsächlich verdienten Betriebsergebnis der Abwesenheit | Ohne diese Änderung würde das Wetter des letzten Tages den Vergleich bestimmen. |
+| `economy.test.ts` | Engpass-Szenario mit 52 cm Schnee; Fixpunkt-Test: Jahresmittel unabhängig vom Startruf | Der Test prüft Andrang, nicht Schnee; das Jahresmittel konvergiert jetzt über vier Saisons. |
+| `facilities.test.ts`, `management.test.ts`, `migration-040.test.ts` | Vergleich mit `computeEconomy` über dieselben Tagesbedingungen (`currentConditions`); neue Verlaufszeile «Veranstaltungen» = 0 bei alten Spielständen | Signatur von `computeEconomy` um die Tagesbedingungen erweitert. |
+| `save.test.ts` | `SAVE_VERSION` 6; Schneezonen werden geklemmt; Kalenderstart | Schema v6. |
+| `upgrades.test.ts` | Nutzen der 11 neuen Anlagen im Jahresmittel | neue Anlagen. |
+| `longterm-autopilot.test.ts` | Bericht: fünfte Strategie, Horizont 126 Tage (3 Spieljahre), Zeitlimit für die Berichtstests | Auftrag §18. Die geprüften Grenzen (14 Tage) sind unverändert. |
+| `migration-050.test.ts`, `save.test.ts`, `season-look.test.ts` | Kalenderstart ab 16. Dezember statt 1. Dezember | Am 1. Dezember steigt die Saison erst an (Nachfrage 0,78); neue Spiele waren dadurch nachfragegebunden und der E2E-Test «Schlepplift ist der erste Engpass» schlug in allen drei Chromium-Profilen fehl. Die Spielregel wurde korrigiert, nicht der E2E-Test. |
+
+## P6.3 Neue Browser-Tests (`tests/e2e/phase06.spec.ts`, je Profil, in der 2D-Ansicht)
+
+| Test | Prüft |
+|---|---|
+| Wetter-Panel | Chip öffnet Panel mit Datum, heute, Schnee je Zone, Prognose 3 Tage, Jahreslauf, Veranstaltungen; schliessen |
+| Wetterstation | Prognose 9 Tage auf Stufe 3 |
+| Sommer | Datum Juli, Saison «Sommer», Tal schneefrei, Gruppen «Sommer» und «Sicherheit» im Menü «Bauen» |
+| Weihnachtsmarkt | im Dezember planbar, einmal bezahlt, als geplant angezeigt |
+| Einstellung | «Jahreszeiten darstellen» standardmässig an, abschaltbar, gespeichert |
+| 0.5.0-Spielstand | echter localStorage-Spielstand von 0.5.0 erhält Kalender, wird als v6 gespeichert; neue Erlaubnisse aus |
+| Angepasst | `helpers.ts`: Spielstand-Version 6, 11 neue Anlagen in der Vollausbau-Liste, Einstellung `seasonLook` |
+
+## P6.4 Leistung (gemessen im Container)
+
+**Offline-Berechnung 24 Std. mit Autopilot** (`npm run bench:offline`, 3 Durchgänge à 15 Läufe, ms; «kalt» = erster Lauf eines frischen Prozesses):
+
+| Szenario | Aktionen | kalt (3 Durchgänge) | Median (warm) | p90 | max | 0.5.0: kalt / Median |
+|---|---|---|---|---|---|---|
+| Vollausbau, Manager Stufe 1 | 52 | 235–270 | 103–108 | 149–173 | 235–270 | 332 / 264 |
+| Vollausbau, Manager Stufe 3 | 54 | 93–112 | 91–98 | 106–109 | 107–112 | 281 / 280 |
+| Spätphase, Manager Stufe 1 | 55 | 374–424 | 235–245 | 247–261 | 374–424 | 383 / 315 |
+| Spätphase, Manager Stufe 3 | 97 | 452–487 | 358–378 | 388–395 | 452–487 | 447 / 340 |
+| Spätphase, Stufe 3, Wachstum | 99 | 446–477 | 353–368 | 390–415 | 446–477 | 434 / 355 |
+
+**Ohne Autopilot** (gleiche Läufe):
+
+| Szenario | kalt | Median | p90 | max | 0.5.0: kalt / Median |
+|---|---|---|---|---|---|
+| Start | 111–133 | 56–68 | 93–99 | 111–133 | 433 / 224 |
+| Mittelstand mit Projekten, Preis 120 % | 83–98 | 53–56 | 61–64 | 83–98 | 222 / 217 |
+| Spätphase mit Projekten, Preis 80 % | 52–56 | 42–43 | 48–50 | 52–56 | 236 / 228 |
+
+**Bewertung:**
+- Die Unit-Grenze von 500 ms besteht in allen Szenarien und wurde **nicht** angehoben.
+- **Ohne Autopilot und im Vollausbau** ist 0.6.0 deutlich schneller als 0.5.0 (ruhige Schritte, siehe unten).
+- **Spätphase mit Autopilot, CEO Stufe 3:** Hier ist 0.6.0 etwas langsamer als 0.5.0. Der Median liegt bei 353–378 ms (0.5.0: 340–355 ms), der kalte erste Lauf bei 446–487 ms (0.5.0: bis 447 ms).
+  - Grund: In 24 Std. fallen 97–99 statt 83–84 Entscheidungen an, weil es 11 neue Anlagen gibt. Jede Entscheidung bewertet mehr Kandidaten.
+  - Der Abstand zur Grenze ist klein (13 ms im schlechtesten kalten Lauf). Das ist ein Risiko für weitere Inhalte (Phase 07), siehe `docs/ROADMAP.md`.
+- Die Messwerte schwanken in diesem Container deutlich (kalte Läufe ± 50 ms). Auf echten Mobilgeräten wurde nichts gemessen.
+
+**Ruhige Schritte – nicht bitgleich (Abweichung von `CLAUDE.md`):**
+- Phase 06 rechnet in ruhigen Abschnitten in Schritten bis 60 s (`BALANCE.quietStep`). Das ist Teil des neuen Simulationsmodells, das sich gegenüber 0.5.0 ohnehin ändert (Wetter, Jahreslauf). Die Ergebnisse sind aber **nicht bitgleich** mit 1-s-Schritten, wie `CLAUDE.md` es für reine Optimierungen verlangt.
+- Messung (gleicher Spielstand, 60-s- gegen 1-s-Schritte, je 6 und 24 Std. offline):
+
+| Szenario | Einnahmen | Ruf | Schnee | Stufen | Autopilot-Einträge | Rechenzeit 24 Std. (ruhig / 1 s) |
+|---|---|---|---|---|---|---|
+| Neues Spiel | ≤ 0,0002 % | ≤ 0,0006 | 0 | gleich | – | 82 / 340 ms |
+| Mittelstand | ≤ 0,0010 % | ≤ 0,0001 | 0 | gleich | – | 56 / 281 ms |
+| Vollausbau | 0,0000 % | 0,0000 | 0 | gleich | – | 33 / 316 ms |
+| Autopilot (CEO 3, Ausgewogen) | ≤ 0,0054 % | ≤ 0,0001 | 0 | gleich | 6 Std.: 21 / 23; 24 Std.: 24 / 24 | 134 / 578 ms |
+
+- **Folge:** Ohne ruhige Schritte überschreitet der Autopilot-Fall die Grenze von 500 ms (578 ms). In seltenen Schwellenfällen trifft der Autopilot eine Entscheidung eine Runde (15–30 Min.) später. Die erreichten Stufen sind gleich.
+- `quiet-step.test.ts` sichert ab: Einnahmen < 0,01 %, Ruf < 0,01, Schnee < 0,01 cm, gleiche Stufen.
+- **Entscheidung der Projektleitung:** Die ruhigen Schritte werden als Teil des Modells akzeptiert, oder es braucht einen anderen Weg zur 500-ms-Grenze.
+
+**Grafiklast** (`renderer.info`, Übersicht 1280 × 800, SwiftShader, Maximum aus 5 Proben; gleicher Spielstand in beiden Versionen):
+
+| Version | Spielstand | Qualität | Draw Calls | Dreiecke |
+|---|---|---|---|---|
+| 0.5.0 (live) | neues Spiel | Hoch / Niedrig | 126 / 81 | 460k / 86k |
+| 0.6.0 | neues Spiel | Hoch / Niedrig | 155 / 100 | 464k / 88k |
+| 0.5.0 (live) | 0.5-Vollausbau | Hoch / Niedrig | 373 / 240 | 528k / 123k |
+| 0.6.0 | 0.5-Vollausbau | Hoch / Niedrig | 402 / 259 | 531k / 125k |
+| 0.6.0 | 0.6-Vollausbau, Winter | Hoch / Niedrig | 430 / 275 | 535k / 127k |
+| 0.6.0 | 0.6-Vollausbau, Sommer | Hoch / Niedrig | 356 / 228 | 531k / 124k |
+
+- **+29 Draw Calls (Hoch) bzw. +19 (Niedrig)** bei gleichem Ausbau: Das sind die 10 neuen Bauplätze (Absteckung, Schild). Die Jahreszeiten-Shader erzeugen keine zusätzlichen Draw Calls.
+- Im 0.6-Vollausbau kommen die gebauten Anlagen dazu: 430 Draw Calls (+15 % gegenüber 0.5.0).
+- Im Sommer sind es weniger, weil Pistenfahrzeuge, Schneefall und ein Teil der Skifahrer wegfallen.
+- Bildraten im Container sind wegen Software-Rendering nicht aussagekräftig und werden nicht angegeben.
+
+**Bundle** (gzip -9; `npm run build` meldet mit seiner Stufe leicht abweichende Werte):
+
+| Datei | 0.5.0 roh | 0.5.0 gzip | 0.6.0 roh | 0.6.0 gzip | Änderung gzip |
+|---|---|---|---|---|---|
+| `index` (Spiel, UI) | 243.9 kB | 72.1 kB | 296.6 kB | 89.4 kB | +17.3 kB |
+| `GameRenderer` (3D, nachgeladen) | 136.2 kB | 45.4 kB | 148.2 kB | 49.4 kB | +3.9 kB |
+| CSS | 39.8 kB | 8.3 kB | 43.6 kB | 9.1 kB | +0.7 kB |
+| `three` / `react` / Laufzeit | 600.1 / 218.3 / 0.6 kB | 147.5 / 67.3 / 0.4 kB | unverändert | unverändert | 0 |
+| **Summe** | 1'238.8 kB | 341.0 kB | 1'307.4 kB | 362.9 kB | **+22.0 kB (+6,4 %)** |
+
+## P6.5 Browser-Tests im Detail
+
+| Lauf | Profile | Bestanden | Übersprungen | Fehlgeschlagen | Dauer |
+|---|---|---|---|---|---|
+| Chromium, 2 Worker | desktop, iphone, ipad | 165 | 6 | 0 | 12,5 Min. |
+| WebKit + Firefox, 1 Worker | webkit-iphone, webkit-ipad, firefox | 158 | 12 | 1 | 11,2 Min. |
+
+- **Neue Tests Phase 06** (`tests/e2e/phase06.spec.ts`, 6 Tests je Profil, also 18 in Chromium): Wetter-Panel, Wetterstation verlängert die Prognose, Sommer mit schneefreien Pisten und eigener Baugruppe, Weihnachtsmarkt einplanen, Einstellung «Jahreszeiten darstellen», echter 0.5.0-Spielstand wird zu v6.
+- **Übersprungen:** `live.spec.ts`, 2 Tests je Profil, nur mit `LIVE_URL`. Firefox zusätzlich 6: 2 in `game.spec.ts` (WebGL 2) und 4 in `phase02.spec.ts` (WebGL 2, Service Worker). Diese Funktionen gibt es in Playwright-Firefox im Container nicht.
+- **Fehlgeschlagen (1):** `phase02.spec.ts` «offers a new version and switches only after saving» in **webkit-iphone**.
+  - Hinweis, Speichern und Wechsel auf die neue Version haben funktioniert. Fehlgeschlagen ist die letzte Prüfung: Nach 10 s waren noch beide Caches sichtbar (`…-rev2` und der alte).
+  - Der Service Worker (`pwa/sw.template.js`) ist seit Phase 02 unverändert.
+  - Während dieses Laufs lief parallel mein Update-Pfad-Skript für Chromium und belastete den Rechner.
+  - **Wiederholungen ohne Last** (WebKit iPhone und iPad):
+    - derselbe Test 10-mal: 9 bestanden, 1 fehlgeschlagen (webkit-ipad, gleiches Bild);
+    - eine temporäre Messvariante mit bis zu 60 s Wartezeit 41-mal: 41 / 41, der alte Cache war jedes Mal nach höchstens etwa 1 s gelöscht. Die Messvariante ist nicht im Repository.
+  - Der echte Update-Pfad (P6.6) prüft das Löschen des alten Caches ebenfalls und bestand in WebKit.
+  - **Bewertung:** Es handelt sich um einen seltenen, zeitabhängigen Fehler in Playwright-WebKit unter Linux. Er ist auf Phase 06 nicht zurückzuführen, die Ursache ist aber nicht bewiesen. Test und Grenzwert habe ich nicht geändert.
+  - Auf iOS ist das Verhalten nicht geprüft. Folge wäre im schlimmsten Fall ein alter Cache, der bis zum nächsten Update Speicher belegt; Spielstand und Spiel sind nicht betroffen.
+
+## P6.6 Spielstände und echter Update-Pfad 0.5.0 → 0.6.0
+
+- **Migration** 0.2.1 / 0.3.0 / 0.4.0 / 0.5.0 → v6: Unit-Tests mit echten Spielständen aller Live-Versionen (`migration-021/030/040/050.test.ts`). Der echte 0.5.0-Spielstand wird auch im Browser geladen (E2E P6.3).
+- **Echter Update-Pfad mit Service Worker** (Skript `.tmp/update-050-060.mjs`, nicht im Repository; Vorgehen wie in P5.6):
+  - Zwei Stände werden nacheinander unter derselben Adresse ausgeliefert: zuerst der gesicherte Live-Build 0.5.0 (`28147dd1b1`, byte-identisch mit der Live-Seite), danach der 0.6.0-Build.
+  - Der Browser behält Service Worker und localStorage. Die Abwesenheit ist echt (75 s).
+
+| Prüfung | Chromium | WebKit |
+|---|---|---|
+| 0.5.0 speichert einen v5-Spielstand ohne Welt | ✅ | ✅ |
+| Update-Hinweis, solange die alte Version läuft; auf dem Titelbildschirm bedienbar | ✅ | ✅ |
+| Danach läuft `0.6.0-alpha-24180c0f8c` | ✅ | ✅ |
+| Offline-Bericht nach der Abwesenheit; der ungelesene Bericht übersteht das Update | ✅ | ✅ |
+| Spielstand wird zu v6 | ✅ | ✅ |
+| Management unverändert (nichts hinzugefügt), neue Autopilot-Erlaubnisse aus | ✅ | ✅ |
+| Welt ergänzt: Kalendertag 15 (16. Dezember), Schnee 36 / 55 / 78 cm bzw. 34 / 52 / 74 cm, keine Veranstaltung | ✅ | ✅ |
+| Die 11 neuen Anlagen beginnen bei Stufe 0; Liftstufe, Preis, Verlauf, Baustellen, Meilensteine erhalten | ✅ | ✅ |
+| Geld während der Abwesenheit gewachsen | ✅ 195 → 542 | ✅ 185 → 451 |
+| Alter Cache gelöscht | ✅ | ✅ |
+| Keine doppelte Gutschrift beim Neuladen | ✅ 542 → 544 | ✅ 451 → 452 |
+
+## P6.7 Visuelle Prüfung
+
+12 Aufnahmen in `docs/screenshots/phase-06/` (Chromium, SwiftShader, Qualität Hoch). Die Spielstände sind aus der Spiellogik erzeugt, mit zum Datum passendem Schnee. Ich habe alle Aufnahmen selbst gesichtet.
+
+| Datei | Inhalt |
+|---|---|
+| `01-winter-sonne.jpg` | Vollausbau, 11. Februar, Sonne, −13 °C, 123 cm |
+| `02-schneesturm.jpg` | Schneesturm: Nebel, Sturmhimmel, Flocken; Statuszeile «Wind und Sturm: 15 % der Liftkapazität stehen still» |
+| `03-fruehling.jpg` | 23. April: Tal grün, Schneegrenze am Berg, Statuszeile «Wenig Schnee – ein Teil der Pisten ist geschlossen» |
+| `04-sommer.jpg` | 14. Juli: Wiesen, schneefreie Pistenschneisen, keine Pistenfahrzeuge |
+| `05-herbst.jpg` | 13. Oktober: Herbstfarben, erster Schnee oben, Tal noch aper |
+| `06-sommerangebote.jpg` | Menü «Bauen», Gruppe «Sommer», Karte Wanderwege mit Jahresprognose |
+| `07-wetterstation-sicherheit.jpg` | Gruppe «Sicherheit», Karte Wetterstation |
+| `08-wetterprognose.jpg` | Panel «Wetter und Saison»: heute, Zonen, Prognose 9 Tage (Wetterstation Stufe 3) |
+| `09-saisonuebersicht.jpg` | Jahreslauf mit Markierung, Veranstaltungen («Nicht in dieser Jahreszeit») |
+| `10-autopilot-gebietsausbau.jpg` | Autopilot mit Strategie «Vollständiger Gebietsausbau» nach 6 Std. Abwesenheit |
+| `11-iphone-hochformat-sommer.jpg` | iPhone-Format 390 × 844: Wetter-Panel unter den Kennzahlen, Navigation frei |
+| `12-ipad-querformat-herbst.jpg` | iPad quer 1080 × 810, Herbst |
+
+**Befunde aus der Sichtung (behoben):**
+- **Fehler im Spiel – Statuszeile «Lawinengefahr»:** Sie meldete alle geschlossenen Pisten als «vorsorglich gesperrt», also auch die schneefreien Talpisten im Frühling (Anzeige 80 %). Korrektur: Die Wirtschaft liefert jetzt den Anteil, der trotz Schnee aus Sicherheitsgründen geschlossen ist (`pisteSafetyClosed`). Nur dieser Anteil wird als Lawinensperre gemeldet. Unit-Test «the share closed for safety counts only pistes with snow».
+- **Fehler im Spiel – Statuszeile «Wenig Schnee»:** Sie versprach «Schneekanonen sichern die Pistenqualität» auch im April und Oktober, obwohl die Kanonen nur von November bis März laufen. Ausserhalb dieser Monate steht jetzt «Wenig Schnee – ein Teil der Pisten ist geschlossen».
+- Beide Korrekturen kamen nach dem ersten Browser-Testlauf. Die Browser-Tests (P6.5) und der Update-Pfad (P6.6) liefen danach vollständig neu auf dem finalen Build.
+- Mein erster Spielstand für die Autopilot-Aufnahme hatte Schnee im Juli. Das war ein Fehler im Hilfsskript, nicht im Spiel: Die Schneezonen passten nicht zum Datum. Der Spielstand wird jetzt aus einem konsistenten Spielstand erzeugt.
+- Die Aufnahmen der Sommer- und Sicherheitsgruppe zeigten zunächst nur gesperrte Karten (Startgebiet). Sie verwenden jetzt ein ausgebautes Gebiet.
+
+**Beobachtungen (nicht geändert):**
+- Der Wetter-Chip zeigt die **Bergtemperatur**, das Panel zusätzlich Tal und Gipfel. Der Chip zeigt also zum Beispiel 8 °C, das Tal 12 °C.
+- Die Wetterstation zeigt im Jahresmittel nur einen kleinen Gewinn (+50 CHF/Std. bei CHF 85'000). Ihr Hauptnutzen ist die längere Prognose.
+
+## P6.8 Nicht durchgeführt / Einschränkungen
+
+- **Keine Tests auf echten Geräten**, keine Bildraten oder Akku-Messungen echter Hardware. Prüfpunkte für den Auftraggeber stehen in `docs/DEVICE_TESTS.md`.
+- **WebKit** ist Playwrights Linux-WebKit, nicht Safari auf iOS. Der Jahreszeiten-Shader (`onBeforeCompile`) ist auf iOS 18 noch nicht gesehen worden.
+- **Firefox** hat im Container kein WebGL 2. Die 3D-Tests laufen dort nicht, die 2D-Ansicht wird geprüft.
+- Das Wetter-Panel ist in den Browser-Tests nur in der 2D-Ansicht automatisiert geprüft; in 3D nur visuell.
+- **Bitgleichheit** mit 0.5.0 ist nicht gegeben und nicht beabsichtigt (neue Wirtschaft mit Wetter und Jahreslauf). Der `DUMP_FILE`-Vergleich wurde deshalb nicht gegen 0.5.0 ausgeführt. Zu den ruhigen Schritten siehe P6.4.
+- `live.spec.ts` (2 Tests je Profil) läuft nur gegen die veröffentlichte Seite (`LIVE_URL`) und ist lokal übersprungen. 0.6.0 ist nicht veröffentlicht.
+
+# Phase 05 (0.5.0-alpha)
 
 ## P5.1 Zusammenfassung
 

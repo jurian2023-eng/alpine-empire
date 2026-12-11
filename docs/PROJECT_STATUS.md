@@ -1,6 +1,6 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-11 · **Version:** 0.6.0-alpha (Branch `claude/alpine-empire-phase-06`, PR nach `main` offen, **nicht gemergt, nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 06.
+**Stand:** 2026-12-11 · **Version:** 0.6.0-alpha (Branch `claude/alpine-empire-phase-06`, PR #7 nach `main` offen, **nicht gemergt, nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 06.
 
 **Live:** 0.5.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 05.1: Merge `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`).
 
@@ -33,9 +33,9 @@ Legende:
 | §18 Langzeit | 7/14/30/60/90 Tage und Jahre; Strategien; Ende der Ausgaben | ✅ | `docs/BALANCING.md` Abschnitt 7 (126 Tage = 3 Spieljahre) |
 | §19 Erweiterungsarchitektur | nur Vorschlag | ✅ | `docs/EXPANSION_ARCHITECTURE.md` |
 | §20 Spielstände | 0.2.1–0.5.0 laden, v6, Update von 0.5.0 | ✅ | `migration-050.test.ts` + ältere Migrationstests; E2E mit echtem 0.5.0-Spielstand; echter Update-Pfad mit Service Worker (Testbericht P6.6) |
-| §21 Tests | Unit, E2E 3 Engines, Build, CI, 12 Screenshots | siehe Testbericht | `docs/TEST_REPORT.md` P6.1; Screenshots `docs/screenshots/phase-06/` |
+| §21 Tests | Unit, E2E 3 Engines, Build, CI, 12 Screenshots | ✅ / ⚠️ | Unit 346 / 346 (5 bewusst übersprungen); Chromium 165 / 165; WebKit/Firefox 158 bestanden, **1 gelegentlicher Fehler** in WebKit (Service-Worker-Cache, P6.5); Update-Pfad 0.5.0 → 0.6.0 je 15 / 15; CI siehe `docs/TEST_REPORT.md` P6.1; Screenshots `docs/screenshots/phase-06/` |
 | Geräte | echte Geräte | ⚠️ | nicht geprüft; Prüfpunkte in `docs/DEVICE_TESTS.md` |
-| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | Branch `claude/alpine-empire-phase-06` |
+| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | Branch `claude/alpine-empire-phase-06`, PR #7 offen (https://github.com/jurian2023-eng/alpine-empire/pull/7), nicht gemergt |
 
 ## Phase 05.1 – Veröffentlichung 0.5.0-alpha
 

@@ -3,15 +3,15 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 06 abgeschlossen – Kontrollpunkt PHASE 06** (Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb, Version **0.6.0-alpha**) auf dem Branch `claude/alpine-empire-phase-06`, abgezweigt von `main` (`589571d`). Ein Pull Request nach `main` ist offen und **nicht gemergt**.
+**PHASE 06 abgeschlossen – Kontrollpunkt PHASE 06** (Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb, Version **0.6.0-alpha**) auf dem Branch `claude/alpine-empire-phase-06`, abgezweigt von `main` (`589571d`). Pull Request #7 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/7) und **nicht gemergt**.
 - **Live ist weiterhin 0.5.0-alpha** (Phase 05.1: Merge PR #6 `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`) unter https://jurian2023-eng.github.io/alpine-empire/.
 - Phase 06 wird **nicht** gemergt und **nicht** veröffentlicht ohne ausdrückliche Freigabe. Ablauf einer Veröffentlichung wie in Phase 05.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.5.0 → 0.6.0 mit Service Worker (in Phase 06 nur mit dem echten 0.5.0-Spielstand getestet, nicht mit dem echten 0.5.0-Service-Worker, siehe Testbericht P6.6).
 - Nächste geplante Phase: 07 «Holding» (weitere Gebiete). Konzept in `docs/EXPANSION_ARCHITECTURE.md`, nicht umgesetzt.
-- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05` (PR #6), Phase 06 auf `claude/alpine-empire-phase-06`, jeweils ab dem aktuellen `main`.
+- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05` (PR #6), Phase 06 auf `claude/alpine-empire-phase-06` (PR #7), jeweils ab dem aktuellen `main`.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
-2. `npm install` → `npm test` → `npm run build` → `npm run test:e2e` (≈ 11 Min. in der Cloud, WebGL über SwiftShader).
+2. `npm install` → `npm test` → `npm run build` → `npm run test:e2e` (≈ 12,5 Min. in der Cloud, WebGL über SwiftShader).
    - Zusätzlich `npm run balance` und `npm run bench:offline`. Die Offline-Berechnung für 24 Std. braucht ohne Autopilot im Median ≈ 40–70 ms, mit Autopilot in der Spätphase (CEO Stufe 3) ≈ 350–380 ms (kalt bis 487 ms). Der Unit-Test erlaubt 500 ms.
    - `npm test` führt den Autopilot-Leistungstest (`autopilot-perf.test.ts`) **nach** den übrigen Tests allein aus, damit die Zeitmessung nicht mit parallelen Tests um die CPU konkurriert. Grenze ebenfalls 500 ms.
    - Langzeitsimulation mit Autopilot über 3 Spieljahre (≈ 3–4 Min.): `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts --silent=false`. Spieler ohne Autopilot (30 Tage): `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false`.
@@ -78,6 +78,7 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 ## Bekannte Stolpersteine
 - Playwright nicht neu installieren (vorinstalliert, Version 1.63.0 fixiert).
 - Headless-WebGL ist langsam: E2E-Timeouts nicht zu knapp wählen.
+- WebKit (Linux) zeigt gelegentlich, etwa in 1 von 10 Läufen, nach einem Service-Worker-Update den alten Cache länger als 10 s (`phase02.spec.ts` «offers a new version …»). Der Service Worker ist seit Phase 02 unverändert. Testbericht P6.5; nicht durch Anheben der Wartezeit kaschieren, sondern auf echtem iOS prüfen.
 - Beim Testen mit injizierten Spielständen: Der laufende Tab speichert beim Verlassen (`pagehide`) – Spielstände per `addInitScript` **vor** dem App-Start setzen (siehe `tests/e2e/helpers.ts`).
 - `src/game` muss DOM-frei bleiben (Unit-Tests laufen in Node; `robustness.test.ts` prüft das).
 - Service Worker ist nur im Produktions-Build aktiv. In Tests: Offline über abgeschalteten Server testen – Playwrights Offline-Emulation blockiert in WebKit auch den Service Worker.
