@@ -512,7 +512,9 @@ h3 {
   }
   .hud__grid {
     flex: 1 1 auto;
-    max-width: 860px;
+    max-width: 920px;
+    /* Netto/Std first: room for amounts in millions («+CHF 1.76 Mio.») */
+    grid-template-columns: minmax(176px, 1.35fr) repeat(4, minmax(0, 1fr));
   }
   .kpi {
     padding: 9px 12px;
@@ -1861,7 +1863,8 @@ h3 {
   padding: 3px;
   margin-bottom: 12px;
   border-radius: 10px;
-  background: rgba(159, 214, 245, 0.06);
+  /* opaque: content scrolling underneath must not show through (no blur on some engines) */
+  background: linear-gradient(rgba(159, 214, 245, 0.06), rgba(159, 214, 245, 0.06)), #0d1f37;
   border: 1px solid var(--line);
   position: sticky;
   top: -12px;
