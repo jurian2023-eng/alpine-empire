@@ -2,6 +2,53 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.3.0-alpha] – 2026-12-10 – Phase 02.2 & 03: Resort-Wirtschaft & Gästesimulation
+Nicht veröffentlicht. Live bleibt 0.2.1-alpha, bis die Projektleitung freigibt.
+
+### Hinzugefügt
+- **Gästesimulation 2.0:** fünf Gästegruppen – Anfänger, Familien, Fortgeschrittene, Erfahrene, Touristen.
+  - Jede Gruppe hat eigene Anlagen-Vorlieben, Preisempfindlichkeit, Schnee- und Wartezeit-Empfindlichkeit, Anreise mit dem Auto und Kiosk-Ausgaben.
+  - Die Simulation rechnet aggregiert und ohne Doppelzählung.
+  - Die 3D-Skifahrer folgen der Gruppenmischung.
+- **Gästefluss:** Nachfrage → Abschreckung durch Wartezeit → Parkplatz (nur Autogäste) → Liftkapazität → beförderte Gäste. Der Engpass wird jeweils benannt (Nachfrage, Lift, Parkplatz).
+- **Ticketpreis einstellbar** von 70 % bis 150 % des Richtpreises.
+  - Wirkt über Preiselastizität je Gruppe, Zufriedenheit und Ruf.
+  - Vor dem Übernehmen zeigt eine Prognose Gäste, Einnahmen und Gewinn.
+  - Extreme Preise bringen kein unbegrenztes Einkommen. Der Standardpreis funktioniert ohne Pflege.
+- **Einnahmen** aus Tageskarten, Kiosk und Parkgebühren, jeweils erst mit der Anlage.
+- **Kosten** nach Personal, Energie, Unterhalt, Beschneiung, Pistenpflege, Marketing und Waren, jeweils mit festem und gästeabhängigem Anteil.
+- **Investitionsanalyse auf jeder Ausbaukarte:**
+  - beförderte Gäste, Mehreinnahmen, Zusatzkosten, Gewinn und Amortisation
+  - Begründung in Alltagssprache
+  - Hinweis «Lohnt sich nach: …» bei Ausbauten, die erst nach anderen wirken
+  - Engpass-Box oben, Abzeichen «Empfohlen», «Hilft beim Engpass» und «Lohnt sich später»
+- **Finanzen & Statistik** mit fünf Reitern:
+  - Übersicht (Bilanz nach Kategorien, Zusammenhänge, Engpass, Ausbaustufe)
+  - Verlauf (24 Std. in 15-Min.-Schritten und 14 Tage)
+  - Gäste (Gästefluss, Gruppen)
+  - Preis
+  - Anlagen (Investitionen und Amortisation)
+- Diagramme als leichtes SVG, per Touch ablesbar.
+- Verlauf ist begrenzt (96 + 14 Einträge) und wird online wie offline gleich aufgezeichnet.
+- Progressionsstufen (Dorflift bis Komplettausbau) und vorbereitete Schnittstelle `EconomyModifiers` für spätere Manager und Personal.
+- Baumenü und Finanzen lassen sich auf Smartphones aufklappen. Im Hochformat belegen sie zunächst höchstens die halbe Bildschirmhöhe.
+- Dokumentation: `docs/ECONOMY.md` (Modell) und `docs/BALANCING.md` (Langzeitsimulation).
+
+### Geändert
+- Spielstand-Version 3: Ticketpreis und Verlauf. Migration 2 → 3 und Laden echter 0.2.1-alpha-Spielstände (lokal und Export) sind getestet.
+- Spätspiel-Kosten ab Ausbaustufe 4 (×2,2 je Stufe). Vollausbau dauert jetzt bei regelmässigem Spielen 5–7 Tage statt rund 5 Stunden.
+- Auslastung bedeutet jetzt «beförderte Gäste ÷ nutzbare Kapazität».
+- Kennzahlen umbenannt: «Tageskarte», «Schneequalität (Ø)», «Parkplatz (Autogäste)».
+- Optik (iPhone-Befunde):
+  - Gipfel breiter, runder und flacher
+  - Pisten mit kräftigerem Pistenmuster und farbigem Rand
+  - Hochformat-Kamera näher an der Anlage, damit Gebäude und Lifte grösser wirken
+
+### Behoben
+- Widersprüchliche Erklärung beim Schlepplift-Ausbau (iPhone-Befund 588 → 756 P/h, Gewinn −132 CHF/h). Die Karte nennt jetzt den echten Engpass, die Nachfrage: «Kein zusätzlicher Gast: Langfristig möchten nur … Gäste/Std kommen, die Lifte schaffen schon … Die Nachfrage ist der Engpass …».
+- Abgeschnittener Einleitungstext im Baumenü auf Smartphones.
+- Auslastung konnte über 100 % liegen, wenn der Parkplatz die Kapazität begrenzte.
+
 ## [0.2.1-alpha] – 2026-12-10 – Phase 02.1: Patch nach Live-Prüfung
 
 ### Behoben

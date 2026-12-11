@@ -6,28 +6,35 @@ import { mergeStatic } from './merge';
 import { box, lampMaterial } from './parts';
 import { Polyline } from './path';
 
-/** Corduroy texture for groomed snow. */
-function corduroyTexture(strength: number): THREE.CanvasTexture {
+/**
+ * Groomed snow: a slightly cooler, denser white than the surrounding powder,
+ * clear corduroy lines and a coloured edge band in the piste colour (blue,
+ * green) so pistes read clearly even in the zoomed-out overview on phones.
+ */
+function corduroyTexture(strength: number, edge: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
   const ctx = c.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#e4edf7';
     ctx.fillRect(0, 0, 128, 64);
-    ctx.fillStyle = `rgba(140, 175, 215, ${0.1 + strength * 0.26})`;
-    for (let i = 0; i < 64; i += 4) ctx.fillRect(6, i, 116, 2);
-    // soft edges where groomed snow meets powder
-    const grad = ctx.createLinearGradient(0, 0, 10, 0);
-    grad.addColorStop(0, 'rgba(120,155,200,0.45)');
-    grad.addColorStop(1, 'rgba(120,155,200,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 10, 64);
-    const grad2 = ctx.createLinearGradient(128, 0, 118, 0);
-    grad2.addColorStop(0, 'rgba(120,155,200,0.45)');
-    grad2.addColorStop(1, 'rgba(120,155,200,0)');
-    ctx.fillStyle = grad2;
-    ctx.fillRect(118, 0, 10, 64);
+    ctx.fillStyle = `rgba(120, 160, 205, ${0.22 + strength * 0.3})`;
+    for (let i = 0; i < 64; i += 4) ctx.fillRect(12, i, 104, 2);
+    // coloured edge band (piste colour), fading into the snow
+    for (const [x0, x1] of [
+      [0, 12],
+      [128, 116],
+    ] as const) {
+      const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+      grad.addColorStop(0, edge);
+      grad.addColorStop(0.35, edge);
+      grad.addColorStop(1, 'rgba(228,237,247,0)');
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = grad;
+      ctx.fillRect(Math.min(x0, x1), 0, 12, 64);
+      ctx.globalAlpha = 1;
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -75,12 +82,12 @@ export class Piste {
       this.slopes.push(Math.max(0, (a.y - b.y) / run));
     }
 
-    this.texture = corduroyTexture(0);
+    this.texture = corduroyTexture(0, layout.marker);
     this.material = new THREE.MeshStandardMaterial({
       map: this.texture,
       roughness: 0.6,
       emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.08,
+      emissiveIntensity: 0.04,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
@@ -135,8 +142,9 @@ export class Piste {
   }
 
   private buildMarkers(pts: THREE.Vector3[]): THREE.InstancedMesh {
-    const geo = new THREE.CylinderGeometry(0.06, 0.06, 1.4, 5);
-    geo.translate(0, 0.7, 0);
+    // piste poles: thick enough to read in the overview on a phone
+    const geo = new THREE.CylinderGeometry(0.12, 0.12, 2.2, 5);
+    geo.translate(0, 1.1, 0);
     const mesh = new THREE.InstancedMesh(geo, mat(this.layout.marker), 140);
     const m = new THREE.Matrix4();
     let n = 0;
@@ -196,7 +204,7 @@ export class Piste {
   /** Grooming level changes the corduroy contrast. */
   setGrooming(level: number): void {
     const old = this.texture;
-    this.texture = corduroyTexture(Math.min(1, level / 4));
+    this.texture = corduroyTexture(Math.min(1, level / 4), this.layout.marker);
     this.material.map = this.texture;
     this.material.needsUpdate = true;
     old.dispose();

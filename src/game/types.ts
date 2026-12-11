@@ -4,6 +4,8 @@
  * browser main loop and in the offline-progress calculation alike.
  */
 
+import type { SegmentId } from './config/guests';
+
 export const UPGRADE_IDS = [
   'lift_capacity',
   'piste_grooming',
@@ -56,8 +58,60 @@ export interface GameState {
   /** Snow depth on the piste in cm. */
   snowDepth: number;
   upgrades: UpgradeLevels;
+  pricing: PricingState;
   stats: GameStats;
+  history: HistoryState;
   tutorial: TutorialState;
+}
+
+export interface PricingState {
+  /** Ticket price relative to the reference price (BALANCE.pricing range). */
+  ticketFactor: number;
+}
+
+/** One closed interval of the finance history (values are totals, not rates). */
+export interface HistorySample {
+  /** simTime (s) at the end of the interval. */
+  t: number;
+  /** Length of the interval in seconds. */
+  s: number;
+  visitors: number;
+  revenue: number;
+  costs: number;
+  /** Time-averaged values. */
+  demand: number;
+  satisfaction: number;
+  utilization: number;
+}
+
+export interface HistoryDay extends HistorySample {
+  revenueBy: Record<RevenueId, number>;
+  costsBy: Record<CostId, number>;
+}
+
+/** Running sums of the interval that is still open. */
+export interface HistoryAccumulator {
+  s: number;
+  visitors: number;
+  revenue: number;
+  costs: number;
+  demandSecs: number;
+  satisfactionSecs: number;
+  utilizationSecs: number;
+  revenueBy: Record<RevenueId, number>;
+  costsBy: Record<CostId, number>;
+}
+
+/**
+ * Bounded finance history: recent samples (e.g. 96 × 15 min = 24 h) and daily
+ * totals (e.g. 14 days). Recorded by the simulation itself – online and
+ * offline alike – so the history never double counts.
+ */
+export interface HistoryState {
+  samples: HistorySample[];
+  days: HistoryDay[];
+  current: HistoryAccumulator;
+  today: HistoryAccumulator;
 }
 
 export type Bottleneck = 'lift' | 'parking' | 'demand';
@@ -71,46 +125,115 @@ export interface LiftCapacity {
   capacity: number;
 }
 
+export const COST_IDS = ['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods'] as const;
+export type CostId = (typeof COST_IDS)[number];
+
+export const REVENUE_IDS = ['tickets', 'kiosk', 'parking'] as const;
+export type RevenueId = (typeof REVENUE_IDS)[number];
+
 export interface CostItem {
-  id: 'staff' | 'energy' | 'maintenance' | 'marketing' | 'goods';
+  id: CostId;
+  label: string;
+  perHour: number;
+  /** Part of perHour that grows with the number of guests. */
+  variablePerHour: number;
+}
+
+export interface RevenueItem {
+  id: RevenueId;
   label: string;
   perHour: number;
 }
 
-export interface RevenueItem {
-  id: 'tickets' | 'kiosk';
+/** Aggregate result for one guest group (see config/guests.ts). */
+export interface SegmentEconomy {
+  id: SegmentId;
   label: string;
-  perHour: number;
+  /** Guests per hour who want to come (after price and waiting time). */
+  demand: number;
+  /** Guests per hour actually transported (paying). */
+  visitors: number;
+  satisfaction: number;
+  /** Ticket + kiosk + parking per guest of this group. */
+  revenuePerGuest: number;
+  /** Demand multiplier from the ticket price (1 = reference price). */
+  priceEffect: number;
+  /** Demand multiplier from expected waiting time (1 = no deterrence). */
+  waitEffect: number;
+  /** Attractiveness of the current offer for this group (1 = fully served). */
+  attraction: number;
+}
+
+/**
+ * Hooks for later automation (managers, staff, research). Every factor is 1
+ * by default; src/game never reads anything that is not passed in here.
+ */
+export interface EconomyModifiers {
+  demand: number;
+  liftCapacity: number;
+  satisfaction: number;
+  costs: number;
 }
 
 /** Derived, instantaneous economic snapshot of a game state. */
 export interface Economy {
-  /** Sum of all lifts – each visitor is counted once, whichever lift he uses. */
-  liftCapacity: number; // visitors / hour
+  /** Sum of all lifts – each guest is counted once, whichever lift he uses. */
+  liftCapacity: number; // guests / hour
   lifts: LiftCapacity[];
   /** Number of open pistes. */
   pistes: number;
-  parkingCapacity: number; // visitors / hour
-  capacity: number; // min of all capacities
-  demand: number; // visitors / hour wanting to come
-  visitorsPerHour: number; // actually served
-  utilization: number; // demand / capacity
+  /** Comfortable piste capacity (guests/h); above it pistes get crowded. */
+  pisteCapacity: number;
+  /** visitors / pisteCapacity (> 1 = crowded). */
+  pisteLoad: number;
+  /** Car guests per hour the parking lot can take. */
+  parkingCapacity: number;
+  carGuestsPerHour: number;
+  /** Share of car guests in the current demand mix. */
+  carShare: number;
+  /** Guests per hour the whole chain (parking → lifts) can handle with today's guest mix. */
+  capacity: number;
+  /** Guests/h who would come without waiting times (offer, price, reputation, snow). */
+  potentialDemand: number;
+  /** Guests/h who want to come after expected waiting times. */
+  demand: number;
+  /** Guests/h who found a parking spot or came by public transport. */
+  arrivals: number;
+  /** Guests/h actually transported – the only number that pays and is counted. */
+  visitorsPerHour: number;
+  lostAtParking: number;
+  lostAtLift: number;
+  /** Guests/h who did not come because of the expected waiting time. */
+  lostToWaiting: number;
+  /** visitors / capacity – how much of the possible capacity is used (0 … 1). */
+  utilization: number;
+  /** arrivals / liftCapacity – above 1 queues are longer than the lifts can clear. */
+  liftLoad: number;
+  waitMinutes: number;
   bottleneck: Bottleneck;
+  /** Fair price for the current offer (ticket office, pistes). */
+  referencePrice: number;
+  priceFactor: number;
   ticketPrice: number;
+  /** Average kiosk spending per transported guest. */
   kioskSpend: number;
-  /** Spending multiplier from satisfaction (applied to tickets and kiosk). */
+  parkingFee: number;
+  /** Average kiosk spending multiplier from satisfaction. */
   spendFactor: number;
   revenuePerVisitor: number;
   revenue: RevenueItem[];
   costs: CostItem[];
   grossPerHour: number;
   costsPerHour: number;
+  /** Part of the costs that grows with guests. */
+  variableCostsPerHour: number;
   netPerHour: number;
   snowTarget: number;
   snowQuality: number; // 0 … 1
-  satisfaction: number; // 0 … 1
+  satisfaction: number; // 0 … 1, weighted by guests
   reputationTarget: number; // 0 … 100
   skiersOnSlope: number; // estimate of concurrently present visitors
+  segments: SegmentEconomy[];
 }
 
 /** Accumulated results of advancing the simulation over a time span. */
@@ -120,4 +243,6 @@ export interface ProgressReport {
   gross: number;
   costs: number;
   net: number;
+  revenueBy: Record<RevenueId, number>;
+  costsBy: Record<CostId, number>;
 }

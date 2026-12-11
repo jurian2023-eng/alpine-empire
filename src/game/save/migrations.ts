@@ -8,6 +8,9 @@ import { SAVE_VERSION } from '../state';
  *  0 – pre-release prototype format (money/levels at top level, no stats)
  *  1 – Phase 01 format (GameState in envelope, 7 upgrades)
  *  2 – Phase 02: new facilities `chairlift` and `blue_piste` (start unbuilt)
+ *  3 – Phase 03 (0.3.0-alpha): ticket pricing and bounded finance history.
+ *      Existing resorts keep every level, money and statistic; the price
+ *      starts at the reference price (factor 1) and the history starts empty.
  */
 type RawState = Record<string, unknown>;
 
@@ -31,6 +34,12 @@ export const MIGRATIONS: Record<number, (raw: RawState) => RawState> = {
       version: 2,
     };
   },
+  2: (raw) => ({
+    ...raw,
+    pricing: { ticketFactor: 1 },
+    history: null, // normalizeState() creates an empty history
+    version: 3,
+  }),
 };
 
 export class SaveVersionError extends Error {

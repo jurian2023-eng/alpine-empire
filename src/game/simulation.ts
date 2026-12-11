@@ -1,10 +1,11 @@
 import { BALANCE } from './config/balance';
 import { computeEconomy, snowTarget } from './economy';
 import { cloneState } from './state';
+import { emptyCostsBy, emptyRevenueBy, recordHistory } from './history';
 import type { GameState, ProgressReport } from './types';
 
 export function emptyReport(): ProgressReport {
-  return { seconds: 0, visitors: 0, gross: 0, costs: 0, net: 0 };
+  return { seconds: 0, visitors: 0, gross: 0, costs: 0, net: 0, revenueBy: emptyRevenueBy(), costsBy: emptyCostsBy() };
 }
 
 /**
@@ -18,6 +19,8 @@ export function stepMutable(state: GameState, dt: number, report: ProgressReport
   const visitors = (eco.visitorsPerHour * dt) / 3600;
   const gross = (eco.grossPerHour * dt) / 3600;
   const costs = (eco.costsPerHour * dt) / 3600;
+
+  recordHistory(state.history, eco, state.simTime, dt);
 
   state.money += gross - costs;
   state.stats.totalVisitors += visitors;
@@ -38,6 +41,8 @@ export function stepMutable(state: GameState, dt: number, report: ProgressReport
   report.gross += gross;
   report.costs += costs;
   report.net += gross - costs;
+  for (const r of eco.revenue) report.revenueBy[r.id] += (r.perHour * dt) / 3600;
+  for (const c of eco.costs) report.costsBy[c.id] += (c.perHour * dt) / 3600;
 }
 
 /**

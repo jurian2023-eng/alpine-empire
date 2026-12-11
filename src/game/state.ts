@@ -1,8 +1,9 @@
 import { BALANCE } from './config/balance';
+import { cloneHistory, emptyHistory } from './history';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
 
 /** Save schema version – see save/migrations.ts for the history. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function emptyUpgrades(): UpgradeLevels {
   const levels = {} as UpgradeLevels;
@@ -20,6 +21,7 @@ export function createInitialState(now: number): GameState {
     reputation: BALANCE.startReputation,
     snowDepth: BALANCE.startSnowDepth,
     upgrades: emptyUpgrades(),
+    pricing: { ticketFactor: BALANCE.pricing.defaultFactor },
     stats: {
       totalVisitors: 0,
       totalRevenue: 0,
@@ -28,6 +30,7 @@ export function createInitialState(now: number): GameState {
       onlineSeconds: 0,
       offlineSeconds: 0,
     },
+    history: emptyHistory(),
     tutorial: { introSeen: false, firstUpgradeDone: false },
   };
 }
@@ -36,7 +39,9 @@ export function cloneState(state: GameState): GameState {
   return {
     ...state,
     upgrades: { ...state.upgrades },
+    pricing: { ...state.pricing },
     stats: { ...state.stats },
+    history: cloneHistory(state.history),
     tutorial: { ...state.tutorial },
   };
 }

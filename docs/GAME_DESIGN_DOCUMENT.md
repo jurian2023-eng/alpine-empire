@@ -24,24 +24,23 @@ Grundsätze: keine Werbung, keine Echtgeldkäufe, keine erzwungenen Dauerklicks,
 9. Kapazität, Attraktivität und Einnahmen steigen.
 10. Der Kreislauf läuft automatisch weiter – online und offline.
 
-## 3. Wirtschaftsmodell (✅ Phase 01)
+## 3. Wirtschaftsmodell (✅ Phase 03)
 
-Alle Raten gelten pro **realer Stunde**. Die Formeln liegen in `src/game/economy.ts`, die Konstanten in `src/game/config/balance.ts`.
+Alle Raten gelten pro **realer Stunde**. Formeln: `src/game/economy.ts`; Konstanten: `src/game/config/balance.ts` und `config/guests.ts`. Die vollständige, nachvollziehbare Beschreibung steht in **`docs/ECONOMY.md`**.
 
-| Grösse | Formel (vereinfacht) | Startwert |
-|---|---|---|
-| Liftkapazität | 420 × (1 + 0.4 × Stufe Lift) | 420 P./Std |
-| Parkplatzkapazität | 700 × (1 + 0.45 × Stufe Parkplatz) | 700 /Std |
-| Kapazität | min(Lift, Parkplatz) | 420 /Std |
-| Nachfrage | 600 × (0.55 + Rep/100 × 0.9) × (1 + 0.22 × Marketing) × Schneefaktor | ≈ 460 /Std |
-| Besucher | min(Nachfrage, Kapazität) | 420 /Std |
-| Ticketpreis | 28 + 4 × Stufe Ticketkasse | CHF 28 |
-| Ausgabenfaktor | 0.83 + 0.35 × Zufriedenheit | ≈ 0.98 |
-| Umsatz pro Gast | (Ticketpreis + 6 × Stufe Kiosk) × Ausgabenfaktor | ≈ CHF 27 |
-| Zufriedenheit | 0.45 + 0.05 × Pistenpflege + 0.2 × (Schneequalität − 0.5) + 0.015 × Kiosk − 0.012 × Ticketkasse − Stau | ≈ 42 % |
-| Stau-Abzug | min(0.35, (Auslastung − 1) × 0.6) bei Nachfrage > Kapazität | ≈ 6 % |
-| Reputation | nähert sich exponentiell (τ = 10 Min.) der Zufriedenheit × 100 an | 40 |
-| Schneehöhe | nähert sich (τ = 5 Min.) dem Ziel an: Naturschnee (deterministische Wetterwelle 45 Min./17 Min.) + 9 cm × Schneekanonen | ≈ 52 cm |
+Kurzfassung des Gästeflusses:
+
+1. **Nachfrage** je Gästegruppe (Anfänger, Familien, Fortgeschrittene, Erfahrene, Touristen). Sie hängt ab von Ruf, Marketing, Schnee, Angebot (Sesselbahn, blaue Piste) und Ticketpreis (Elastizität je Gruppe).
+2. **Wartezeit**: Lange Schlangen schrecken Gäste ab und senken die Zufriedenheit.
+3. **Parkplatz**: Er begrenzt nur Autogäste.
+4. **Liftkapazität** (Schlepplift + Sesselbahn).
+5. **Beförderte Gäste** = was alle Stufen durchlässt. Die grösste Verluststelle ist der **Engpass**.
+
+Weitere Grundregeln:
+- **Einnahmen**: Tageskarte, Kiosk und Parkgebühr, jede erst mit ihrer Anlage.
+- **Kosten**: Personal, Energie, Unterhalt, Beschneiung, Pistenpflege, Marketing und Waren, jeweils mit festem und gästeabhängigem Anteil.
+- **Zufriedenheit** je Gruppe wird nach Gästen gewichtet. Der Ruf nähert sich ihr an (τ = 10 Min.).
+- **Ticketpreis** ist einstellbar von 70–150 % des Richtpreises.
 
 **Spannungsfelder, die Entscheidungen erzeugen**
 
@@ -68,16 +67,17 @@ Kosten wachsen geometrisch (Faktor 1.55–1.7 pro Stufe; Sesselbahn 2.15, blaue 
 
 ## 5. Spieltempo (Balancing-Ziele, automatisiert geprüft)
 
-Gemessen mit einem simulierten „effizienten Spieler“ (`tests/unit/balance.test.ts`):
+Gemessen mit simulierten Spielern, die die Empfehlung des Spiels kaufen (`tests/unit/balance.test.ts`, `tests/unit/longterm.test.ts`). Details in **`docs/BALANCING.md`**.
 
-- 1. Ausbau sofort möglich (Startkapital CHF 600 ≥ Liftausbau CHF 450).
-- 2. Ausbau nach < 3 Min. (aktuell ≈ 46 Sek.).
-- 10 Ausbauten nach < 45 Min. (aktuell ≈ 22 Min.).
-- Sesselbahn als erste grössere Investition: gekauft nach 30 Min. bis 2 Std. (aktuell 1 Std. 21 Min.), blaue Piste danach (1 Std. 31 Min.).
-- Vollausbau aller 74 Stufen erst nach > 5 Std. (aktuell 5 Std. 11 Min.; Phase 01: 66 Stufen nach ≈ 6 Std.). Die Sesselbahn steigert das Einkommen deutlich – das Tempo der späteren Phase ist für Phase 03 zu beobachten.
-- Das Gebiet arbeitet für einen sinnvoll spielenden Spieler nie mit Verlust.
-
-Hinweis: Mit Phase 02 ist der Inhalt nach einigen Stunden ausgeschöpft – Langzeitprogression folgt in Phase 07.
+- 1. Ausbau sofort möglich; 2. Ausbau nach ≈ 1 Min.; 10 Ausbauten nach ≈ 22 Min.
+- Sesselbahn nach ≈ 1 Std., blaue Piste nach ≈ 1 Std. 10 Min.
+- Ab Stufe 4 kostet jede weitere Stufe zusätzlich ×2,2 (Spätspiel). Der Vollausbau (74 Stufen) dauert:
+  - aktiv: 5 Tage 6 Std.
+  - alle 8 Std. online: 6 Tage
+  - einmal täglich: 7 Tage
+  - einmal pro Woche: nicht innerhalb 28 Tagen
+- Das Gebiet arbeitet nie mit Verlust, auch ohne einen einzigen Kauf.
+- Grenze: Mit 9 Anlagen ist der Inhalt nach rund einer Woche ausgeschöpft. Wochenlange Progression braucht neuen Inhalt (Phase 04+).
 
 ## 6. Offline-Fortschritt (✅)
 
@@ -95,7 +95,7 @@ Automatisches Speichern alle 10 s, nach jedem Kauf, beim Verlassen/Verstecken de
 
 - Spielwelt füllt den Bildschirm; UI als schwebende Ebenen.
 - HUD: Kontostand, Netto/Std, Besucher/Std, Kapazität/Std (mit Auslastung), Schneehöhe (mit Trend), Reputation.
-- Navigation: Skigebiet · Ausbau · Finanzen · Optionen. (🔜 Personal, Fahrzeuge, Forschung, Statistiken folgen mit ihren Systemen – keine leeren Platzhalter.)
+- Navigation: Skigebiet · Ausbau · Finanzen (Phase 03: Übersicht, Verlauf, Gäste, Preis, Anlagen) · Optionen. (🔜 Personal, Fahrzeuge, Forschung, Statistiken folgen mit ihren Systemen – keine leeren Platzhalter.)
 - Statuszeile erklärt den aktuellen Engpass.
 - Startbildschirm, 3-stufige Einführung, Tutorial-Hinweis bis zum ersten Kauf.
 - Vollständig per Touch bedienbar; kein Hover nötig. Hoch- und Querformat.

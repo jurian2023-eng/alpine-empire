@@ -68,7 +68,7 @@ test.describe('chairlift and blue piste', () => {
     if (has3d) await expect.poll(async () => (await debug(page)).bluePiste).toBe(true);
   });
 
-  test('a phase-01 save (version 1) loads and is migrated to version 2', async ({ page }) => {
+  test('a phase-01 save (version 1) loads and is migrated to the current version', async ({ page }) => {
     await seedSave(page, makeSave({ money: 4321, upgrades: { lift_capacity: 4, kiosk: 2 } }));
     await page.goto('./');
     await continueGame(page);
@@ -79,7 +79,7 @@ test.describe('chairlift and blue piste', () => {
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('save-now').click();
     const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), SAVE_KEY);
-    expect(stored.version).toBe(2);
+    expect(stored.version).toBe(3);
     expect(stored.state?.upgrades?.chairlift ?? stored.upgrades?.chairlift).toBe(0);
   });
 });

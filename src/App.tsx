@@ -24,6 +24,7 @@ export function App() {
   const hasSelection = useAppStore((s) => s.selectedFacility !== null);
   const playing = phase === 'playing';
   const updateAvailable = useAppStore((s) => s.updateAvailable);
+  const panelExpanded = useAppStore((s) => s.panelExpanded);
   useEffect(() => markBooted(), []);
 
   return (
@@ -35,12 +36,23 @@ export function App() {
           {panel === 'resort' ? (
             hasSelection ? <FacilitySheet /> : <ResortStatus />
           ) : (
-            <aside className="panel" aria-label={PANEL_TITLES[panel]} data-testid="panel">
+            <aside className={`panel ${panelExpanded ? 'is-expanded' : ''}`} aria-label={PANEL_TITLES[panel]} data-testid="panel">
               <div className="panel__head">
                 <h2>{PANEL_TITLES[panel]}</h2>
-                <button className="icon-btn" onClick={() => gameController.setPanel('resort')} aria-label="Schliessen" data-testid="panel-close">
-                  <Icon name="close" size={20} />
-                </button>
+                <div className="panel__head-actions">
+                  <button
+                    className="icon-btn panel__expand"
+                    onClick={() => useAppStore.setState({ panelExpanded: !panelExpanded })}
+                    aria-label={panelExpanded ? 'Verkleinern' : 'Vergrössern'}
+                    aria-expanded={panelExpanded}
+                    data-testid="panel-expand"
+                  >
+                    <Icon name="up" size={20} className={panelExpanded ? 'is-flipped' : undefined} />
+                  </button>
+                  <button className="icon-btn" onClick={() => gameController.setPanel('resort')} aria-label="Schliessen" data-testid="panel-close">
+                    <Icon name="close" size={20} />
+                  </button>
+                </div>
               </div>
               {panel === 'build' ? <BuildPanel /> : panel === 'finance' ? <FinancePanel /> : <SettingsPanel />}
             </aside>

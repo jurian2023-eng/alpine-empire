@@ -38,7 +38,7 @@ function capacityLine(id: FacilityId, eco: Economy, built: boolean): { label: st
       return { label: 'Förderleistung', value: built ? `${formatNumber(lift('chairlift'))} P./Std` : 'noch nicht gebaut' };
     case 'beginner_piste':
     case 'blue_piste':
-      return { label: 'Schneequalität', value: built ? formatPercent(eco.snowQuality) : 'noch nicht gebaut' };
+      return { label: 'Pisten-Auslastung', value: built ? `${formatPercent(eco.pisteLoad)} · Schnee ${formatPercent(eco.snowQuality)}` : 'noch nicht gebaut' };
     case 'grooming':
       return { label: 'Zufriedenheit', value: formatPercent(eco.satisfaction) };
     case 'snowmaking':
@@ -46,11 +46,11 @@ function capacityLine(id: FacilityId, eco: Economy, built: boolean): { label: st
     case 'ticket_office':
       return { label: 'Tageskarte', value: formatCHF(eco.ticketPrice) };
     case 'kiosk':
-      return { label: 'Umsatz pro Gast', value: formatCHF(eco.revenuePerVisitor) };
+      return { label: 'Kiosk pro Gast', value: built ? formatCHF(eco.kioskSpend) : 'noch nicht gebaut' };
     case 'marketing':
       return { label: 'Nachfrage', value: `${formatNumber(eco.demand)} /Std` };
     case 'parking':
-      return { label: 'Kapazität', value: `${formatNumber(eco.parkingCapacity)} Gäste/Std` };
+      return { label: 'Belegung', value: `${formatNumber(eco.carGuestsPerHour)} von ${formatNumber(eco.parkingCapacity)} Autogästen/Std` };
   }
 }
 

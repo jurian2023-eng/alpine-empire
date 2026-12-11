@@ -1,7 +1,7 @@
 {
   "name": "alpine-empire",
   "private": true,
-  "version": "0.2.1-alpha",
+  "version": "0.3.0-alpha",
   "description": "ALPINE EMPIRE – Idle Ski Resort Manager",
   "type": "module",
   "scripts": {

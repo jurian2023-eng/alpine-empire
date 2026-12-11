@@ -147,6 +147,10 @@ class PoseMeshes {
 
 export interface SkierParams {
   desiredAgents: number;
+  /** Share of new arrivals per skill level (beginner, intermediate, expert) – from the guest groups. */
+  skillMix?: [number, number, number];
+  /** Share of guests arriving by car (the rest come from the village / bus stop). */
+  carShare?: number;
 }
 
 export interface SkierWorld {
@@ -177,6 +181,8 @@ export class SkierSystem {
   private rand = mulberry32(99);
   private spawnTimer = 0;
   private desired = 10;
+  private skillMix: [number, number, number] = [0.4, 0.3, 0.3];
+  private carShare = 0.7;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
@@ -217,6 +223,11 @@ export class SkierSystem {
 
   setParams(p: SkierParams): void {
     this.desired = Math.min(this.maxAgents, Math.max(4, Math.round(p.desiredAgents)));
+    if (p.skillMix) {
+      const sum = p.skillMix[0] + p.skillMix[1] + p.skillMix[2];
+      if (sum > 0) this.skillMix = [p.skillMix[0] / sum, p.skillMix[1] / sum, p.skillMix[2] / sum];
+    }
+    if (p.carShare !== undefined && Number.isFinite(p.carShare)) this.carShare = Math.min(1, Math.max(0, p.carShare));
   }
 
   get count(): number {
@@ -250,9 +261,11 @@ export class SkierSystem {
   private spawn(prePopulate = false): void {
     if (this.agents.length >= this.maxAgents) return;
     const r = this.rand;
-    const fromVillage = r() < 0.3;
+    // guests by bus/train walk in from the village, car guests from the car park
+    const fromVillage = r() >= this.carShare;
     const origin = fromVillage ? this.villageSpawn : this.parkingSpawn;
-    const skill = (r() < 0.4 ? 0 : r() < 0.7 ? 1 : 2) as Skill;
+    const roll = r();
+    const skill = (roll < this.skillMix[0] ? 0 : roll < this.skillMix[0] + this.skillMix[1] ? 1 : 2) as Skill;
     const a: Agent = {
       phase: 'arrive',
       pos: origin.clone().add(new THREE.Vector3((r() - 0.5) * 5, 0, (r() - 0.5) * 4)),
@@ -300,7 +313,9 @@ export class SkierSystem {
       const queue = this.queues.get(lift) ?? [];
       const rate = (lift.seats * lift.rope.speed) / Math.max(1, lift.rope.spacing());
       const walk = Math.hypot(a.pos.x - lift.queueBase.x, a.pos.z - lift.queueBase.z) / 2.2;
-      const score = queue.length / Math.max(0.05, rate) + walk + this.rand() * 6;
+      // beginners stay on the practice slope, experienced skiers prefer the chairlift
+      const preference = lift === this.world.chair ? (a.skill === 0 ? 25 : a.skill === 2 ? -8 : 0) : 0;
+      const score = queue.length / Math.max(0.05, rate) + walk + preference + this.rand() * 6;
       if (score < bestScore) {
         bestScore = score;
         best = lift;

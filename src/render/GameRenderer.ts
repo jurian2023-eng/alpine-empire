@@ -133,6 +133,9 @@ export class GameRenderer {
   private levels: Partial<UpgradeLevels> = {};
   private snapshot: WorldSnapshot | null = null;
   private frame = 0;
+  /** Height (px) of UI covering the bottom of the world, e.g. the phone panel. */
+  private insetTarget = 0;
+  private inset = 0;
   private lastTime = 0;
   private elapsed = 0;
   private accumulator = 0;
@@ -438,8 +441,26 @@ export class GameRenderer {
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.applyViewOffset();
     this.rig.setAspect(w / h);
+  }
+
+  /**
+   * UI covering the bottom of the canvas (the management panel on phones).
+   * The view is shifted so the scene centre sits in the visible part above it –
+   * purely a projection offset, so picking and projection stay consistent.
+   */
+  setBottomInset(px: number): void {
+    this.insetTarget = Number.isFinite(px) ? Math.max(0, px) : 0;
+  }
+
+  private applyViewOffset(): void {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const shift = Math.min(this.inset, h * 0.6) / 2;
+    if (shift < 0.5) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(w, h, 0, shift, w, h);
+    this.camera.updateProjectionMatrix();
   }
 
   setEffects(opts: { snowEffects: boolean; batterySaver: boolean; dayNight: DayNightMode }): void {
@@ -542,9 +563,16 @@ export class GameRenderer {
         this.chair.configure(u.chairlift, lift.capacity / this.agentScale / cycle);
       }
     }
-    this.skiers.setParams({ desiredAgents: desired });
+    // the visible skiers represent the guest groups of the simulation
+    const seg = (id: string) => eco.segments.find((x) => x.id === id)?.visitors ?? 0;
+    const skillMix: [number, number, number] = [
+      seg('beginners') + seg('families') * 0.6,
+      seg('families') * 0.4 + seg('intermediate') * 0.6 + seg('tourists') * 0.7,
+      seg('intermediate') * 0.4 + seg('experts') + seg('tourists') * 0.3,
+    ];
+    this.skiers.setParams({ desiredAgents: desired, skillMix, carShare: eco.carShare });
 
-    const fill = Math.min(1, Math.max(0.15, eco.visitorsPerHour / Math.max(1, eco.parkingCapacity)));
+    const fill = Math.min(1, Math.max(0.15, eco.carGuestsPerHour / Math.max(1, eco.parkingCapacity)));
     this.layoutCars(fill);
 
     // it snows while natural snow depth is building up
@@ -686,6 +714,11 @@ export class GameRenderer {
     this.elapsed += dt;
     this.frame++;
 
+    if (this.inset !== this.insetTarget) {
+      const diff = this.insetTarget - this.inset;
+      this.inset = Math.abs(diff) < 0.5 ? this.insetTarget : this.inset + diff * Math.min(1, camDt * 7);
+      this.applyViewOffset();
+    }
     this.rig.update(camDt);
     if (this.frame % 3 === 0 || this.rig.flying) this.updateAtmosphere();
     this.skiers.update(dt, this.elapsed);
@@ -769,6 +802,7 @@ export class GameRenderer {
       chairRiders: this.skiers.ridingChair,
       groomers: this.groomers.count,
       snapshot: this.snapshot !== null,
+      viewInset: Math.round(this.inset),
       hour: Math.round(this.hour * 100) / 100,
       night: Math.round(this.atmosphere.night * 100) / 100,
       drawCalls: info.render.calls,

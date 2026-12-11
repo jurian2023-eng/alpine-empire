@@ -12,11 +12,11 @@ export interface Metric {
 export const PRIMARY: Record<UpgradeId, Metric> = {
   lift_capacity: { label: 'Förderleistung', value: (e) => e.liftCapacity, format: (e) => `${formatNumber(e.liftCapacity)} P./Std` },
   piste_grooming: { label: 'Zufriedenheit', value: (e) => e.satisfaction, format: (e) => formatPercent(e.satisfaction) },
-  snowmaking: { label: 'Schneehöhe (Ziel)', value: (e) => e.snowTarget, format: (e) => `${Math.round(e.snowTarget)} cm` },
-  ticket_office: { label: 'Ticketpreis', value: (e) => e.ticketPrice, format: (e) => formatCHF(e.ticketPrice) },
+  snowmaking: { label: 'Schneequalität (Ø)', value: (e) => e.snowQuality, format: (e) => formatPercent(e.snowQuality) },
+  ticket_office: { label: 'Tageskarte', value: (e) => e.ticketPrice, format: (e) => formatCHF(e.ticketPrice) },
   kiosk: { label: 'Umsatz pro Gast', value: (e) => e.revenuePerVisitor, format: (e) => formatCHF(e.revenuePerVisitor) },
   marketing: { label: 'Nachfrage', value: (e) => e.demand, format: (e) => `${formatNumber(e.demand)} /Std` },
-  parking: { label: 'Parkplatz-Kapazität', value: (e) => e.parkingCapacity, format: (e) => `${formatNumber(e.parkingCapacity)} /Std` },
+  parking: { label: 'Parkplatz (Autogäste)', value: (e) => e.parkingCapacity, format: (e) => `${formatNumber(e.parkingCapacity)} /Std` },
   chairlift: { label: 'Förderleistung gesamt', value: (e) => e.liftCapacity, format: (e) => `${formatNumber(e.liftCapacity)} P./Std` },
   blue_piste: { label: 'Nachfrage', value: (e) => e.demand, format: (e) => `${formatNumber(e.demand)} /Std` },
 };

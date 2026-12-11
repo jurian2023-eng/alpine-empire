@@ -26,7 +26,7 @@ export function Hud() {
           testId="hud-capacity"
           value={formatNumber(eco.capacity)}
           meter={Math.min(1, util)}
-          tone={util > 1.02 ? 'warn' : undefined}
+          tone={eco.bottleneck !== 'demand' ? 'warn' : undefined}
         />
         <Kpi
           icon="snow"

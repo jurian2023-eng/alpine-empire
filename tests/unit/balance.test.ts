@@ -4,30 +4,16 @@ import { computeEconomy } from '../../src/game/economy';
 import { formatDuration } from '../../src/game/format';
 import { stepMutable, emptyReport } from '../../src/game/simulation';
 import { createInitialState } from '../../src/game/state';
-import { getUpgradeInfo, previewUpgrade, purchaseUpgrade } from '../../src/game/upgrades';
+import { recommendUpgrade } from '../../src/game/analysis';
+import { getUpgradeInfo, purchaseUpgrade } from '../../src/game/upgrades';
 import type { GameState, UpgradeId } from '../../src/game/types';
 
 /**
  * Simulates an "efficient" idle player who always saves for the upgrade with
- * the best long-term net income gain per CHF. Checks pacing targets.
+ * the best long-term net income gain per CHF (the game's own recommendation).
+ * Checks the pacing of the first hours; tests/unit/longterm.test.ts covers days and weeks.
  */
-function bestUpgrade(state: GameState): UpgradeId | null {
-  let best: UpgradeId | null = null;
-  let bestScore = -Infinity;
-  for (const id of UPGRADE_ORDER) {
-    const info = getUpgradeInfo(state, id);
-    if (info.status === 'locked' || info.status === 'max_level' || info.cost === null) continue;
-    const p = previewUpgrade(state, id);
-    // value unlocks a little so the player explores the tree
-    const gain = p.steadyAfter.netPerHour - p.steadyBefore.netPerHour + (state.upgrades[id] === 0 ? 400 : 0);
-    const score = gain / info.cost;
-    if (score > bestScore) {
-      bestScore = score;
-      best = id;
-    }
-  }
-  return best;
-}
+const bestUpgrade = (state: GameState): UpgradeId | null => recommendUpgrade(state);
 
 function simulatePlayer(totalSeconds: number, step = 2) {
   let state = createInitialState(0);

@@ -1,12 +1,69 @@
-# Testbericht – Phase 02 und 02.1 (Live-Alpha)
+# Testbericht – Phase 03 (0.3.0-alpha)
 
-**Datum:** 2026-12-10 · **Version:** 0.2.0
+**Datum:** 2026-12-10 · **Version:** 0.3.0-alpha (Branch, nicht veröffentlicht)
 
-**Umgebung:** Cloud-Container (Linux, Node 22.23.5), Playwright 1.63.0.
+**Umgebung:** Cloud-Container (Linux, Node 22), Playwright 1.63.0.
 - Chromium headless mit WebGL 2 über SwiftShader (Software-Rendering)
-- Zusätzlich Playwright-WebKit 26.6 und Firefox 155 (Linux), in einem separaten Browser-Pfad
+- Playwright-WebKit 26.6 und Firefox 155 (Linux) in einem separaten Browser-Pfad
 
-Alle genannten Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist ausdrücklich gekennzeichnet.
+Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Die Ergebnisse der früheren Phasen stehen weiter unten.
+
+## P3.1 Zusammenfassung
+
+| Prüfung | Befehl | Ergebnis |
+|---|---|---|
+| TypeScript (strict) + Build | `npm run build` | ✅ 0 Fehler |
+| Unit-Tests | `npm test` | ✅ **138 / 138** (16 Dateien) |
+| Balancing (erste Stunden) | `npm run balance` | ✅ 8 / 8 |
+| Langzeit (28 Tage, 7 Strategien) | `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts` | ✅ 8 / 8, Tabellen in `docs/BALANCING.md` |
+| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ **99 bestanden**, 6 übersprungen (Live-Tests ohne `LIVE_URL`) |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ **93 bestanden**, 12 übersprungen, 0 fehlgeschlagen (WebKit iPhone/iPad: alle 3D- und Service-Worker-Tests grün; Firefox: 3D und Service Worker übersprungen, da im Container nicht verfügbar; 6 Live-Tests ohne `LIVE_URL`). Nach der letzten UI-Korrektur Phase 03 erneut: Chromium 18 / 18, WebKit + Firefox 18 / 18 |
+| GitHub-CI | Push/PR | ✅ grün für 8cb644b und 818df7f (Push + PR #4). Der Zwischenstand e611fb8 war rot: Ein alter E2E-Test erwartete noch Spielstand-Version 2; ab 3265721 behoben |
+
+## P3.2 Neue Unit-Tests
+
+| Datei | Tests | Prüft |
+|---|---|---|
+| `guests.test.ts` | 20 | Gästegruppen: Anteile, Parameter, **Summen = Gesamtwerte (keine Doppelzählung)**, Ruf/Marketing/Schnee; blaue Piste zieht Fortgeschrittene; Erfahrene bleiben klein. Engpässe Lift/Parkplatz/Nachfrage, Wartezeit begrenzt, volle Pisten. Preis: Wirkung = 1 beim Richtpreis, monoton, geklemmt, Extreme ohne unbegrenztes Einkommen, Standardpreis gut. Einnahmen/Kosten: alle Kategorien, Kiosk/Parkplatz erst mit Anlage, mehr Gäste ⇒ mehr variable Kosten; `EconomyModifiers` neutral |
+| `analysis.test.ts` | 11 | Prognose konsistent (Preis, Fehlbetrag, Gewinn, Amortisation); **iPhone-Fall 588 → 756 P/h als Nachfrage-Problem**; Marketing bei vollem Lift als Lift-Problem; «lohnt sich nach»; Empfehlung immer mit positivem Gewinn; Preisprognose; bester Preis 90–115 %; Investitionsübersicht; Spätspiel-Kosten |
+| `history.test.ts` | 5 | eine Probe je 15 Min., Summen = Lebenszeit-Statistik, **online = offline**, Begrenzung, Speichern/Laden, defekte Einträge verworfen |
+| `migration-021.test.ts` | 8 | beide echten 0.2.1-Spielstände: alle Werte unverändert, Rückschreiben als v3 mit Backup, Neu-Export importierbar, Offline-Fortschritt ohne Auffälligkeiten |
+| `offline-periods.test.ts` | 8 | 10 Min., 1 Std., 8 Std., 24 Std., 72 Std., 7 Tage: Offline = Online (< 1 % Abweichung, gekappt auf 24 Std.); 72 Std. und 7 Tage = 24 Std.; Neuladen ohne Doppel-Gutschrift; geteilte Abwesenheiten addieren sich |
+| `longterm.test.ts` | 8 | 28 Tage, 7 Strategien mit echtem Offline-Code: endliche Werte, immer profitabel, Vollausbau aktiv nach mehreren Tagen, 8-Std./täglich ≈ eine Woche, Wochenspieler durch 24-Std.-Grenze gedeckelt, Extrempreise schlechter, Inhalt abschliessbar |
+| `progression.test.ts` | 4 | Stufen früh/mittel/spät/geplant, Reihenfolge, automatische Abläufe |
+| angepasst | – | `economy`, `facilities`, `save` (v1 → v3), `upgrades`, `balance` |
+
+## P3.3 Neue Browser-Tests (`tests/e2e/phase03.spec.ts`, je Profil)
+
+| Test | Prüft |
+|---|---|
+| echter localStorage-Spielstand 0.2.1-alpha | lädt mit allen Werten, wird als v3 gespeichert |
+| echte Exportdatei 0.2.1-alpha | Import über die Oberfläche |
+| iPhone-Befund 588 → 756 | Karte zeigt «unverändert», Gewinn negativ, Begründung «Die Nachfrage ist der Engpass» |
+| Spielstart | Engpass Lift, Schlepplift-Karte empfohlen / hilft beim Engpass |
+| Finanzen | alle 5 Reiter, Verlauf nach Abwesenheit gefüllt, Preisprognose vor dem Übernehmen, übernommener Preis wird gespeichert |
+| Mobile Menüs | Panel im Hochformat ≤ 52 % Höhe, Aufklappen, **3D-Ansicht rückt das Gebiet über das Panel**, kein horizontaler Überlauf, Einleitung nicht abgeschnitten, Reiter passen |
+
+## P3.4 Visuelle Prüfung
+
+- 10 Aufnahmen im iPhone-12-Format (390 × 844, Pixeldichte 2) liegen in `docs/screenshots/phase-03/` (`node scripts/capture-ui-phase03.mjs`).
+- Ich habe die Aufnahmen selbst gesichtet. Daraufhin korrigiert:
+  - Gipfel weiterhin spitz → Spitze abgerundet
+  - Baumenü verdeckte genau Dorf und Lifte → Ansicht wird über das Panel verschoben
+  - Kennzahl-Kacheln brachen auf 390 px um → eine Zeile je Kennzahl
+  - doppelte Zeile im Gästefluss ausgeblendet
+  - Auslastung über 100 % (Rechenfehler bei Parkplatz-Engpass) behoben
+  - Kartentexte und Engpass-Box widersprachen sich (aktuell vs. langfristig) → Texte sagen «Langfristig»
+- Grafiklast (Draw Calls/Dreiecke) wurde **nicht neu gemessen**. Geändert haben sich nur Geländeform, Pistentextur und Kamera; Objektanzahl und Materialien sind gleich.
+
+## P3.5 Nicht durchgeführt
+
+- Kein Test von 0.3.0-alpha auf echter Hardware. FPS, Akku, PWA-Installation und Offline-Fortschritt auf dem iPhone sind weiter unbestätigt.
+- Kein Live-Test: 0.3.0-alpha ist nicht veröffentlicht.
+
+---
+
+# Frühere Phasen: Testbericht Phase 02 und 02.1 (Live-Alpha)
 
 ## Engines klar unterschieden
 
@@ -17,7 +74,7 @@ Alle genannten Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurd
 | **Firefox** (Linux, headless) | Gecko ohne WebGL 2 im Container | ✅ ja; 3D-Tests übersprungen |
 | **Echtes Safari** (iPhone, iPad, Mac) | — | ❌ **nicht getestet**, kein Gerät verfügbar |
 
-## 1. Zusammenfassung
+## 1. Zusammenfassung (Phase 02)
 
 | Prüfung | Befehl | Ergebnis |
 |---|---|---|
