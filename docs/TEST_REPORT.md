@@ -21,7 +21,7 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ 123 bestanden, 6 übersprungen (Live-Tests ohne `LIVE_URL`), 0 fehlgeschlagen, 10,8 Min. |
 | Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ 117 bestanden, 12 übersprungen, 0 fehlgeschlagen, 9,2 Min. |
 | Update-Pfade mit echtem Service Worker | Skripte, siehe P4.6 | ✅ 5 / 5 Läufe auf dem finalen Build (Chromium und WebKit) |
-| GitHub-CI | Push | ⏳ 592684a und 5d01da5: Typecheck, Unit-Tests (inkl. 500-ms-Grenze) und Build ✅, Browser-Tests laufen |
+| GitHub-CI | Push und PR #5 | ✅ grün für `592684a`, `5d01da5`, `ed01adb` und `48442bc` (Push und Pull Request): Typecheck, 203 Unit-Tests, Build, 123 Browser-Tests. «computes 24 hours quickly» erscheint nicht mehr unter den langsamen Tests (> 300 ms); vorher 657–1'013 ms |
 
 ## P4.2 Performance der Offline-Berechnung
 
