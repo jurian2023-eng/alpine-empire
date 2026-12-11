@@ -1,6 +1,6 @@
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
-import { SEASON_NAMES } from '../../game/config/world';
+import { SEASON_NAMES, SNOW } from '../../game/config/world';
 import { formatNumber, formatPercent } from '../../game/format';
 import { calendarAt } from '../../game/world';
 import { Icon } from './Icon';
@@ -12,6 +12,7 @@ export function ResortStatus() {
   const eco = useAppStore((s) => s.economy);
   const firstUpgradeDone = useAppStore((s) => s.game.tutorial.firstUpgradeDone);
   const season = useAppStore((s) => calendarAt(s.game.world, s.game.simTime).season);
+  const machineMonth = useAppStore((s) => SNOW.machineMonths.includes(calendarAt(s.game.world, s.game.simTime).month));
   const skiSeason = eco.pisteAvailability > 0;
   let text: string;
   let tone: 'warn' | 'ok' = 'ok';
@@ -33,7 +34,8 @@ export function ResortStatus() {
     text = `Lawinengefahr: ${formatPercent(eco.pisteSafetyClosed)} der Pisten sind vorsorglich gesperrt.`;
     tone = 'warn';
   } else if (eco.snowQuality < 0.45 || eco.pisteAvailability < 0.6) {
-    text = 'Wenig Schnee – Schneekanonen sichern die Pistenqualität.';
+    // Snow cannons only run November–March; outside that the text must not promise them.
+    text = machineMonth ? 'Wenig Schnee – Schneekanonen sichern die Pistenqualität.' : 'Wenig Schnee – ein Teil der Pisten ist geschlossen.';
     tone = 'warn';
   } else {
     text = `Betrieb läuft rund · Zufriedenheit ${formatPercent(eco.satisfaction)}`;

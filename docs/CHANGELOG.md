@@ -49,6 +49,10 @@ Entwickelt in Phase 06 auf `claude/alpine-empire-phase-06`. **Nicht veröffentli
   - Mit Autopilot liegt die Spätphase bei 353–378 ms (vorher 340–355 ms).
 - Ausgewählte Unit-Tests wurden an den Jahreslauf angepasst (z. B. «zahlungsfähig» statt «immer Gewinn»), begründet im Testbericht P6.2.
 
+### Korrigiert (aus der eigenen Sichtprüfung)
+- Die Statuszeile «Lawinengefahr» zählt nur noch Pisten, die trotz Schnee gesperrt sind; schneefreie Pisten wurden vorher der Lawinengefahr zugeschrieben.
+- Die Statuszeile «Wenig Schnee» verspricht Schneekanonen nur noch von November bis März.
+
 ### Nicht enthalten / bewusst nicht umgesetzt
 - Keine externe Wetter-API, keine Online-Pflicht.
 - Keine Holding und kein zweites Gebiet (Phase 07).
