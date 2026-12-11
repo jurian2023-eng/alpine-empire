@@ -330,6 +330,38 @@ export function probeModifiers(upgrades: UpgradeLevels, m: ManagementState): Eco
   return buildModifiers(upgrades, m).mods;
 }
 
+/**
+ * The part of the management that only changes with levels, staff, managers,
+ * programs or the plan – not with the condition. The simulation computes it
+ * once per stretch between two events (completion, finished training,
+ * autopilot decision) instead of every simulated second.
+ */
+export interface ManagementStatics {
+  /** No extra staff, managers, programs; standard plan. */
+  untouched: boolean;
+  /** Static modifiers (NO_MODIFIERS when untouched). */
+  base: EconomyModifiers;
+  /** Reliability bonus of the maintenance target (0 when untouched). */
+  bonus: number;
+}
+
+export function managementStatics(state: Pick<GameState, 'upgrades' | 'management'>): ManagementStatics {
+  const m = state.management;
+  if (isDefault(m)) return { untouched: true, base: NO_MODIFIERS, bonus: 0 };
+  const c = cachedStatic(state.upgrades, m);
+  return { untouched: false, base: c.mods, bonus: c.channels.reliability };
+}
+
+/** economyModifiers() from precomputed statics – the same values, the same objects. */
+export function modifiersFrom(state: Pick<GameState, 'upgrades' | 'management'>, st: ManagementStatics): EconomyModifiers {
+  const reliability = reliabilityFactor(state.management.maintenance.condition);
+  if (reliability === 1 && st.untouched) return NO_MODIFIERS;
+  // Untouched but off the start condition (rare): exactly as economyModifiers().
+  const base = st.untouched ? cachedStatic(state.upgrades, state.management).mods : st.base;
+  if (reliability === 1) return base;
+  return { ...base, liftCapacity: base.liftCapacity * reliability };
+}
+
 /** Current economy of a state including staff, managers, training and maintenance. */
 export function economyOf(state: Pick<GameState, 'upgrades' | 'management' | 'reputation' | 'snowDepth' | 'simTime' | 'pricing'>): Economy {
   return computeEconomy(state, economyModifiers(state));
@@ -352,21 +384,28 @@ export function constructionSpeed(state: Pick<GameState, 'upgrades' | 'managemen
 /** Condition the resort moves towards with the current plan, staff and load. */
 export function maintenanceTarget(state: Pick<GameState, 'upgrades' | 'management'>, liftLoad: number): number {
   const m = state.management;
-  const plan = MAINTENANCE.plans[m.maintenance.plan];
-  const bonus = isDefault(m) ? 0 : cachedStatic(state.upgrades, m).channels.reliability;
-  const wear = MAINTENANCE.wear * Math.min(1, Math.max(0, (liftLoad - MAINTENANCE.wearFrom) / MAINTENANCE.wearRange));
   // Wear only eats into the bonuses: with the standard plan (or better) a
   // resort never drops below the start condition – no penalty for updating.
+  return targetWith(m, isDefault(m) ? 0 : cachedStatic(state.upgrades, m).channels.reliability, liftLoad);
+}
+
+/** maintenanceTarget() with the reliability bonus already known. */
+function targetWith(m: ManagementState, bonus: number, liftLoad: number): number {
+  const plan = MAINTENANCE.plans[m.maintenance.plan];
+  const wear = MAINTENANCE.wear * Math.min(1, Math.max(0, (liftLoad - MAINTENANCE.wearFrom) / MAINTENANCE.wearRange));
   const floor = m.maintenance.plan === 'basic' ? MAINTENANCE.min : MAINTENANCE.start;
   return Math.min(MAINTENANCE.max, Math.max(floor, plan.target + bonus - wear));
 }
 
-/** Exact exponential relaxation of the condition (stable for any step size). */
-export function stepCondition(state: GameState, dt: number, liftLoad: number, mods?: EconomyModifiers): void {
+/**
+ * Exact exponential relaxation of the condition (stable for any step size).
+ * `st`: precomputed statics of the simulation step (else computed here).
+ */
+export function stepCondition(state: GameState, dt: number, liftLoad: number, mods?: EconomyModifiers, st?: ManagementStatics): void {
   // Untouched management at the start condition (economyModifiers gave
   // NO_MODIFIERS): standard plan, no bonus, floor = start – nothing changes.
   if (mods === NO_MODIFIERS) return;
-  const target = maintenanceTarget(state, liftLoad);
+  const target = st ? targetWith(state.management, st.bonus, liftLoad) : maintenanceTarget(state, liftLoad);
   const c = state.management.maintenance;
   if (c.condition === target) return;
   const blend = 1 - Math.exp(-dt / MAINTENANCE.tau);

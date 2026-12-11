@@ -78,5 +78,10 @@ describe('offline progress', () => {
     expect(r.creditedSeconds).toBe(3600);
   });
 
-  // «computes 24 hours quickly» lives in offline-timing.test.ts (timing pass of `npm test`).
+  it('computes 24 hours quickly', () => {
+    const s = createInitialState(NOW);
+    const t0 = performance.now();
+    computeOfflineProgress(s, NOW + 24 * HOUR);
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
 });

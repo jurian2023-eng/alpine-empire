@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run --exclude tests/unit/autopilot-perf.test.ts --exclude tests/unit/offline-timing.test.ts && vitest run tests/unit/offline-timing.test.ts tests/unit/autopilot-perf.test.ts --no-file-parallelism",
+    "test": "vitest run --exclude tests/unit/autopilot-perf.test.ts --exclude tests/unit/offline.test.ts && vitest run tests/unit/offline.test.ts tests/unit/autopilot-perf.test.ts --no-file-parallelism",
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "balance": "BALANCE_REPORT=1 vitest run tests/unit/balance.test.ts",
