@@ -3,7 +3,7 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 04 erreicht.** 0.4.0-alpha (Infrastruktur, Bauen & Resort-Ausbau) liegt auf dem Branch `claude/alpine-empire-phase-04`. Ein Pull Request nach `main` ist offen.
+**PHASE 04 erreicht.** 0.4.0-alpha (Infrastruktur, Bauen & Resort-Ausbau) liegt auf dem Branch `claude/alpine-empire-phase-04`. Pull Request #5 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/5), nicht gemergt.
 - **Nicht gemergt und nicht veröffentlicht.** Live bleibt 0.3.0-alpha (Merge `ae83f5e`, Deploy-Lauf 48730189306) unter https://jurian2023-eng.github.io/alpine-empire/.
 - Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung.
 - Phase 05 (Personal & Automatisierung) erst nach Freigabe beginnen.

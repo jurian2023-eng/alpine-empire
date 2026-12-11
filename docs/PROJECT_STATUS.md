@@ -44,7 +44,7 @@ Legende:
 | QA | Regression Chromium, WebKit, Firefox | ✅ | `docs/TEST_REPORT.md` |
 | QA | echte Geräte | ⚠️ | 0.4.0 nicht auf echter Hardware geprüft |
 | Screenshots | Dorf, Sesselbahn + Gondel, rote + schwarze Piste, Hotel + Restaurant, Fahrzeughalle, Baustelle, ausgebautes Gebiet, iPhone hoch, iPad quer, Bau-UI | ✅ | `docs/screenshots/phase-04/` (18 Bilder) |
-| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR offen, siehe `docs/HANDOVER.md` |
+| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR #5 offen, nicht gemergt; CI grün |
 
 ## Phase 03.1 – Veröffentlichung 0.3.0-alpha
 
