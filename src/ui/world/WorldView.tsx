@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { gameController } from '../../app/gameController';
 import { useAppStore, type CameraView } from '../../app/store';
+import { projectSnapshots } from '../../game/construction';
 import { isFacilityId, type FacilityId } from '../../game/facilities';
+import { unlockedSites } from '../../game/upgrades';
 import type { GameRenderer } from '../../render/GameRenderer';
 import { currentHour, formatHour, isNightHour, setHourOverride } from '../../shared/timeOfDay';
 import { Icon } from '../components/Icon';
@@ -16,6 +18,7 @@ export interface AlpineDebugApi {
   setView: (view: CameraView, instant?: boolean) => void;
   select: (id: FacilityId | null) => void;
   project: (id: FacilityId) => { x: number; y: number; visible: boolean } | null;
+  focus: (id: FacilityId, distance?: number) => void;
 }
 
 declare global {
@@ -30,6 +33,8 @@ const VIEWS: { id: CameraView; label: string }[] = [
   { id: 'village', label: 'Talstation & Dorf' },
   { id: 'lift', label: 'Schlepplift & Piste' },
   { id: 'chairlift', label: 'Sesselbahn' },
+  { id: 'glacier', label: 'Gletscherhorn' },
+  { id: 'larch', label: 'Lärchenhang' },
 ];
 
 /** Chooses between the WebGL world and the 2D fallback. */
@@ -86,10 +91,19 @@ function ThreeWorld() {
           setView: (view, instant = true) => renderer.setView(view, instant),
           select: (id) => gameController.selectFacility(id),
           project: (id) => (isFacilityId(id) ? renderer.projectFacility(id) : null),
+          focus: (id, distance) => {
+            if (isFacilityId(id)) renderer.focusFacility(id, distance);
+          },
         };
         const sync = () => {
           const s = useAppStore.getState();
-          renderer.sync({ upgrades: s.game.upgrades, economy: s.economy, snowDepth: s.game.snowDepth });
+          renderer.sync({
+            upgrades: s.game.upgrades,
+            economy: s.economy,
+            snowDepth: s.game.snowDepth,
+            projects: projectSnapshots(s.game),
+            unlocked: unlockedSites(s.game),
+          });
         };
         sync();
         // phone portrait: the bottom panel covers part of the world → shift the view above it

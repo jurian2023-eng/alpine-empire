@@ -1,8 +1,100 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
+import { projectSnapshots } from '../../game/construction';
 import type { FacilityId } from '../../game/facilities';
+import type { UpgradeId } from '../../game/types';
+import { unlockedSites } from '../../game/upgrades';
 import { Icon } from '../components/Icon';
+
+/** State of a Phase 04 facility in the 2D map. */
+type SiteState = { level: number; progress: number | null; unlocked: boolean };
+
+/** Construction scaffold with a progress bar (2D). */
+function Works({ x, y, w, h, progress }: { x: number; y: number; w: number; h: number; progress: number }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} fill="none" stroke="#e8742c" strokeWidth="1.5" strokeDasharray="3 2" />
+      <rect x={x} y={y + h * (1 - progress)} width={w} height={h * progress} fill="#a9b0b8" />
+      <line x1={x + w + 4} y1={y + h} x2={x + w + 4} y2={y - 14} stroke="#d6ae5b" strokeWidth="2" />
+      <line x1={x + w - 10} y1={y - 14} x2={x + w + 16} y2={y - 14} stroke="#d6ae5b" strokeWidth="2" />
+    </g>
+  );
+}
+
+/** Building icon with plot / construction / finished states. */
+function Site2D({ id, label, x, y, w, h, color, s }: { id: FacilityId; label: string; x: number; y: number; w: number; h: number; color: string; s: SiteState }) {
+  return (
+    <Hit id={id} label={s.level > 0 ? label : `Bauplatz ${label}`}>
+      <rect x={x - 4} y={y - 16} width={w + 8} height={h + 20} fill="rgba(0,0,0,0.001)" />
+      {s.level > 0 ? (
+        <g>
+          <rect x={x} y={y} width={w} height={h} fill={color} />
+          <polygon points={`${x - 3},${y + 1} ${x + w / 2},${y - Math.min(12, h * 0.6)} ${x + w + 3},${y + 1}`} fill="#f4f8fc" stroke="#3a2c25" strokeWidth="1.5" />
+          {Array.from({ length: Math.max(1, Math.floor(w / 9)) }, (_, i) => (
+            <rect key={i} x={x + 3 + i * 9} y={y + h * 0.35} width="5" height="5" fill="#ffc96b" />
+          ))}
+          {s.progress !== null ? <Works x={x + w + 2} y={y} w={6} h={h} progress={s.progress} /> : null}
+        </g>
+      ) : s.progress !== null ? (
+        <Works x={x} y={y} w={w} h={h} progress={s.progress} />
+      ) : (
+        <rect x={x} y={y} width={w} height={h} fill="none" stroke={s.unlocked ? '#e8742c' : '#9aa5b1'} strokeWidth="1.5" strokeDasharray="4 3" />
+      )}
+    </Hit>
+  );
+}
+
+/** Rope lift: line, towers, stations and moving carriers; dashed survey line before it is built. */
+function Lift2D({ id, label, from, to, s, carrier, gondola }: { id: FacilityId; label: string; from: [number, number]; to: [number, number]; s: SiteState; carrier: string; gondola?: boolean }) {
+  const d = `M${from[0]} ${from[1]} L${to[0]} ${to[1]}`;
+  const count = 6 + s.level * 2;
+  return (
+    <Hit id={id} label={s.level > 0 ? label : `Bauplatz ${label}`}>
+      <HitLine d={d} />
+      {s.level > 0 ? (
+        <>
+          <path d={d} stroke="#2b3138" strokeWidth="2.5" />
+          {[0.25, 0.5, 0.75].map((t) => (
+            <rect key={t} x={from[0] + (to[0] - from[0]) * t - 2.5} y={from[1] + (to[1] - from[1]) * t} width="5" height={gondola ? 40 : 32} fill="#56606c" />
+          ))}
+          <rect x={from[0] - 18} y={from[1] - 8} width="36" height="18" fill="#3c4652" />
+          <rect x={to[0] - 16} y={to[1] - 14} width="32" height="16" fill="#3c4652" />
+          {Array.from({ length: count }, (_, i) => (
+            <rect key={i} x="-5" y="0" width={gondola ? 9 : 10} height={gondola ? 10 : 7} fill={carrier}>
+              <animateMotion dur={`${Math.max(9, 18 - s.level)}s`} repeatCount="indefinite" begin={`-${(i / count) * 18}s`} path={`M${from[0]} ${from[1] + 6} L${to[0]} ${to[1] + 6}`} />
+            </rect>
+          ))}
+          {s.progress !== null ? <Works x={from[0] + 20} y={from[1] - 12} w={10} h={14} progress={s.progress} /> : null}
+        </>
+      ) : s.progress !== null ? (
+        <>
+          <path d={d} stroke="#d97a2b" strokeWidth="2" strokeDasharray="5 12" />
+          <Works x={from[0] - 14} y={from[1] - 10} w={24} h={16} progress={s.progress} />
+        </>
+      ) : (
+        <path d={d} stroke={s.unlocked ? '#d97a2b' : '#9aa5b1'} strokeWidth="2" strokeDasharray="5 12" />
+      )}
+    </Hit>
+  );
+}
+
+function Piste2D({ id, label, d, marker, s }: { id: FacilityId; label: string; d: string; marker: string; s: SiteState }) {
+  if (s.level <= 0 && s.progress === null && !s.unlocked) return null;
+  return (
+    <Hit id={id} label={s.level > 0 ? label : `Bauplatz ${label}`}>
+      {s.level > 0 ? (
+        <>
+          <path d={d} stroke="#dfeaf5" strokeWidth="36" fill="none" strokeLinecap="round" />
+          <path d={d} stroke="#ffffff" strokeWidth="28" fill="none" strokeLinecap="round" />
+          <path d={d} stroke={marker} strokeWidth="2.5" fill="none" strokeDasharray="2 16" transform="translate(-16 0)" />
+        </>
+      ) : (
+        <path d={d} stroke={s.progress !== null ? '#e8742c' : '#d97a2b'} strokeWidth={s.progress !== null ? 4 : 2} fill="none" strokeDasharray="4 14" />
+      )}
+    </Hit>
+  );
+}
 
 /** Tappable facility group – opens the same info sheet as in 3D. */
 function Hit({ id, label, children }: { id: FacilityId; label: string; children: ReactNode }) {
@@ -57,6 +149,15 @@ export function FallbackView() {
   const bluePiste = 'M650 96 C 700 160, 620 200, 680 260 S 640 340, 560 380';
   const bars = 6 + u.lift_capacity;
   const cars = Math.min(24, Math.round((4 + u.parking * 3) * Math.min(1, eco.visitorsPerHour / eco.parkingCapacity + 0.2)));
+  const game = useAppStore((s) => s.game);
+  const site = useMemo(() => {
+    const projects = projectSnapshots(game);
+    const unlocked = unlockedSites(game);
+    return (id: UpgradeId): SiteState => {
+      const p = projects.find((x) => x.id === id);
+      return { level: game.upgrades[id], progress: p ? (p.active ? p.progress : 0) : null, unlocked: !!unlocked[id] };
+    };
+  }, [game]);
 
   return (
     <div className="world world--2d" data-testid="world-2d">
@@ -79,6 +180,13 @@ export function FallbackView() {
           <path d={piste} stroke="#ffffff" strokeWidth="38" fill="none" strokeLinecap="round" strokeDasharray={u.piste_grooming > 0 ? '3 3' : undefined} />
           <path d={piste} stroke="#2f9e5b" strokeWidth="2" fill="none" strokeDasharray="2 18" transform="translate(-22 0)" />
         </Hit>
+        {/* Phase 04: Gletscherhorn (gondola + black), Arvenhorn (6er + red), Lärchenhang (4er + blue) */}
+        <Piste2D id="black_piste" label="Schwarze Piste" d="M92 150 C 50 210, 110 250, 62 310 S 100 370, 128 392" marker="#1b1f24" s={site('black_piste')} />
+        <Piste2D id="red_piste" label="Rote Piste" d="M236 116 C 190 170, 230 220, 190 280 S 210 350, 228 392" marker="#d23a2e" s={site('red_piste')} />
+        <Piste2D id="larch_piste" label="Blaue Piste Lärchenhang" d="M752 150 C 790 205, 722 250, 770 300 S 730 360, 742 392" marker="#2f6fd6" s={site('larch_piste')} />
+        <Lift2D id="gondola" label="Gondelbahn" from={[150, 378]} to={[104, 142]} s={site('gondola')} carrier="#c8352e" gondola />
+        <Lift2D id="express_lift" label="6er-Sesselbahn" from={[252, 392]} to={[246, 112]} s={site('express_lift')} carrier="#e8742c" />
+        <Lift2D id="larch_lift" label="Sesselbahn Lärchenhang" from={[770, 392]} to={[780, 150]} s={site('larch_lift')} carrier="#2f5d46" />
         {/* blue piste from the chairlift mountain station */}
         {u.blue_piste > 0 ? (
           <Hit id="blue_piste" label="Blaue Piste">
@@ -86,9 +194,9 @@ export function FallbackView() {
             <path d={bluePiste} stroke="#ffffff" strokeWidth="32" fill="none" strokeLinecap="round" />
             <path d={bluePiste} stroke="#2f6fd6" strokeWidth="2.5" fill="none" strokeDasharray="2 16" transform="translate(-18 0)" />
           </Hit>
-        ) : u.chairlift > 0 ? (
+        ) : u.chairlift > 0 || site('blue_piste').progress !== null ? (
           <Hit id="blue_piste" label="Bauplatz blaue Piste">
-            <path d={bluePiste} stroke="#d97a2b" strokeWidth="2" fill="none" strokeDasharray="4 14" />
+            <path d={bluePiste} stroke={site('blue_piste').progress !== null ? '#e8742c' : '#d97a2b'} strokeWidth={site('blue_piste').progress !== null ? 4 : 2} fill="none" strokeDasharray="4 14" />
           </Hit>
         ) : null}
         {/* chairlift */}
@@ -109,7 +217,10 @@ export function FallbackView() {
               ))}
             </>
           ) : (
-            <path d="M560 392 L640 88" stroke="#d97a2b" strokeWidth="2" strokeDasharray="5 12" />
+            <>
+              <path d="M560 392 L640 88" stroke="#d97a2b" strokeWidth="2" strokeDasharray="5 12" />
+              {site('chairlift').progress !== null ? <Works x={546} y={380} w={26} h={16} progress={site('chairlift').progress ?? 0} /> : null}
+            </>
           )}
         </Hit>
         {/* t-bar lift */}
@@ -178,6 +289,18 @@ export function FallbackView() {
             </g>
           ))}
         </Hit>
+        {/* Phase 04 buildings */}
+        <Site2D id="hotel" label="Hotel" x={18} y={440} w={44} h={34} color="#e9e2d3" s={site('hotel')} />
+        <Site2D id="guesthouse" label="Gästehaus" x={78} y={448} w={30} h={26} color="#7a4c2a" s={site('guesthouse')} />
+        <Site2D id="restaurant" label="Restaurant" x={124} y={452} w={34} h={22} color="#a26c3d" s={site('restaurant')} />
+        <Site2D id="rental" label="Skiverleih" x={176} y={454} w={26} h={20} color="#7a4c2a" s={site('rental')} />
+        <Site2D id="ski_school" label="Skischule" x={220} y={454} w={26} h={20} color="#a26c3d" s={site('ski_school')} />
+        <Site2D id="souvenir_shop" label="Souvenirladen" x={264} y={456} w={22} h={18} color="#e9e2d3" s={site('souvenir_shop')} />
+        <Site2D id="workshop" label="Werkstatt" x={384} y={452} w={30} h={22} color="#8e99a6" s={site('workshop')} />
+        <Site2D id="vehicle_hall" label="Fahrzeughalle" x={430} y={448} w={44} h={26} color="#6f7c8b" s={site('vehicle_hall')} />
+        <Site2D id="parking_garage" label="Parkhaus" x={500} y={444} w={40} h={30} color="#9ba3ac" s={site('parking_garage')} />
+        <Site2D id="mountain_hut" label="Berghütte" x={672} y={64} w={28} h={18} color="#553420" s={site('mountain_hut')} />
+        <Site2D id="panorama_restaurant" label="Panorama-Restaurant" x={40} y={118} w={40} h={20} color="#8fb4cc" s={site('panorama_restaurant')} />
         {/* parking */}
         <Hit id="parking" label="Parkplatz">
           <rect x="580" y="430" width={120 + u.parking * 8} height="50" fill="#8f979f" />

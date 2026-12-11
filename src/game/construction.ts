@@ -146,3 +146,14 @@ export function advanceConstructionOnly(state: GameState, seconds: number, repor
     left -= sub;
   }
 }
+
+/** Compact project list for the world view: progress 0 … 1 and whether a crew works on it. */
+export function projectSnapshots(state: Pick<GameState, 'upgrades' | 'construction'>): { id: UpgradeId; toLevel: number; progress: number; active: boolean }[] {
+  const active = activeProjects(state);
+  return state.construction.projects.map((p, i) => ({
+    id: p.id,
+    toLevel: p.toLevel,
+    progress: p.duration > 0 ? Math.min(1, p.progress / p.duration) : 1,
+    active: active[i],
+  }));
+}

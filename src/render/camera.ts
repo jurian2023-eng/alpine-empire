@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import type { HeightField } from './heightfield';
 
-export type CameraViewId = 'overview' | 'village' | 'lift' | 'chairlift';
+export type CameraViewId = 'overview' | 'village' | 'lift' | 'chairlift' | 'glacier' | 'larch';
 
 interface ViewDef {
   target: THREE.Vector3;
@@ -17,10 +17,12 @@ interface ViewDef {
 const BASE_AZIMUTH = Math.atan2(0.4, 0.86);
 
 export const CAMERA_VIEWS: Record<CameraViewId, ViewDef> = {
-  overview: { target: new THREE.Vector3(12, 30, -24), azimuth: BASE_AZIMUTH, polar: 1.33, distance: 225 },
+  overview: { target: new THREE.Vector3(4, 30, -22), azimuth: BASE_AZIMUTH, polar: 1.33, distance: 250 },
   village: { target: new THREE.Vector3(-18, 2, 32), azimuth: BASE_AZIMUTH - 0.15, polar: 1.12, distance: 62 },
   lift: { target: new THREE.Vector3(1, 11, -3), azimuth: BASE_AZIMUTH + 0.25, polar: 1.1, distance: 72 },
   chairlift: { target: new THREE.Vector3(42, 18, -18), azimuth: BASE_AZIMUTH + 0.2, polar: 1.12, distance: 92 },
+  glacier: { target: new THREE.Vector3(-70, 30, -28), azimuth: BASE_AZIMUTH - 0.35, polar: 1.2, distance: 150 },
+  larch: { target: new THREE.Vector3(104, 16, -10), azimuth: BASE_AZIMUTH + 0.1, polar: 1.15, distance: 110 },
 };
 
 /** Map bounds for the camera target. */

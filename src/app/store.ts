@@ -8,9 +8,19 @@ import type { Settings } from './settings';
 import { defaultSettings } from './settings';
 
 export type AppPhase = 'loading' | 'title' | 'intro' | 'playing' | 'error';
-export type PanelId = 'resort' | 'build' | 'finance' | 'settings';
+/** 'construct' = Bauen (build sites, projects, fleet, goals), 'build' = Ausbau (upgrades). */
+export type PanelId = 'resort' | 'construct' | 'build' | 'finance' | 'settings';
+export type ConstructTab = 'sites' | 'projects' | 'fleet' | 'goals';
+
+/** Something that happened while playing (completed project, milestone) – session only. */
+export interface GameEvent {
+  kind: 'completed' | 'milestone';
+  id: string;
+  level: number;
+  at: number;
+}
 export type RenderMode = '3d' | '2d';
-export type CameraView = 'overview' | 'village' | 'lift' | 'chairlift';
+export type CameraView = 'overview' | 'village' | 'lift' | 'chairlift' | 'glacier' | 'larch';
 
 export interface Toast {
   id: number;
@@ -48,6 +58,9 @@ export interface AppState {
   updateAvailable: boolean;
   /** Phones: management panel at full height instead of the compact half. */
   panelExpanded: boolean;
+  constructTab: ConstructTab;
+  /** Latest completions and milestones (newest first). */
+  events: GameEvent[];
 }
 
 const initialGame = createInitialState(Date.now());
@@ -74,6 +87,8 @@ export const useAppStore = create<AppState>(() => ({
   focusRequest: null,
   updateAvailable: false,
   panelExpanded: false,
+  constructTab: 'sites',
+  events: [],
 }));
 
 let toastId = 0;

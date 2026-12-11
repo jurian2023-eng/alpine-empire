@@ -1,5 +1,5 @@
 import { BALANCE } from './config/balance';
-import { UPGRADES } from './config/upgrades';
+import { UPGRADE_ORDER, UPGRADES } from './config/upgrades';
 import { buildSeconds, plannedLevel, plannedLevels, projectFor } from './construction';
 import { computeEconomy, computeSteadyEconomy, fleetOf } from './economy';
 import { cloneState } from './state';
@@ -156,4 +156,17 @@ export function previewUpgrade(state: GameState, id: UpgradeId): UpgradePreview 
     steadyBefore: computeSteadyEconomy(state),
     steadyAfter: computeSteadyEconomy(after),
   };
+}
+
+/**
+ * Facilities with a build site whose requirements are met (for the world
+ * view: plots are shown as available instead of locked). Pure.
+ */
+export function unlockedSites(state: GameState): Partial<Record<UpgradeId, boolean>> {
+  const out: Partial<Record<UpgradeId, boolean>> = {};
+  for (const id of UPGRADE_ORDER) {
+    if (UPGRADES[id].kind !== 'facility') continue;
+    out[id] = unmetRequirements(state, id).length === 0;
+  }
+  return out;
 }

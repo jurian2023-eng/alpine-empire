@@ -97,7 +97,7 @@ h3 {
   letter-spacing: 0.08em;
 }
 
-.world--2d svg {
+.world--2d > svg {
   display: block;
   width: 100%;
   height: 100%;

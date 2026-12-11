@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
+  distanceToAnyLift,
   distanceToAnyPiste,
+  distanceToAnySite,
   distanceToCatTrack,
   distanceToLift,
   distanceToPath,
@@ -227,7 +229,7 @@ function rockAllowance(x: number, z: number, y: number): number {
   if (y < 3) return 0;
   const piste = distanceToAnyPiste(x, z) - 4;
   const lift = Math.min(distanceToLift(x, z, TBAR), distanceToLift(x, z, CHAIRLIFT), distanceToCatTrack(x, z)) - 2;
-  const d = Math.min(piste, lift);
+  const d = Math.min(piste, lift, distanceToAnyLift(x, z) - 1, distanceToAnySite(x, z) - 2);
   return Math.min(1, Math.max(0, d / 8));
 }
 

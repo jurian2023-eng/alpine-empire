@@ -14,7 +14,7 @@ import { FinancePanel } from './ui/panels/FinancePanel';
 import { SettingsPanel } from './ui/panels/SettingsPanel';
 import { WorldView } from './ui/world/WorldView';
 
-const PANEL_TITLES = { build: 'Ausbau', finance: 'Finanzen', settings: 'Optionen' } as const;
+const PANEL_TITLES = { construct: 'Bauen', build: 'Ausbau', finance: 'Finanzen', settings: 'Optionen' } as const;
 
 export function App() {
   const phase = useAppStore((s) => s.phase);

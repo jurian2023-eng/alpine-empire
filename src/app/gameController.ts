@@ -17,7 +17,9 @@ import { getBrowserStorage, MemoryStorage, type KeyValueStorage } from '../game/
 import { advance } from '../game/simulation';
 import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
-import type { GameState, UpgradeId } from '../game/types';
+import { MILESTONES } from '../game/config/milestones';
+import { formatDuration } from '../game/format';
+import type { GameState, ProgressReport, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
 import { logError, requestPersistentStorage } from './diagnostics';
 import { applyUpdate } from './pwa';
@@ -164,15 +166,47 @@ export class GameController {
       this.state = result.state;
       if (result.creditedSeconds >= RESUME_REPORT_SECONDS) {
         useAppStore.setState({ offlineReport: result });
-      }
+        this.recordEvents(result.report, false);
+      } else this.recordEvents(result.report, true);
       this.save();
     } else if (elapsed > 0) {
-      const { state } = advance(this.state, elapsed, BALANCE.simStep);
+      const { state, report } = advance(this.state, elapsed, BALANCE.simStep);
       state.lastTickAt = now;
       state.stats.onlineSeconds += elapsed;
       this.state = state;
+      if (report.completed.length > 0 || report.milestones.length > 0) {
+        this.recordEvents(report, true);
+        this.save();
+      }
     }
     this.publish();
+  }
+
+  /**
+   * Completed projects and reached milestones: listed in the build menu and,
+   * while the player is watching, announced with a short notice.
+   */
+  private recordEvents(report: ProgressReport, announce: boolean): void {
+    if (report.completed.length === 0 && report.milestones.length === 0) return;
+    const at = this.now();
+    const events = [
+      ...report.completed.map((c) => ({ kind: 'completed' as const, id: c.id, level: c.level, at })),
+      ...report.milestones.map((m) => ({ kind: 'milestone' as const, id: m, level: 0, at })),
+    ];
+    const store = useAppStore.getState();
+    useAppStore.setState({ events: [...events.reverse(), ...store.events].slice(0, 12) });
+    if (!announce) return;
+    for (const c of report.completed) {
+      const def = UPGRADES[c.id];
+      const what = def.kind === 'vehicle' ? 'geliefert' : c.level > 1 ? `auf Stufe ${c.level} ausgebaut` : 'fertiggestellt und in Betrieb';
+      pushToast('success', `${def.name} ${what}.`, 4500);
+      const prev = useAppStore.getState().purchaseFx;
+      useAppStore.setState({ purchaseFx: { id: c.id, n: (prev?.n ?? 0) + 1 } });
+    }
+    for (const m of report.milestones) {
+      const def = MILESTONES.find((x) => x.id === m);
+      if (def) pushToast('info', `Meilenstein erreicht: ${def.name}`, 5000);
+    }
   }
 
   private publish(): void {
@@ -245,14 +279,23 @@ export class GameController {
       if (result.reason === 'insufficient_funds') pushToast('warning', 'Nicht genügend Guthaben.');
       else if (result.reason === 'locked') pushToast('info', 'Diese Erweiterung ist noch nicht freigeschaltet.');
       else if (result.reason === 'max_level') pushToast('info', 'Maximale Stufe erreicht.');
+      else if (result.reason === 'in_construction') pushToast('info', 'Für diese Anlage läuft bereits ein Bauprojekt.');
+      else if (result.reason === 'no_slot') pushToast('info', 'Kein freier Fahrzeugplatz – zuerst die Fahrzeughalle ausbauen.');
+      else if (result.reason === 'queue_full') pushToast('info', 'Zu viele Bauprojekte geplant – warte, bis eines fertig ist.');
       return false;
     }
     this.state = result.state;
     this.publish();
     this.save();
-    const prev = useAppStore.getState().purchaseFx;
-    useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
-    pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
+    if (result.construction) {
+      const project = this.state.construction.projects.find((p) => p.id === id);
+      const kind = UPGRADES[id].kind === 'vehicle' ? 'Bestellt' : 'Bauauftrag erteilt';
+      pushToast('success', `${kind}: ${UPGRADES[id].name} (${formatCHF(result.cost)}) – fertig in ca. ${formatDuration(project?.duration ?? 0)}.`, 4000);
+    } else {
+      const prev = useAppStore.getState().purchaseFx;
+      useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
+      pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
+    }
     return true;
   }
 

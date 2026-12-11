@@ -7,8 +7,9 @@ import { CameraRig, type CameraViewId } from './camera';
 import { atmosphereAt, createAtmosphere, lightDirection } from './daylight';
 import { CannonSpray, GlowLayer, Snowfall } from './effects';
 import { createTerrainMaterial, HeightField } from './heightfield';
-import { CAT_TRACK, CHAIRLIFT, PISTE_BEGINNER, PISTE_BLUE, SPOTS, TBAR } from './layout';
-import { buildConstructionSite, ChairLift, stakesAlong, TBarLift } from './lifts';
+import { expansionAnchor, LIFT_ENTRIES, PISTE_ENTRIES, ResortExpansion, type ProjectSnapshot } from './expansion';
+import { BUILD_SITES, PISTE_BEGINNER, pisteCurve, SPOTS, TBAR } from './layout';
+import { buildConstructionSite, TBarLift } from './lifts';
 import { disposeMaterialCache, setNightLevel } from './materials';
 import { mulberry32 } from './noise';
 import { disposeObject } from './parts';
@@ -18,7 +19,7 @@ import { buildForest, buildRocks, Sky, Stars } from './scenery';
 import { SkierSystem } from './skiers';
 import { buildCars, buildKiosk, buildMarketing, buildParking, buildTalstation, buildTicketOffice } from './structures';
 import { GroomerFleet, SnowCannons, Traffic } from './vehicles';
-import { buildRoads, buildTrack, buildVillage, roadPolyline } from './village';
+import { buildRoads, buildVillage, roadPolyline } from './village';
 
 export interface RendererOptions {
   quality: GraphicsQuality;
@@ -35,6 +36,10 @@ export interface WorldSnapshot {
   upgrades: UpgradeLevels;
   economy: Economy;
   snowDepth: number;
+  /** Running construction projects (Phase 04). */
+  projects?: ProjectSnapshot[];
+  /** Facilities whose requirements are met (plot shown as available). */
+  unlocked?: Partial<Record<UpgradeId, boolean>>;
 }
 
 const CAR_COLORS = ['#c8352e', '#e8e8ea', '#1d2f4f', '#4c5a6b', '#2f6fd6', '#111418', '#9aa5b1', '#d6ae5b'];
@@ -62,12 +67,8 @@ function facilityAnchor(id: FacilityId): THREE.Vector2 {
       return SPOTS.talstation;
     case 'tbar':
       return TBAR.bottom;
-    case 'chairlift':
-      return CHAIRLIFT.bottom;
     case 'beginner_piste':
       return new THREE.Vector2(-8, -2);
-    case 'blue_piste':
-      return new THREE.Vector2(62, -14);
     case 'grooming':
       return SPOTS.garage;
     case 'snowmaking':
@@ -81,7 +82,7 @@ function facilityAnchor(id: FacilityId): THREE.Vector2 {
     case 'parking':
       return new THREE.Vector2(SPOTS.parking.x, SPOTS.parking.y + 6);
     default:
-      return SPOTS.talstation;
+      return expansionAnchor(id) ?? SPOTS.talstation;
   }
 }
 
@@ -131,9 +132,8 @@ export class GameRenderer {
   private hf: HeightField;
   private terrain: THREE.Mesh;
   private beginner: Piste;
-  private blue: Piste | null = null;
   private tbar: TBarLift;
-  private chair: ChairLift | null = null;
+  private expansion: ResortExpansion;
   private skiers: SkierSystem;
   private groomers: GroomerFleet;
   private cannons: SnowCannons | null = null;
@@ -147,7 +147,6 @@ export class GameRenderer {
   private fog: THREE.Fog;
   private atmosphere = createAtmosphere();
   private lightDir = new THREE.Vector3();
-  private catTrack: THREE.Mesh;
   private traffic: Traffic;
   private dynamic: Record<string, THREE.Object3D | null> = {};
   private banners: THREE.Mesh[] = [];
@@ -250,9 +249,6 @@ export class GameRenderer {
     const roads = buildRoads(this.hf);
     roads.name = 'roads';
     this.scene.add(roads);
-    this.catTrack = buildTrack(this.hf, CAT_TRACK, 3.2);
-    this.catTrack.visible = false;
-    this.scene.add(this.catTrack);
     const talstation = buildTalstation(this.hf);
     talstation.name = 'talstation';
     this.scene.add(talstation);
@@ -264,7 +260,11 @@ export class GameRenderer {
     this.tbar.group.name = 'tbar';
     this.scene.add(this.tbar.group);
 
-    this.skiers = new SkierSystem(this.hf, { tbar: this.tbar, chair: null, beginner: this.beginner, blue: null }, this.preset.maxSkiers);
+    this.expansion = new ResortExpansion(this.hf, this.beginner);
+    this.expansion.group.name = 'expansion';
+    this.scene.add(this.expansion.group);
+
+    this.skiers = new SkierSystem(this.hf, this.expansion.skierWorld(this.tbar), this.preset.maxSkiers);
     this.skiers.group.name = 'skiers';
     this.scene.add(this.skiers.group);
     this.groomers = new GroomerFleet(this.hf);
@@ -364,10 +364,18 @@ export class GameRenderer {
   private buildPickProxies(): void {
     this.proxyBox('talstation', SPOTS.talstation.x, SPOTS.talstation.y, 12, 9, 8, 0.12);
     this.proxyAlong('tbar', this.linePoints(TBAR.bottom, TBAR.top, 8), 4, 6);
-    this.proxyAlong('chairlift', this.linePoints(CHAIRLIFT.bottom, CHAIRLIFT.top, 10), 7, 12);
+    for (const e of LIFT_ENTRIES) {
+      const n = Math.max(6, Math.round(e.layout.bottom.distanceTo(e.layout.top) / 10));
+      this.proxyAlong(e.facility, this.linePoints(e.layout.bottom, e.layout.top, n), e.layout.corridor * 2 + 2, e.key === 'gondola' ? 16 : 12);
+    }
     const sample = (p: Piste) => p.center.points.filter((_, i) => i % 6 === 0);
     this.proxyAlong('beginner_piste', sample(this.beginner), PISTE_BEGINNER.width + 1, 2.2);
-    this.proxyAlong('blue_piste', sample(new Piste(this.hf, PISTE_BLUE, false)), PISTE_BLUE.width + 1, 2.2);
+    for (const e of PISTE_ENTRIES) {
+      const curve = pisteCurve(e.layout);
+      const pts = curve.getSpacedPoints(Math.max(6, Math.round(curve.getLength() / 5)));
+      this.proxyAlong(e.facility, pts, e.layout.width + 1, 2.2);
+    }
+    for (const site of Object.values(BUILD_SITES)) this.proxyBox(site.id, site.x, site.z, site.w + 1, 7, site.d + 1, site.rot);
     this.proxyBox('grooming', SPOTS.garage.x, SPOTS.garage.y, 11, 6, 8, 0.35);
     this.proxyBox('ticket_office', SPOTS.ticket.x, SPOTS.ticket.y, 5, 4, 4, -0.2);
     this.proxyBox('kiosk', SPOTS.kiosk.x, SPOTS.kiosk.y + 1.5, 9, 4, 8, 0.35);
@@ -404,7 +412,7 @@ export class GameRenderer {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    const targets: THREE.Object3D[] = [this.pickables, this.groomers.group];
+    const targets: THREE.Object3D[] = [this.pickables, this.groomers.group, this.expansion.snowmobiles.group, this.expansion.service.group];
     if (this.cannons) targets.push(this.cannons.group);
     const hits = this.raycaster.intersectObjects(targets, true);
     if (hits.length === 0) return null;
@@ -425,7 +433,8 @@ export class GameRenderer {
     this.highlight.visible = id !== null;
     if (!id) return;
     const p = facilityAnchor(id);
-    const size = id === 'parking' ? 14 : id === 'talstation' ? 9 : id.includes('piste') ? 7 : id === 'chairlift' ? 6 : 4.5;
+    const site = BUILD_SITES[id as keyof typeof BUILD_SITES];
+    const size = site ? Math.max(site.w, site.d) * 0.62 : id === 'parking' ? 14 : id === 'talstation' ? 9 : id.includes('piste') ? 7 : LIFT_ENTRIES.some((e) => e.facility === id) ? 6 : 4.5;
     this.highlight.scale.setScalar(size);
     this.highlight.position.set(p.x, this.hf.heightAt(p.x, p.y) + 0.5, p.y);
   }
@@ -451,6 +460,13 @@ export class GameRenderer {
 
   resetCamera(): void {
     this.setView('overview');
+  }
+
+  /** Flies the camera to a facility (automation, screenshots). */
+  focusFacility(id: FacilityId, distance = 90): void {
+    const p = facilityAnchor(id);
+    this.rig.focus(new THREE.Vector3(p.x, this.hf.heightAt(p.x, p.y), p.y), distance);
+    this.options.onCameraView?.(null);
   }
 
   focusSelected(): void {
@@ -500,8 +516,6 @@ export class GameRenderer {
     this.snapshot = snapshot;
     const u = snapshot.upgrades;
     const changed = (id: UpgradeId) => this.levels[id] !== u[id];
-    const chairChanged = changed('chairlift');
-    const blueChanged = changed('blue_piste');
 
     if (changed('ticket_office')) this.replaceDynamic('ticket', buildTicketOffice(this.hf, u.ticket_office));
     if (changed('kiosk')) {
@@ -518,73 +532,53 @@ export class GameRenderer {
       this.replaceDynamic('parking', group);
       this.carFill = -1;
     }
-    if (chairChanged) {
-      if (u.chairlift > 0 && !this.chair) {
-        this.chair = new ChairLift(this.hf);
-        this.chair.group.name = 'chairlift';
-        this.scene.add(this.chair.group);
-        this.replaceDynamic('chairSite', null);
-      } else if (u.chairlift === 0) {
-        if (this.chair) {
-          this.scene.remove(this.chair.group);
-          this.chair.dispose();
-          disposeObject(this.chair.group);
-          this.chair = null;
-        }
-        this.replaceDynamic('chairSite', buildConstructionSite(this.hf, new THREE.Vector2(CHAIRLIFT.bottom.x - 1, CHAIRLIFT.bottom.y + 6), stakesAlong(CHAIRLIFT.bottom, CHAIRLIFT.top, 10), 'BAUPLATZ SESSELBAHN', 0.36));
-      }
-      this.catTrack.visible = u.chairlift > 0;
+    const structureChanged = this.expansion.sync({
+      upgrades: u,
+      economy: snapshot.economy,
+      projects: snapshot.projects ?? [],
+      unlocked: snapshot.unlocked ?? {},
+    });
+    if (structureChanged) {
+      this.skiers.setWorld(this.expansion.skierWorld(this.tbar));
+      this.rebuildGlow();
     }
-    if (blueChanged || chairChanged) {
-      if (u.blue_piste > 0 && !this.blue) {
-        this.blue = new Piste(this.hf, PISTE_BLUE, true);
-        this.blue.group.name = 'piste-blue';
-        this.scene.add(this.blue.group);
-        this.rebuildGlow();
-      } else if (u.blue_piste === 0 && this.blue) {
-        this.scene.remove(this.blue.group);
-        this.blue.dispose();
-        disposeObject(this.blue.group);
-        this.blue = null;
-        this.rebuildGlow();
-      }
-      const showSite = u.chairlift > 0 && u.blue_piste === 0;
-      const stakes = PISTE_BLUE.points.slice(0, -1).map(([x, z]) => new THREE.Vector2(x, z));
-      this.replaceDynamic('blueSite', showSite ? buildConstructionSite(this.hf, new THREE.Vector2(40, 7), stakes, 'BLAUE PISTE · BAUPLATZ', -0.5) : null);
-    }
-    if (chairChanged || blueChanged) {
-      this.skiers.setWorld({ tbar: this.tbar, chair: this.chair, beginner: this.beginner, blue: this.blue });
-    }
-    if (changed('snowmaking') || blueChanged) {
+    if (changed('snowmaking') || structureChanged) {
       if (this.cannons) {
         this.scene.remove(this.cannons.group);
         disposeObject(this.cannons.group);
       }
-      this.cannons = new SnowCannons(this.hf, this.blue ? [this.beginner, this.blue] : [this.beginner], u.snowmaking);
+      this.cannons = new SnowCannons(this.hf, this.expansion.openPistes(), u.snowmaking);
       this.cannons.group.userData.facility = 'snowmaking';
       this.cannons.group.name = 'cannons';
       this.scene.add(this.cannons.group);
       this.spray.setNozzles(this.cannons.nozzles);
     }
-    if (changed('piste_grooming') || blueChanged) {
-      this.groomers.configure(u.piste_grooming, this.beginner, this.blue);
+    if (changed('piste_grooming') || changed('groomer_compact') || changed('groomer_winch') || structureChanged) {
+      this.groomers.configure(this.expansion.groomerPlan(u));
       this.groomers.group.userData.facility = 'grooming';
-      this.beginner.setGrooming(u.piste_grooming);
-      this.blue?.setGrooming(u.piste_grooming);
+      this.expansion.setGrooming(u.piste_grooming);
     }
 
     const eco = snapshot.economy;
     this.agentScale = Math.max(14, eco.demand / this.preset.maxSkiers);
     const desired = Math.max(eco.visitorsPerHour, Math.min(eco.demand, eco.visitorsPerHour * 1.6)) / this.agentScale;
+    const runOf: Record<string, number> = {
+      chairlift: (this.expansion.pistes.get('blue')?.center.length ?? 40 + this.beginner.center.length) / 4.4,
+      larch: (this.expansion.pistes.get('larch_blue')?.center.length ?? 200) / 4.4,
+      express: (this.expansion.pistes.get('red')?.center.length ?? 220) / 5,
+      gondola: (this.expansion.pistes.get('black')?.center.length ?? 280) / 5.5,
+    };
+    const levelOf: Record<string, number> = { chairlift: u.chairlift, larch: u.larch_lift, express: u.express_lift, gondola: u.gondola };
     for (const lift of eco.lifts) {
       if (lift.id === 'tbar') {
         const cycle = this.tbar.rope.up.length / this.tbar.rope.speed + this.beginner.center.length / 3.4 + 9;
         this.tbar.configure(u.lift_capacity, lift.capacity / this.agentScale / cycle);
-      } else if (this.chair) {
-        const run = this.blue ? this.blue.center.length / 4.4 : 40 + this.beginner.center.length / 3.4;
-        const cycle = this.chair.rope.up.length / this.chair.rope.speed + run + 12;
-        this.chair.configure(u.chairlift, lift.capacity / this.agentScale / cycle);
+        continue;
       }
+      const rig = this.expansion.rigs.get(lift.id as 'chairlift');
+      if (!rig) continue;
+      const cycle = rig.rope.up.length / rig.rope.speed + (runOf[lift.id] ?? 60) + 12;
+      rig.configure(levelOf[lift.id] ?? 1, lift.usage / this.agentScale / cycle);
     }
     // the visible skiers represent the guest groups of the simulation
     const seg = (id: string) => eco.segments.find((x) => x.id === id)?.visitors ?? 0;
@@ -605,7 +599,7 @@ export class GameRenderer {
   }
 
   private rebuildGlow(): void {
-    const lamps = [...this.glowBase(), ...(this.blue?.lamps ?? [])];
+    const lamps = [...this.glowBase(), ...this.expansion.lamps()];
     this.scene.remove(this.glow.points);
     this.glow.dispose();
     this.glow = new GlowLayer(lamps);
@@ -694,7 +688,7 @@ export class GameRenderer {
     setNightLevel(atm.night);
     this.glow.setNight(atm.night);
     this.beginner.setNight(atm.night);
-    this.blue?.setNight(atm.night);
+    this.expansion.setNight(atm.night);
 
     // the shadow frustum follows the camera target (snapped to avoid shimmering)
     const t = this.rig.controls.target;
@@ -745,7 +739,7 @@ export class GameRenderer {
     this.rig.update(camDt);
     if (this.frame % 3 === 0 || this.rig.flying) this.updateAtmosphere();
     this.skiers.update(dt, this.elapsed);
-    this.chairUpdateHook?.(dt);
+    this.expansion.update(dt);
     this.groomers.update(dt, this.atmosphere.night);
     this.cannons?.update(dt);
     this.spray.update(dt);
@@ -790,8 +784,6 @@ export class GameRenderer {
     }
   };
 
-  private chairUpdateHook: ((dt: number) => void) | null = null;
-
   /**
    * Dynamic resolution: if the device cannot hold ~24 fps the render
    * resolution drops in steps (down to 60 %), and recovers when there is
@@ -821,7 +813,9 @@ export class GameRenderer {
       skiers: this.skiers.count,
       queue: this.skiers.queueLength,
       bars: this.tbar.rope.count,
-      chairs: this.chair?.rope.count ?? 0,
+      chairs: this.expansion.rigs.get('chairlift')?.rope.count ?? 0,
+      carriers: Object.fromEntries([...this.expansion.rigs].map(([k, r]) => [k, r.rope.count])),
+      riders: this.skiers.ridersByLift(),
       chairRiders: this.skiers.ridingChair,
       groomers: this.groomers.count,
       snapshot: this.snapshot !== null,
@@ -836,8 +830,10 @@ export class GameRenderer {
       renderScale: this.renderScale,
       selected: this.selected,
       camera: { ...this.rig.info(), flying: this.rig.flying },
-      bluePiste: this.blue !== null,
-      chairlift: this.chair !== null,
+      bluePiste: this.expansion.pistes.has('blue'),
+      chairlift: this.expansion.rigs.has('chairlift'),
+      expansion: this.expansion.info(),
+      snowmobiles: this.expansion.snowmobiles.count,
     };
   }
 
@@ -874,9 +870,8 @@ export class GameRenderer {
     this.glow.dispose();
     this.stars.dispose();
     this.beginner.dispose();
-    this.blue?.dispose();
+    this.expansion.dispose();
     this.tbar.dispose();
-    this.chair?.dispose();
     this.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       mesh.geometry?.dispose();

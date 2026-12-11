@@ -55,6 +55,11 @@ export function windowMaterial(): THREE.MeshStandardMaterial {
   return litMat(PALETTE.windowWarm, '#ffb347', 0.55, 2.2);
 }
 
+/** Large glass fronts: cool reflective tint by day, warm glow at night. */
+export function glassMaterial(): THREE.MeshStandardMaterial {
+  return litMat('#8fb4cc', '#ffb347', 0.02, 1.6);
+}
+
 /** Lamp head material (street lamps, station lights). */
 export function lampMaterial(): THREE.MeshStandardMaterial {
   return litMat('#fff4d6', '#ffd58a', 0.1, 3.2);
