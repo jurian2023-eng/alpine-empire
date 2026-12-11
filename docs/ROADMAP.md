@@ -8,7 +8,7 @@ Orientierung gemäss Master Development Order V1.0. Anpassungen werden begründe
 | 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen (0.2.1-alpha) |
 | 03 | Wirtschaft und Besuchersimulation | ✅ abgeschlossen, **live als 0.3.0-alpha** (Phase 03.1) |
 | 04 | Infrastruktur, Fahrzeuge und Gebäude | ✅ abgeschlossen, **live als 0.4.0-alpha** (Phase 04.1) |
-| 05 | Personal und Automatisierung | ✅ umgesetzt (0.5.0-alpha, Kontrollpunkt, **nicht veröffentlicht**) |
+| 05 | Personal und Automatisierung | ✅ abgeschlossen, **live als 0.5.0-alpha** (Phase 05.1) |
 | 06 | Dynamisches Wetter und Umwelt | geplant |
 | 07 | Expansion und Langzeitprogression | geplant |
 | 08 | Premium Graphics, Sound und Polish | geplant |

@@ -1,8 +1,8 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-11 · **Version:** 0.5.0-alpha (Branch `claude/alpine-empire-phase-05`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 05 erreicht. Phase 06 startet erst nach ausdrücklicher Freigabe.
+**Stand:** 2026-12-11 · **Version:** 0.6.0-alpha in Arbeit (Branch `claude/alpine-empire-phase-06`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 06 in Arbeit.
 
-**Live:** 0.4.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`).
+**Live:** 0.5.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 05.1: Merge `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`).
 
 Legende:
 - ✅ implementiert und automatisiert getestet
@@ -10,6 +10,20 @@ Legende:
 - ⚠️ implementiert, aber nicht auf echter Hardware nachgewiesen
 - ◐ teilweise umgesetzt (Begründung in der Zeile)
 - 🔜 geplant
+
+## Phase 05.1 – Veröffentlichung 0.5.0-alpha
+
+| Schritt | Status |
+|---|---|
+| PR #6 und CI geprüft (CI grün auf `41bfacf`) | ✅ |
+| Sicherung des Live-Stands 0.4.0 (Archiv, byte-identisch mit der Live-Seite) | ✅ |
+| Merge nach `main` | ✅ `589571d` (Squash) |
+| Deploy-Workflow | ✅ Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1` |
+| Live-Tests Chromium | ✅ 146 bestanden, 6 übersprungen; 1 lastbedingter Fehlschlag, allein wiederholt 3 / 3 bestanden |
+| Live-Tests WebKit iPhone / Firefox | ✅ 93 bestanden, 9 übersprungen |
+| Echter Update-Pfad 0.4.0 → 0.5.0 (Live-Dateien) | ✅ Chromium und WebKit je 13 / 13 |
+| Kritische Fehler | keine gefunden |
+| Gerätetests auf echter Hardware | nicht durchgeführt (Auftraggeber) |
 
 ## Phase 05 – Personal, Management & Alpine Autopilot
 

@@ -3,11 +3,10 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 05 erreicht.** 0.5.0-alpha (Personal, Management & Alpine Autopilot) liegt auf dem Branch `claude/alpine-empire-phase-05`. Pull Request #6 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/6), nicht gemergt.
-- **Nicht gemergt und nicht veröffentlicht.** Live ist 0.4.0-alpha (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`) unter https://jurian2023-eng.github.io/alpine-empire/.
-- Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung. Ablauf wie in Phase 04.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.4.0 → 0.5.0 (`.tmp/update-040-050.mjs` ist nicht im Repository; das Vorgehen steht im Testbericht).
-- Phase 06 erst nach Freigabe beginnen.
-- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05`, jeweils ab dem aktuellen `main`.
+**PHASE 06 in Arbeit** (Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb) auf dem Branch `claude/alpine-empire-phase-06`, abgezweigt von `main` (`589571d`).
+- **Live ist 0.5.0-alpha** (Phase 05.1: Merge PR #6 `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`) unter https://jurian2023-eng.github.io/alpine-empire/.
+- Phase 06 wird **nicht** gemergt und **nicht** veröffentlicht ohne ausdrückliche Freigabe. Ablauf einer Veröffentlichung wie in Phase 05.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.5.0 → 0.6.0.
+- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05` (PR #6), Phase 06 auf `claude/alpine-empire-phase-06`, jeweils ab dem aktuellen `main`.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
@@ -92,7 +91,7 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 - Der Cache in `economy.ts` ist an die **Werte** der Stufen gebunden, nicht an das Objekt: Stufen werden während der Simulation im selben Objekt geändert. Nie auf Objektidentität umstellen.
 
 ## Veröffentlichung
-- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.4.0-alpha (Phase 04.1):** https://jurian2023-eng.github.io/alpine-empire/
+- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.5.0-alpha (Phase 05.1):** https://jurian2023-eng.github.io/alpine-empire/
 - GitHub Pages ist aktiv (Source: GitHub Actions). Ein neuer Stand wird so veröffentlicht: nach Freigabe nach `main` mergen, dann Actions → „Deploy to GitHub Pages“ → *Run workflow*. Details: `docs/RELEASE_PROCESS.md`.
 - Live-Prüfung: `LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test` (plus `PW_EXTRA=1 …` für WebKit/Firefox). `tests/e2e/live.spec.ts` prüft Ressourcen und den Offline-Start mit komplett gekapptem Netz.
 - Die Cloud-Umgebung braucht dafür den Host `jurian2023-eng.github.io` in der Netzwerk-Freigabe (ist eingetragen).

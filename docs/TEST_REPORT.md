@@ -343,6 +343,21 @@ Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 k
 - Kein geometrisches LOD.
 - Beim echten Update 0.3.0 → 0.4.0 kann der Offline-Bericht dieser Abwesenheit einmalig fehlen, wenn das Update auf dem Startbildschirm angewendet wird (1 von 3 WebKit-Läufen, zeitabhängig). Die Ursache liegt in 0.3.0; die Gutschrift ist in allen Läufen korrekt.
 
+## Phase 05.1 – Veröffentlichung und Live-Prüfung von 0.5.0-alpha (2026-12-11)
+
+| Prüfung | Ergebnis |
+|---|---|
+| PR #6 vor dem Merge | CI grün auf `0e90068`, `76a5193` und `41bfacf` (Typecheck, 265 Unit-Tests inkl. Zeittests, Build, Browser-Tests). Diff `main..phase-05` ändert weder Workflows noch Vite-Konfiguration noch `public/` |
+| Sicherung des Live-Stands 0.4.0 | alle 15 ausgelieferten Dateien als Archiv (lokal im Container), byte-identisch mit der Live-Seite vor dem Merge. Git-Tag weiterhin nicht möglich (Tag-API gesperrt) |
+| Merge PR #6 → `main` (Squash) | `589571d` – Baum identisch mit dem geprüften PR-Stand |
+| Deploy-Workflow | Lauf 48822735575 erfolgreich; live `version.json` = `0.5.0-alpha-28147dd1b1`. Alle 16 Live-Dateien byte-identisch mit dem getesteten Build |
+| `LIVE_URL=… npx playwright test` (Chromium desktop, iphone, ipad) | 146 bestanden, 6 übersprungen, **1 fehlgeschlagen**, 9,2 Min. Fehlschlag: `game.spec.ts:174` (desktop) «renders the 3D world with animated skiers» – 10 Bilder statt > 10, während parallel die Update-Pfad-Skripte liefen. Allein wiederholt (`--repeat-each 3`): 3 / 3 bestanden. Bewertung: Lastproblem des Containers, keine Regression |
+| `PW_EXTRA=1 LIVE_URL=…` (WebKit iPhone, Firefox) | ✅ 93 bestanden, 9 übersprungen, 0 fehlgeschlagen, 6,6 Min. |
+| Echter Update-Pfad 0.4.0 → 0.5.0 (gesicherte Live-Dateien 0.4.0, danach veröffentlichte Dateien 0.5.0 unter derselben Adresse, echter Service Worker) | ✅ Chromium 13 / 13 Prüfungen (Geld 193 → 529 nach Offline-Abrechnung), ✅ WebKit 13 / 13 (189 → 455). Geprüft: Spielstand v4 → v5, Anlagen und Geld erhalten, neutrales Management ohne neue Kosten, Offline-Bericht, Backups, Export/Import, Service-Worker-Update erst nach Speichern |
+| Live-Regression im Einzelnen | Personal, Manager, Autopilot (aus bei bestehenden Spielständen), Finanzsicherheit, Offline-Automatisierung, CEO-Bericht, Migration, Service Worker (Testdateien `phase05.spec.ts`, `live.spec.ts`, `game.spec.ts`) |
+
+Kein Test auf echter Hardware (Gerätetests macht der Auftraggeber separat).
+
 ## Phase 04.1 – Veröffentlichung und Live-Prüfung von 0.4.0-alpha (2026-12-11)
 
 | Prüfung | Ergebnis |

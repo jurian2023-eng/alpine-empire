@@ -2,8 +2,18 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.5.0-alpha] – veröffentlicht am 2026-12-11 (Phase 05.1)
+- PR #6 per Squash gemergt (`589571d`), Deploy-Lauf 48822735575 erfolgreich; live `version.json` = `0.5.0-alpha-28147dd1b1`. Die Live-Dateien sind byte-identisch mit dem getesteten Build.
+- Sicherung des vorherigen Live-Stands 0.4.0 als Archiv (byte-identisch mit der Live-Seite).
+- Live-Prüfung:
+  - Chromium: 146 bestanden, 6 übersprungen, 1 lastbedingter Fehlschlag (Bildrate während paralleler Skripte); allein wiederholt 3 / 3 bestanden.
+  - WebKit iPhone / Firefox: 93 bestanden, 9 übersprungen, 0 fehlgeschlagen.
+  - Echter Update-Pfad 0.4.0 → 0.5.0 mit Service Worker: Chromium und WebKit je 13 / 13.
+  - Details: `docs/TEST_REPORT.md`, Abschnitt «Phase 05.1».
+- Keine kritischen Fehler gefunden, keine Korrektur nötig.
+
 ## [0.5.0-alpha] – 2026-12-11 – Phase 05: Personal, Automatisierung & Alpine Autopilot
-**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-05`, PR #6 nach `main` ohne Merge. Live bleibt 0.4.0-alpha bis zur Freigabe.
+Entwickelt in Phase 05, veröffentlicht in Phase 05.1 (siehe oben).
 
 ### Hinzugefügt
 - **Menü «Betrieb»** (6. Reiter der Navigation) mit sechs Bereichen: Personal, Abteilungen, Manager, Schulung, Autopilot, Berichte. Per Touch bedienbar, Hoch- und Querformat, auch in der 2D-Ansicht.

@@ -37,7 +37,7 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 
 ## 2. Versionen 0.3.0-alpha, 0.4.0-alpha und 0.5.0-alpha
 
-**Kein Test auf echter Hardware.** Weder 0.3.0-alpha noch 0.4.0-alpha (live seit 2026-12-11, Phase 04.1) noch 0.5.0-alpha (Branch, nicht veröffentlicht) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Die Gerätetests bleiben ein eigener Abnahmepunkt des Auftraggebers. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
+**Kein Test auf echter Hardware.** Weder 0.3.0-alpha noch 0.4.0-alpha noch 0.5.0-alpha (live seit 2026-12-11, Phase 05.1) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Die Gerätetests bleiben ein eigener Abnahmepunkt des Auftraggebers. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
 
 ### Empfohlene Prüfpunkte für 0.4.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
 1. **Update von 0.3.0:** Hinweis «Neue Version verfügbar» erscheint. Nach «Speichern & aktualisieren» bleiben Kontostand, Stufen und Ticketpreis erhalten.
