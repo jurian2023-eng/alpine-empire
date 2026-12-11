@@ -199,7 +199,8 @@ export function channelSums(u: UpgradeLevels, m: ManagementState): ChannelTotals
   for (const id of STAFF_GROUP_IDS) addEffects(t, STAFF_GROUPS[id].effects, groupStrength(u, m, id));
   for (const id of MANAGER_IDS) addEffects(t, managerEffects(id, m.managers[id]));
   for (const id of PROGRAM_IDS) addEffects(t, PROGRAMS[id].effects, m.programs[id]);
-  t.reliability += MAINTENANCE.workshopPerLevel * u.workshop;
+  // The technical lead runs the workshop as a maintenance base (without him it works as in 0.4).
+  if (m.managers.tech_lead > 0) t.reliability += MAINTENANCE.workshopPerLevel * u.workshop;
   return t;
 }
 
@@ -241,9 +242,10 @@ function buildModifiers(u: UpgradeLevels, m: ManagementState): { mods: EconomyMo
 /** Is the management of this resort untouched (no extra staff, managers, trainings, standard plan)? */
 function isDefault(m: ManagementState): boolean {
   if (m.maintenance.plan !== 'standard') return false;
-  for (const id of STAFF_GROUP_IDS) if (m.staff[id] !== 0) return false;
-  for (const id of MANAGER_IDS) if (m.managers[id] !== 0) return false;
-  for (const id of PROGRAM_IDS) if (m.programs[id] !== 0) return false;
+  // Indexed loops: this runs every simulated second.
+  for (let i = 0; i < STAFF_GROUP_IDS.length; i++) if (m.staff[STAFF_GROUP_IDS[i]] !== 0) return false;
+  for (let i = 0; i < MANAGER_IDS.length; i++) if (m.managers[MANAGER_IDS[i]] !== 0) return false;
+  for (let i = 0; i < PROGRAM_IDS.length; i++) if (m.programs[PROGRAM_IDS[i]] !== 0) return false;
   return true;
 }
 
@@ -266,10 +268,10 @@ function writeKey(key: Float64Array, u: UpgradeLevels, m: ManagementState): void
 
 function sameKey(key: Float64Array, u: UpgradeLevels, m: ManagementState): boolean {
   let i = 0;
-  for (const id of UPGRADE_IDS) if (key[i++] !== u[id]) return false;
-  for (const id of STAFF_GROUP_IDS) if (key[i++] !== m.staff[id]) return false;
-  for (const id of MANAGER_IDS) if (key[i++] !== m.managers[id]) return false;
-  for (const id of PROGRAM_IDS) if (key[i++] !== m.programs[id]) return false;
+  for (let j = 0; j < UPGRADE_IDS.length; j++) if (key[i++] !== u[UPGRADE_IDS[j]]) return false;
+  for (let j = 0; j < STAFF_GROUP_IDS.length; j++) if (key[i++] !== m.staff[STAFF_GROUP_IDS[j]]) return false;
+  for (let j = 0; j < MANAGER_IDS.length; j++) if (key[i++] !== m.managers[MANAGER_IDS[j]]) return false;
+  for (let j = 0; j < PROGRAM_IDS.length; j++) if (key[i++] !== m.programs[PROGRAM_IDS[j]]) return false;
   return key[i] === PLAN_INDEX[m.maintenance.plan];
 }
 
@@ -341,7 +343,7 @@ export function constructionSpeed(state: Pick<GameState, 'upgrades' | 'managemen
 export function maintenanceTarget(state: Pick<GameState, 'upgrades' | 'management'>, liftLoad: number): number {
   const m = state.management;
   const plan = MAINTENANCE.plans[m.maintenance.plan];
-  const bonus = isDefault(m) && state.upgrades.workshop === 0 ? 0 : cachedStatic(state.upgrades, m).channels.reliability;
+  const bonus = isDefault(m) ? 0 : cachedStatic(state.upgrades, m).channels.reliability;
   const wear = MAINTENANCE.wear * Math.min(1, Math.max(0, (liftLoad - MAINTENANCE.wearFrom) / MAINTENANCE.wearRange));
   // Wear only eats into the bonuses: with the standard plan (or better) a
   // resort never drops below the start condition – no penalty for updating.
@@ -350,7 +352,10 @@ export function maintenanceTarget(state: Pick<GameState, 'upgrades' | 'managemen
 }
 
 /** Exact exponential relaxation of the condition (stable for any step size). */
-export function stepCondition(state: GameState, dt: number, liftLoad: number): void {
+export function stepCondition(state: GameState, dt: number, liftLoad: number, mods?: EconomyModifiers): void {
+  // Untouched management at the start condition (economyModifiers gave
+  // NO_MODIFIERS): standard plan, no bonus, floor = start – nothing changes.
+  if (mods === NO_MODIFIERS) return;
   const target = maintenanceTarget(state, liftLoad);
   const c = state.management.maintenance;
   if (c.condition === target) return;

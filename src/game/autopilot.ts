@@ -265,9 +265,12 @@ function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c
   if (!(effective > 0.5) || !(cost > 0)) return null;
   if (cost / effective > s.maxPaybackHours) return null;
   if (strategy === 'satisfaction') {
-    // Better guest experience, but never an investment that makes the resort lose money.
-    if (!(dSat > 0.0005) || after.netPerHour <= 0) return null;
-    return { candidate: c, score: effective / cost, reason: 'satisfaction', value: dSat };
+    // Guest experience weighs heavily; nothing that makes guests less happy
+    // and nothing that makes the resort lose money.
+    if (dSat < -AUTOPILOT.satisfactionTolerance || after.netPerHour <= 0) return null;
+    return dSat > AUTOPILOT.satisfactionTolerance
+      ? { candidate: c, score: effective / cost, reason: 'satisfaction', value: dSat }
+      : { candidate: c, score: effective / cost, reason: 'payback', value: dNet > 0.5 ? cost / dNet : cost / effective };
   }
   if (strategy === 'growth') {
     if (dNet < -0.01 * Math.abs(before.netPerHour)) return null;
@@ -384,7 +387,7 @@ export function targetPriceFactor(state: GameState, strategy: AutopilotStrategyI
         // Most guests while keeping 90 % of the best profit.
         return eco.netPerHour >= 0.9 * bestNet ? eco.visitorsPerHour : -Infinity;
       case 'satisfaction':
-        return eco.netPerHour >= 0.8 * bestNet ? eco.satisfaction : -Infinity;
+        return eco.netPerHour >= AUTOPILOT.satisfactionPriceShare * bestNet ? eco.satisfaction : -Infinity;
       case 'balanced':
         return eco.netPerHour >= 0.95 * bestNet ? eco.netPerHour + 0.3 * eco.grossPerHour * eco.satisfaction : -Infinity;
     }
@@ -407,8 +410,10 @@ export function targetPlan(state: GameState, strategy: AutopilotStrategyId): { p
   const factor = state.pricing.ticketFactor;
   const s = AUTOPILOT.strategies[strategy];
   let best = { plan: current, value: -Infinity, net: 0 };
-  let currentNet = 0;
+  let currentNet = -Infinity;
   for (const plan of MAINTENANCE_PLAN_IDS) {
+    // Saving on maintenance is never a guest-experience strategy.
+    if (strategy === 'satisfaction' && plan === 'basic') continue;
     const m = cloneManagement(state.management);
     m.maintenance.plan = plan;
     const probe = { upgrades: levels, management: m };
@@ -458,12 +463,22 @@ export function runAutopilot(state: GameState, report: ManagementReport | null, 
   const now = state.simTime;
   if (now >= state.management.nextOperationsAt - 1e-6) {
     decideOperations(state, report, offline);
-    state.management.nextOperationsAt = now + AUTOPILOT.operationsHours * 3600;
+    state.management.nextOperationsAt = nextSlot(state.management.nextOperationsAt, AUTOPILOT.operationsHours * 3600, now);
   }
   if (now >= state.management.nextDecisionAt - 1e-6) {
     decideInvestment(state, report, offline);
-    state.management.nextDecisionAt = now + decisionInterval(state);
+    state.management.nextDecisionAt = nextSlot(state.management.nextDecisionAt, decisionInterval(state), now);
   }
+}
+
+/**
+ * Next decision time on the fixed schedule (no drift from rounding of the
+ * simulated time). A schedule that lies in the past – the autopilot was not
+ * active for a while – restarts from now: missed decisions are not made up.
+ */
+function nextSlot(scheduled: number, interval: number, now: number): number {
+  const next = scheduled + interval;
+  return next > now + 1e-6 ? next : now + interval;
 }
 
 /** Department label of a log target (for the UI). */

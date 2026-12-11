@@ -580,7 +580,7 @@ export const MAINTENANCE = {
   max: 1,
   /** Relaxation time constant (s) of the condition. */
   tau: 4 * 3600,
-  /** Each workshop level raises the reachable condition. */
+  /** With a technical lead, each workshop level raises the reachable condition. */
   workshopPerLevel: 0.01,
   /** Crowded lifts wear faster: up to −wear at a lift load of wearFrom + wearRange. */
   wear: 0.05,
@@ -630,9 +630,13 @@ export const AUTOPILOT = {
   strategies: {
     growth: { name: 'Wachstum maximieren', maxPaybackHours: 96, visitorWeight: 40, satisfactionWeight: 0, unlockBonus: 400 },
     profit: { name: 'Nettogewinn maximieren', maxPaybackHours: 36, visitorWeight: 0, satisfactionWeight: 0, unlockBonus: 0 },
-    satisfaction: { name: 'Zufriedenheit maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 1, unlockBonus: 0 },
+    satisfaction: { name: 'Zufriedenheit maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 3, unlockBonus: 0 },
     balanced: { name: 'Ausgewogen', maxPaybackHours: 60, visitorWeight: 10, satisfactionWeight: 0.3, unlockBonus: 200 },
   } satisfies Record<AutopilotStrategyId, { name: string; maxPaybackHours: number; visitorWeight: number; satisfactionWeight: number; unlockBonus: number }>,
+  /** Satisfaction strategy: changes within ± this count as neutral for the guests. */
+  satisfactionTolerance: 0.0005,
+  /** Satisfaction strategy: the price keeps at least this share of the best long-term profit. */
+  satisfactionPriceShare: 0.9,
   /** Candidates per decision checked with the full long-term forecast (after a quick ranking). */
   fullChecks: 4,
   /** Bounded management log. */

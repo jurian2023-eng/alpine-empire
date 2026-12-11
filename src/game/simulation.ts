@@ -58,7 +58,8 @@ export function stepMutable(state: GameState, dt: number, report: ProgressReport
  * and snow so results are stable for any step size.
  */
 function stepEconomy(state: GameState, dt: number, report: ProgressReport): void {
-  const eco = computeEconomy(state, economyModifiers(state));
+  const mods = economyModifiers(state);
+  const eco = computeEconomy(state, mods);
 
   const visitors = (eco.visitorsPerHour * dt) / 3600;
   const gross = (eco.grossPerHour * dt) / 3600;
@@ -78,7 +79,7 @@ function stepEconomy(state: GameState, dt: number, report: ProgressReport): void
   const target = snowTarget(state.simTime + dt / 2, state.upgrades);
   state.snowDepth += (target - state.snowDepth) * snowBlend;
 
-  stepCondition(state, dt, eco.liftLoad);
+  stepCondition(state, dt, eco.liftLoad, mods);
 
   state.simTime += dt;
 
