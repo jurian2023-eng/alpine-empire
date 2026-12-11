@@ -67,13 +67,16 @@ export async function useSettings(target: Page | BrowserContext, settings: Recor
   }, settings);
 }
 
-export const SETTINGS_2D = { quality: 'low', render3d: false, snowEffects: false, batterySaver: false, showFps: false, dayNight: 'cycle' };
+export const SETTINGS_2D = { quality: 'low', render3d: false, snowEffects: false, batterySaver: false, showFps: false, dayNight: 'cycle', seasonLook: 'auto' };
 
 /** Facilities and vehicles live in «Bauen», instant upgrades in «Ausbau» (Phase 04). */
 const CONSTRUCTED = new Set([
   'chairlift', 'blue_piste', 'larch_lift', 'larch_piste', 'express_lift', 'red_piste', 'gondola', 'black_piste',
   'restaurant', 'mountain_hut', 'panorama_restaurant', 'guesthouse', 'hotel', 'rental', 'ski_school', 'souvenir_shop',
   'workshop', 'vehicle_hall', 'parking_garage',
+  // Phase 06: summer offers and safety infrastructure
+  'hiking_trails', 'bike_trails', 'bike_rental', 'viewing_platform', 'summer_toboggan',
+  'weather_station', 'water_reservoir', 'snowmaking_hp', 'wind_protection', 'avalanche_protection', 'rescue_station',
 ]);
 const VEHICLES = new Set(['groomer_compact', 'groomer_winch', 'snowmobile', 'service_vehicle']);
 
@@ -98,5 +101,5 @@ export async function expectLevel(page: Page, id: string, level: number): Promis
   await expect(page.getByTestId(`level-${id}`)).toHaveText(String(level));
 }
 
-/** Save version written by this build (Phase 05: staff, managers, autopilot). */
-export const CURRENT_SAVE_VERSION = 5;
+/** Save version written by this build (Phase 06: calendar, weather, snow zones, events). */
+export const CURRENT_SAVE_VERSION = 6;

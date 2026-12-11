@@ -590,7 +590,7 @@ export const MAINTENANCE = {
   capacityPerCondition: 0.5,
 } as const;
 
-export const AUTOPILOT_STRATEGY_IDS = ['growth', 'profit', 'satisfaction', 'balanced'] as const;
+export const AUTOPILOT_STRATEGY_IDS = ['growth', 'profit', 'satisfaction', 'balanced', 'full_build'] as const;
 export type AutopilotStrategyId = (typeof AUTOPILOT_STRATEGY_IDS)[number];
 
 export const AUTOPILOT_PERMISSION_IDS = [
@@ -603,6 +603,10 @@ export const AUTOPILOT_PERMISSION_IDS = [
   'buildings',
   'lifts',
   'pistes',
+  // Phase 06 – new spending permissions, switched off by default (also for existing saves)
+  'summer_offers',
+  'safety',
+  'events',
 ] as const;
 export type AutopilotPermissionId = (typeof AUTOPILOT_PERMISSION_IDS)[number];
 
@@ -632,7 +636,25 @@ export const AUTOPILOT = {
     profit: { name: 'Nettogewinn maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 0, unlockBonus: 0 },
     satisfaction: { name: 'Zufriedenheit maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 1.5, unlockBonus: 0 },
     balanced: { name: 'Ausgewogen', maxPaybackHours: 60, visitorWeight: 10, satisfactionWeight: 0.3, unlockBonus: 200 },
+    // Phase 06: builds every level the permissions allow, cheapest first; payback does not decide,
+    // but the resort has to stay profitable over the year after each step.
+    full_build: { name: 'Vollständiger Gebietsausbau', maxPaybackHours: 60, visitorWeight: 10, satisfactionWeight: 0.3, unlockBonus: 0 },
   } satisfies Record<AutopilotStrategyId, { name: string; maxPaybackHours: number; visitorWeight: number; satisfactionWeight: number; unlockBonus: number }>,
+  /** Full build: value per hour a missing level counts (dominates the ranking, so levels come first). */
+  fullBuildLevelValue: 1_000_000,
+  /**
+   * Events (permission «Veranstaltungen», marketing lead): planned when the
+   * expected extra income covers `eventPayback` times the cost.
+   */
+  eventPayback: 1.2,
+  /**
+   * Finance manager: before a quiet season (little demand in the next
+   * `quietDays` game days) the reserve is raised by `quietReserve`. Quiet =
+   * mean ski + summer interest below `quietInterest` (late spring, Oct–Nov).
+   */
+  quietDays: 20,
+  quietInterest: 0.85,
+  quietReserve: 1.5,
   /** Satisfaction strategy: changes within ± this count as neutral for the guests. */
   satisfactionTolerance: 0.0005,
   /**
@@ -689,4 +711,15 @@ export const UPGRADE_DEPARTMENT: Record<UpgradeId, DepartmentId> = {
   marketing: 'marketing',
   ticket_office: 'finance',
   parking: 'finance',
+  hiking_trails: 'marketing',
+  bike_trails: 'marketing',
+  bike_rental: 'marketing',
+  viewing_platform: 'marketing',
+  summer_toboggan: 'marketing',
+  weather_station: 'pistes',
+  water_reservoir: 'pistes',
+  snowmaking_hp: 'pistes',
+  wind_protection: 'lifts',
+  avalanche_protection: 'pistes',
+  rescue_station: 'pistes',
 };

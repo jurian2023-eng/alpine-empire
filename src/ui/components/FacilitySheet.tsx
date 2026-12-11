@@ -44,6 +44,16 @@ const ICONS: Record<FacilityId, string> = {
   workshop: 'workshop',
   vehicle_hall: 'garage',
   parking_garage: 'parking',
+  hiking_trails: 'trail',
+  bike_trails: 'bike',
+  bike_rental: 'bike',
+  viewing_platform: 'viewpoint',
+  summer_toboggan: 'toboggan',
+  weather_station: 'weather',
+  water_reservoir: 'reservoir',
+  wind_protection: 'wind',
+  avalanche_protection: 'avalanche',
+  rescue_station: 'rescue',
 };
 
 const LIFT_OF: Partial<Record<FacilityId, LiftId>> = { larch_lift: 'larch', express_lift: 'express', gondola: 'gondola' };

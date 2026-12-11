@@ -18,6 +18,12 @@ import { SAVE_VERSION } from '../state';
  *      Alpine Autopilot. normalizeState() initialises them: no additional
  *      staff, no managers, standard maintenance, autopilot off – no extra
  *      costs for an existing resort, no automatic investments.
+ *  6 – Phase 06 (0.6.0-alpha): calendar, weather, snow zones, events, summer
+ *      offers and safety facilities (start unbuilt). normalizeState() creates
+ *      the world: the calendar starts on 1 December at the resort's current
+ *      simTime (it continues in winter), the weather seed comes from the
+ *      creation time, the snow depth is spread over the three zones. New
+ *      autopilot permissions start switched off.
  */
 type RawState = Record<string, unknown>;
 
@@ -57,6 +63,11 @@ export const MIGRATIONS: Record<number, (raw: RawState) => RawState> = {
     ...raw,
     management: null, // normalizeState() creates the default management
     version: 5,
+  }),
+  5: (raw) => ({
+    ...raw,
+    world: null, // normalizeState() creates the world (see normalizeWorld)
+    version: 6,
   }),
 };
 

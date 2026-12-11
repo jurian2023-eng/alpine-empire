@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonize } from './season';
 import type { HeightField } from './heightfield';
 import { pisteCurve, type PisteLayout } from './layout';
 import { mat, PALETTE } from './materials';
@@ -93,6 +94,7 @@ export class Piste {
       polygonOffsetUnits: -4,
     });
     this.material.userData.owned = true;
+    seasonize(this.material, 'ground');
     const mesh = new THREE.Mesh(this.buildRibbon(pts), this.material);
     mesh.receiveShadow = true;
     this.group.add(mesh);

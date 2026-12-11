@@ -5,6 +5,9 @@ import { BALANCE } from '../../game/config/balance';
 import { MILESTONES } from '../../game/config/milestones';
 import { UPGRADES } from '../../game/config/upgrades';
 import { MANAGERS, PROGRAMS, type ManagerId, type ProgramId } from '../../game/config/staff';
+import { EVENTS, MONTHS, SEASON_NAMES, WEATHER_KINDS, type WeatherId } from '../../game/config/world';
+import type { WorldReport } from '../../game/types';
+import { calendarOfDay } from '../../game/world';
 import { formatCHF, formatDuration, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
 import { describeLogEntry } from '../../game/managementText';
 import { Emblem, Icon } from './Icon';
@@ -174,6 +177,7 @@ export function OfflineReportDialog() {
             {r.end.extraStaff !== r.start.extraStaff ? <Change label="Zusatzpersonal" from={r.start.extraStaff} to={r.end.extraStaff} format={(v) => formatNumber(v)} /> : null}
           </dl>
         ) : null}
+        {r.world ? <WorldSection world={r.world} /> : null}
         {mg.actionCount > 0 ? (
           <section className="report__list" data-testid="offline-decisions">
             <h3>Entscheidungen des Geschäftsführers ({formatNumber(mg.actionCount)})</h3>
@@ -329,5 +333,53 @@ function Change({ label, from, to, format }: { label: string; from: number; to: 
       <dt>{label}</dt>
       <dd className={same ? '' : to > from ? 'is-good' : 'is-bad'}>{same ? format(to) : `${format(from)} → ${format(to)}`}</dd>
     </div>
+  );
+}
+
+/** Phase 06: weather, seasons, closures and events of the absence. */
+function WorldSection({ world }: { world: WorldReport }) {
+  const kinds = (Object.entries(world.weather) as [WeatherId, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  if (kinds.length === 0 && world.events.length === 0) return null;
+  const day = (d: number) => {
+    const c = calendarOfDay(d);
+    return `${c.dayOfMonth}. ${MONTHS[c.month]}`;
+  };
+  return (
+    <section className="report__list" data-testid="offline-world">
+      <h3>
+        Wetter &amp; Saison · {world.toDay > world.fromDay ? `${day(world.fromDay)} – ${day(world.toDay)}` : day(world.fromDay)}
+      </h3>
+      <ul>
+        <li>
+          <Icon name="weather" size={14} />
+          <span>{kinds.slice(0, 4).map(([k, n]) => `${WEATHER_KINDS[k].name} ${formatNumber(n)} ${n === 1 ? 'Tag' : 'Tage'}`).join(' · ')}</span>
+        </li>
+        {world.seasons.map((s) => (
+          <li key={s}>
+            <Icon name="calendar" size={14} />
+            <span>{SEASON_NAMES[s]} hat begonnen</span>
+          </li>
+        ))}
+        <li>
+          <Icon name="snow" size={14} />
+          <span>
+            Schneehöhe {formatNumber(world.snowMin)}–{formatNumber(world.snowMax)} cm
+            {world.closureDays > 0 ? <span className="is-muted"> · {formatNumber(world.closureDays)} {world.closureDays === 1 ? 'Tag' : 'Tage'} mit Sicherheitssperren</span> : null}
+          </span>
+        </li>
+        {world.events.map((e, i) => (
+          <li key={`${e.id}-${i}`}>
+            <Icon name="event" size={14} />
+            <span>
+              {EVENTS[e.id].name} durchgeführt
+              <span className="is-muted">
+                {' '}
+                · {formatCHF(e.revenue)} Einnahmen · Ruf +{formatNumber(e.reputation)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

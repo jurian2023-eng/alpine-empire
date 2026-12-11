@@ -2872,3 +2872,278 @@ h3 {
 .mgmt-actions .btn__sub {
   font-size: 11.5px;
 }
+
+/* ------------------------------------------------------------ weather & season (Phase 06) */
+.world-controls {
+  flex-wrap: wrap-reverse;
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px);
+}
+.weather-chip.is-open {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.weather-wrap {
+  position: relative;
+}
+.wx {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: min(380px, calc(100vw - var(--safe-left) - var(--safe-right) - 24px));
+  /* stays below the HUD on phones (chips + nav below, key figures above) */
+  max-height: max(220px, min(64vh, 560px, calc(100vh - var(--safe-top) - var(--safe-bottom) - 340px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
+  color: var(--c-snow);
+  font: 400 13px/1.35 var(--font);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.wx__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wx__icon {
+  color: var(--c-gold);
+  flex: none;
+}
+.wx__title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.wx__title strong {
+  font-size: 15px;
+}
+.wx__title span {
+  color: var(--c-muted);
+}
+.wx__close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--c-snow);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.wx__facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.wx__fact {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(159, 214, 245, 0.06);
+}
+.wx__fact:nth-child(5) {
+  grid-column: span 2;
+}
+.wx__fact span {
+  color: var(--c-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.wx__fact strong {
+  font-variant-numeric: tabular-nums;
+}
+.wx__block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.wx__block h4 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-ice);
+}
+.wx__hint {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-dim);
+  font-weight: 500;
+}
+.wx__note {
+  margin: 8px 0 0;
+  color: var(--c-muted);
+  font-size: 12px;
+}
+.wx__zone {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px 74px;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.wx__zone-cm {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wx__bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(159, 214, 245, 0.12);
+  overflow: hidden;
+}
+.wx__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--c-ice);
+}
+.wx__zone-state {
+  font-size: 12px;
+}
+.is-good {
+  color: var(--c-good);
+}
+.is-warn {
+  color: var(--c-warn);
+}
+.is-bad {
+  color: var(--c-bad);
+}
+.is-off {
+  color: var(--c-dim);
+}
+.wx__forecast {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+.wx__day {
+  flex: 0 0 64px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  background: rgba(159, 214, 245, 0.06);
+  scroll-snap-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.wx__day svg {
+  color: var(--c-ice);
+}
+.wx__day-date {
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.wx__day-temp {
+  font-weight: 650;
+}
+.wx__day-extra {
+  font-size: 11px;
+  color: var(--c-dim);
+  min-height: 14px;
+}
+.wx__year {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+.wx__month {
+  padding: 6px 0;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--c-snow);
+}
+.wx__month--winter {
+  background: rgba(159, 214, 245, 0.28);
+}
+.wx__month--spring {
+  background: rgba(134, 220, 174, 0.2);
+}
+.wx__month--summer {
+  background: rgba(134, 220, 174, 0.38);
+}
+.wx__month--autumn {
+  background: rgba(214, 174, 91, 0.32);
+}
+.wx__marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--c-gold-hi);
+  box-shadow: 0 0 0 1px rgba(11, 26, 46, 0.8);
+}
+.wx__planned {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.wx__planned li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-gold-hi);
+}
+.wx__planned li span {
+  flex: 1;
+  color: var(--c-snow);
+}
+.wx__events {
+  display: grid;
+  gap: 6px;
+}
+.wx__event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wx__event > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wx__event > div span {
+  color: var(--c-dim);
+  font-size: 12px;
+}
+.wx__event .btn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 12px;
+  max-width: 46%;
+  white-space: normal;
+  line-height: 1.2;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .wx {
+    left: auto;
+    right: 0;
+  }
+}

@@ -167,4 +167,14 @@ export const BALANCE = {
   simStep: 1,
   /** Upper bound of simulation steps for one offline calculation. */
   maxOfflineSteps: 20_000,
+  /**
+   * Phase 06 – longer steps while nothing changes (event-based): when the
+   * reputation is at its target and the income changed by less than
+   * `quietChange` per step, `advance` steps up to `quietStep` seconds.
+   * Day changes, completions, trainings and autopilot decisions still
+   * split the step exactly.
+   */
+  quietStep: 60,
+  quietChange: 0.002,
+  quietReputation: 0.05,
 } as const;

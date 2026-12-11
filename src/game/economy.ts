@@ -1,7 +1,19 @@
 import { BALANCE } from './config/balance';
 import { SEGMENT_IDS, SEGMENTS } from './config/guests';
-import { AREA_ATTRACTION_PER_PISTE_LEVEL, BASE_GROOMING_NEED, BUILDINGS, FLEET, levelScale, LIFTS, MEAL_SPILL, PISTES, TECHNICAL } from './config/resort';
+import { AREA_ATTRACTION_PER_PISTE_LEVEL, BASE_GROOMING_NEED, BUILDINGS, FLEET, levelScale, LIFTS, MEAL_SPILL, PISTES, TECHNICAL, type BuildingDefinition } from './config/resort';
 import { UPGRADES } from './config/upgrades';
+import { PISTE_ZONE, STANDBY_COST_SHARE, SNOW, SUMMER, SUMMER_PROFILES } from './config/world';
+import {
+  buildConditions,
+  effectiveSnow,
+  machineShare,
+  NEUTRAL_CONDITIONS,
+  referenceSnow,
+  seasonReferences,
+  summerLift,
+  zoneOpen,
+  type Conditions,
+} from './world';
 import {
   UPGRADE_IDS,
   type BuildingEconomy,
@@ -46,6 +58,9 @@ export const NO_MODIFIERS: EconomyModifiers = Object.freeze({
   services: 1,
   pisteCapacity: 1,
   payroll: 0,
+  snowmakingEffect: 1,
+  windSensitivity: 1,
+  seasonDemand: 1,
 });
 
 /** Natural (weather-driven) snow depth in cm, deterministic in simulated time. */
@@ -287,6 +302,18 @@ const BUILDING_IDS: UpgradeId[] = [
   'workshop',
   'vehicle_hall',
   'parking_garage',
+  // Phase 06
+  'bike_rental',
+  'viewing_platform',
+  'summer_toboggan',
+  'hiking_trails',
+  'bike_trails',
+  'weather_station',
+  'water_reservoir',
+  'snowmaking_hp',
+  'wind_protection',
+  'avalanche_protection',
+  'rescue_station',
 ];
 const VEHICLE_IDS: UpgradeId[] = ['groomer_compact', 'groomer_winch', 'snowmobile', 'service_vehicle'];
 
@@ -318,9 +345,28 @@ function buildingUsage(
   mountainShare: number,
   summitShare: number,
   mods: EconomyModifiers,
+  summerShare: number[] | null = null,
+  indoor = 0,
 ): BuildingEconomy[] {
-  const demandOf = (useOf: Record<(typeof SEGMENT_IDS)[number], number>) =>
-    visitorsBy.reduce((s, v, k) => s + v * useOf[SEGMENT_IDS[k]], 0);
+  // Phase 06: winter-only buildings serve the skiers, summer offers the summer
+  // guests, year-round buildings everybody (with their summer use).
+  const demandOf = (useOf: Record<(typeof SEGMENT_IDS)[number], number>, def?: BuildingDefinition) => {
+    if (!summerShare) {
+      if (def?.season === 'summer') return 0;
+      return visitorsBy.reduce((s, v, k) => s + v * useOf[SEGMENT_IDS[k]], 0);
+    }
+    const season = def?.season ?? 'all';
+    const summerUse = def?.summerUse ?? useOf;
+    let sum = 0;
+    for (let k = 0; k < visitorsBy.length; k++) {
+      const id = SEGMENT_IDS[k];
+      const sh = summerShare[k];
+      const winter = season === 'summer' ? 0 : useOf[id] * (1 - sh);
+      const summer = season === 'winter' ? 0 : summerUse[id] * sh;
+      sum += visitorsBy[k] * (winter + summer);
+    }
+    return sum;
+  };
   const capOf = (id: BuildingEconomy['id']) => {
     const def = BUILDING_BY_ID.get(id)!;
     const level = u[def.upgrade];
@@ -339,7 +385,7 @@ function buildingUsage(
   };
 
   // gastronomy (all restaurants share the same meal demand)
-  const meals = demandOf(BUILDINGS[0].use);
+  const meals = demandOf(BUILDINGS[0].use, BUILDINGS[0]) * (indoor > 0 ? 1 + indoor : 1);
   const summit = meals * summitShare;
   const mountain = meals * Math.max(0, mountainShare - summitShare);
   const valley = meals * Math.max(0, 1 - mountainShare);
@@ -348,14 +394,18 @@ function buildingUsage(
   push('restaurant', valley + mountainLeft * MEAL_SPILL.mountainToValley);
 
   // lodging: hotel first, then the guesthouse
-  const overnight = demandOf(BUILDING_BY_ID.get('hotel')!.use);
+  const overnight = demandOf(BUILDING_BY_ID.get('hotel')!.use, BUILDING_BY_ID.get('hotel')) * (indoor > 0 ? 1 + indoor * 0.5 : 1);
   const hotelLeft = push('hotel', overnight);
   const guesthouseDemand = u.hotel > 0 ? hotelLeft : overnight;
   push('guesthouse', guesthouseDemand);
 
   // services
-  for (const id of ['rental', 'ski_school', 'souvenir_shop'] as const) {
-    push(id, demandOf(BUILDING_BY_ID.get(id)!.use));
+  for (const id of ['rental', 'ski_school', 'souvenir_shop', 'bike_rental', 'viewing_platform', 'summer_toboggan'] as const) {
+    const def = BUILDING_BY_ID.get(id)!;
+    if (u[def.upgrade] <= 0) continue;
+    // The viewing platform stands on the summit: only guests who get up there.
+    const reach = def.zone === 'summit' ? summitShare : 1;
+    push(id, demandOf(def.use, def) * reach);
   }
   return result;
 }
@@ -381,7 +431,34 @@ function fixedCosts(u: UpgradeLevels): LevelStatics['fixed'] {
       tech,
     buildings: upkeepOf(u, BUILDING_IDS),
     vehicles: upkeepOf(u, VEHICLE_IDS),
+    // Phase 06: parts that stand still out of their season (standby costs).
+    skiEnergy: (c.liftEnergyBase + UPGRADES.lift_capacity.upkeepPerLevel * u.lift_capacity) * tech,
+    skiMaintenance: (UPGRADES.blue_piste.upkeepPerLevel * u.blue_piste + upkeepOf(u, NEW_PISTE_IDS)) * tech,
+    skiBuildings: upkeepOf(u, SKI_BUILDING_IDS),
+    summerBuildings: upkeepOf(u, SUMMER_COST_IDS),
   };
+}
+
+const SKI_BUILDING_IDS: UpgradeId[] = ['rental', 'ski_school'];
+const SUMMER_COST_IDS: UpgradeId[] = ['bike_rental', 'summer_toboggan', 'hiking_trails', 'bike_trails'];
+const SUMMER_OFFER_IDS: UpgradeId[] = ['hiking_trails', 'bike_trails', 'bike_rental', 'viewing_platform', 'summer_toboggan'];
+
+/** Attraction of the summer offer for a guest group (lifts, offers, year-round buildings). */
+function summerAttraction(u: UpgradeLevels, segment: (typeof SEGMENT_IDS)[number]): number {
+  const prof = SUMMER_PROFILES[segment];
+  let a = prof.base;
+  if (u.chairlift > 0) a += prof.lifts.chairlift ?? 0;
+  // Only lifts that run count: a new lift without its piste stands still (see liftCapacities).
+  for (const def of LIFTS) if (def.upgrade && u[def.upgrade] > 0 && def.serves.some((p) => pisteOpen(u, p))) a += prof.lifts[def.id] ?? 0;
+  for (const id of SUMMER_OFFER_IDS) a += (prof.offers[id] ?? 0) * levelScale(u[id]);
+  for (const def of BUILDINGS) if (def.season !== 'winter' && !SUMMER_OFFER_IDS.includes(def.upgrade)) a += (def.attraction[segment] ?? 0) * levelScale(u[def.upgrade]);
+  return a;
+}
+
+function pisteZones(u: UpgradeLevels): [number, number, number] {
+  const zones: [number, number, number] = [0, 0, 0];
+  for (const x of pisteList(u)) if (x.served) zones[PISTE_ZONE[x.id]] += x.capacity;
+  return zones;
 }
 
 /** Everything in the economy that depends only on the built levels. */
@@ -400,7 +477,23 @@ interface LevelStatics {
   pisteList: PisteEconomy[];
   refPrice: number;
   /** Fixed cost parts per hour (before modifiers), same formulas as before. */
-  fixed: { staff: number; energy: number; maintenance: number; buildings: number; vehicles: number };
+  fixed: {
+    staff: number;
+    energy: number;
+    maintenance: number;
+    buildings: number;
+    vehicles: number;
+    skiEnergy: number;
+    skiMaintenance: number;
+    skiBuildings: number;
+    summerBuildings: number;
+  };
+  /** Phase 06: comfortable piste capacity per snow zone (served pistes). */
+  pisteZoneBase: [number, number, number];
+  /** Summer attraction per guest group. */
+  summerAttr: number[];
+  /** Trails: variety for summer satisfaction. */
+  trailLevels: number;
 }
 
 /**
@@ -441,6 +534,9 @@ function levelStatics(u: UpgradeLevels): LevelStatics {
     pisteList: pisteList(u),
     refPrice: referencePrice(u),
     fixed: fixedCosts(u),
+    pisteZoneBase: pisteZones(u),
+    summerAttr: SEGMENT_IDS.map((id) => summerAttraction(u, id)),
+    trailLevels: u.hiking_trails + u.bike_trails,
   };
   const key = new Float64Array(UPGRADE_IDS.length);
   for (let i = 0; i < UPGRADE_IDS.length; i++) key[i] = u[UPGRADE_IDS[i]];
@@ -451,6 +547,8 @@ function levelStatics(u: UpgradeLevels): LevelStatics {
 
 export type EconomyInput = Pick<GameState, 'upgrades' | 'reputation' | 'snowDepth' | 'simTime'> & {
   pricing?: GameState['pricing'];
+  /** Phase 06: snow per zone (valley, mountain, summit). Without it all pistes are open. */
+  world?: { snow: readonly number[] };
 };
 
 /**
@@ -463,14 +561,56 @@ export type EconomyInput = Pick<GameState, 'upgrades' | 'reputation' | 'snowDept
  *          → car guests need a parking spot (bus/train guests do not)
  *          → the lifts transport at most their capacity
  *          → transported guests pay (ticket, kiosk, parking) and form opinions.
+ *
+ * Phase 06: `cond` are the conditions of the game day (season, weather,
+ * events, see world.ts). Every group either skis or does summer activities
+ * (in spring and autumn partly both) – the same market, never counted twice.
+ * With NEUTRAL_CONDITIONS and without `world` the result is exactly that of
+ * 0.5.0 (constant winter).
  */
-export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS, cond: Conditions = NEUTRAL_CONDITIONS): Economy {
   const u = state.upgrades;
   const sat = BALANCE.satisfaction;
   const factor = clampPriceFactor(state.pricing?.ticketFactor ?? BALANCE.pricing.defaultFactor);
+  const neutral = cond === NEUTRAL_CONDITIONS;
 
   const st = levelStatics(u);
   const lifts = st.lifts.map((l) => ({ ...l }));
+
+  // Pistes open by snow and danger level (Phase 06): share of the piste capacity.
+  let pisteAvail = 1;
+  // Share that has snow but is closed for safety (the status line names the cause).
+  let pisteSafetyClosed = 0;
+  if (state.world) {
+    const zs = state.world.snow;
+    const zb = st.pisteZoneBase;
+    const total = zb[0] + zb[1] + zb[2];
+    if (total > 0) {
+      pisteAvail =
+        (zb[0] * zoneOpen(zs[0]) * cond.hazardOpen[0] + zb[1] * zoneOpen(zs[1]) * cond.hazardOpen[1] + zb[2] * zoneOpen(zs[2]) * cond.hazardOpen[2]) / total;
+      const bySnow = (zb[0] * zoneOpen(zs[0]) + zb[1] * zoneOpen(zs[1]) + zb[2] * zoneOpen(zs[2])) / total;
+      pisteSafetyClosed = Math.max(0, bySnow - pisteAvail);
+    }
+  }
+  const skiRun = cond.skiOperation > 0 && pisteAvail > 0.05 ? 1 : 0;
+  let liftAvailability = 1;
+  if (!neutral) {
+    // Wind and storm; the T-bar only runs for skiers. Mountain lifts also carry summer guests.
+    for (const l of lifts) {
+      const run = l.id === 'tbar' ? skiRun : skiRun > 0 || (cond.summer > 0 && summerLift(l.id)) ? 1 : 0;
+      l.capacity *= cond.lift[l.id] * run;
+    }
+    let nominal = 0;
+    let running = 0;
+    for (let i = 0; i < lifts.length; i++) {
+      nominal += st.lifts[i].capacity;
+      running += lifts[i].capacity;
+    }
+    liftAvailability = nominal > 0 ? running / nominal : 1;
+    if (cond.summerValley > 0) {
+      lifts.push({ id: 'trails', label: 'Wege & Rodelbahn (Sommer)', capacity: cond.summerValley, builtCapacity: cond.summerValley, connected: true, usage: 0 });
+    }
+  }
   const lift = lifts.reduce((sum, l) => sum + l.capacity, 0) * mods.liftCapacity;
   const parking = st.parking;
   const grooming = { ...st.grooming };
@@ -482,15 +622,20 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     const groomed = 1 + BALANCE.piste.groomingBonusPerLevel * u.piste_grooming * grooming.coverage;
     pistesCap = st.pisteBase * groomed * st.patrol * mods.pisteCapacity;
   }
+  if (pisteAvail !== 1) pistesCap *= pisteAvail;
   const fleet = { ...st.fleet };
 
   const baseQuality = snowQuality(state.snowDepth);
-  const quality = mods.snowQuality !== 0 ? Math.min(1, baseQuality + mods.snowQuality) : baseQuality;
+  const quality =
+    mods.snowQuality !== 0 || cond.snowBonus !== 0 ? Math.min(1, baseQuality + mods.snowQuality + cond.snowBonus) : baseQuality;
   const reputationFactor =
     BALANCE.reputationDemandBase + (clamp(state.reputation, 0, 100) / 100) * BALANCE.reputationDemandScale;
   const chair = u.chairlift > 0 ? 1 : 0;
+  const skiFactor = neutral ? 1 : cond.ski * pisteAvail * skiRun;
+  const event = 1 + cond.eventDemand;
 
-  // 1) potential demand per group (no waiting yet)
+  // 1) potential demand per group (no waiting yet): skiers + summer guests
+  const summerShare: number[] = new Array(SEGMENT_IDS.length).fill(0);
   const potential = SEGMENT_IDS.map((id, k) => {
     const seg = SEGMENTS[id];
     const attraction =
@@ -498,19 +643,45 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     const marketing = 1 + UPGRADES.marketing.effectPerLevel * u.marketing * seg.marketingReach;
     const snow = 1 - seg.snowSensitivity * (1 - quality);
     const price = priceDemandEffect(factor, seg.elasticity);
-    return {
-      id,
-      attraction,
-      price,
-      demand: BALANCE.baseDemand * seg.share * reputationFactor * marketing * snow * attraction * price * mods.demand,
-    };
+    let demand = BALANCE.baseDemand * seg.share * reputationFactor * marketing * snow * attraction * price * mods.demand;
+    if (!neutral) {
+      demand *= skiFactor * event;
+      if (cond.summer > 0) {
+        const prof = SUMMER_PROFILES[id];
+        const summer =
+          BALANCE.baseDemand *
+          seg.share *
+          prof.market *
+          SUMMER.marketScale *
+          reputationFactor *
+          marketing *
+          st.summerAttr[k] *
+          priceDemandEffect(factor, prof.elasticity) *
+          mods.demand *
+          cond.summer *
+          event;
+        const total = demand + summer;
+        summerShare[k] = total > 0 ? summer / total : 0;
+        demand = total;
+      }
+    }
+    return { id, attraction, price, demand };
   });
   const potentialDemand = potential.reduce((s, p) => s + p.demand, 0);
+  // Phase 06: a skier does laps all day, a summer guest rides up (and down)
+  // once or twice – summer guests use only part of a skier's lift rides, so
+  // the same lifts carry more of them. The shown capacity stays unchanged.
+  let rides = lift;
+  if (cond.summer > 0 && potentialDemand > 0) {
+    let summerDemand = 0;
+    for (let k = 0; k < potential.length; k++) summerDemand += potential[k].demand * summerShare[k];
+    rides = lift / (1 - (summerDemand / potentialDemand) * (1 - SUMMER.liftRides));
+  }
 
   // 2) waiting time ⇄ demand (damped fixed point, deterministic)
   // Same arithmetic as a map/reduce per iteration, but on two reused arrays.
   const nSeg = potential.length;
-  let wait = waitMinutes(potentialDemand / Math.max(1, lift));
+  let wait = waitMinutes(potentialDemand / Math.max(1, rides));
   const demands: number[] = potential.map((p) => p.demand);
   const arrivalsBy: number[] = demands.slice();
   let parkingFactor = 1;
@@ -527,7 +698,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
       arrivalsBy[k] = demands[k] * (1 - car + car * parkingFactor);
       arrivals += arrivalsBy[k];
     }
-    const next = waitMinutes(arrivals / Math.max(1, lift));
+    const next = waitMinutes(arrivals / Math.max(1, rides));
     if (Math.abs(next - wait) < 1e-4) {
       wait = next;
       break;
@@ -537,20 +708,23 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
 
   const demand = demands.reduce((s, d) => s + d, 0);
   const arrivals = arrivalsBy.reduce((s, a) => s + a, 0);
-  const liftFactor = arrivals > lift ? lift / arrivals : 1;
+  const liftFactor = arrivals > rides ? rides / arrivals : 1;
   const visitorsBy = arrivalsBy.map((a) => a * liftFactor);
   const visitorsPerHour = visitorsBy.reduce((s, v) => s + v, 0);
   const lostAtParking = demand - arrivals;
   const lostAtLift = arrivals - visitorsPerHour;
   // Guests who stayed home because of the expected queues – a lift problem too.
   const lostToWaiting = Math.max(0, potentialDemand - demand);
+  let summerVisitors = 0;
+  if (cond.summer > 0) for (let k = 0; k < nSeg; k++) summerVisitors += visitorsBy[k] * summerShare[k];
+  const skiVisitors = visitorsPerHour - summerVisitors;
 
   const carShare = demand > 0 ? demands.reduce((s, d, k) => s + d * SEGMENTS[SEGMENT_IDS[k]].carShare, 0) / demand : 0.7;
   const carGuestsPerHour = visitorsBy.reduce((s, v, k) => s + v * SEGMENTS[SEGMENT_IDS[k]].carShare, 0);
   // Guests by bus/train never need a parking spot: the parking lot limits
   // only the car guests of today's mix.
   const nonCarDemand = demands.reduce((s, d, k) => s + d * (1 - SEGMENTS[SEGMENT_IDS[k]].carShare), 0);
-  const capacity = Math.min(lift, parking + nonCarDemand);
+  const capacity = Math.min(rides, parking + nonCarDemand);
 
   // The bottleneck is the stage that turns away the most guests. Small losses
   // (< 2 % of the potential) do not count: then demand is the limit.
@@ -561,7 +735,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
 
   // 3) satisfaction per group
   const p = BALANCE.piste;
-  const pisteLoad = pistesCap > 0 ? visitorsPerHour / pistesCap : 0;
+  const pisteLoad = pistesCap > 0 ? skiVisitors / pistesCap : 0;
   const crowding = Math.min(p.crowdingMax, Math.max(0, pisteLoad - 1) * p.crowdingSlope);
   const pr = BALANCE.pricing;
   const w = BALANCE.wait;
@@ -576,11 +750,22 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   // valley T-bar, the others ride the mountain lifts; whatever one side
   // cannot carry moves to the other. Within a side guests spread by capacity.
   // So a bigger T-bar never pulls guests off the mountain while the mountain
-  // lifts have room. Mountain riders eat on the mountain.
-  const tbarLift = lifts.find((l) => l.id === 'tbar');
-  const tbarCap = tbarLift?.capacity ?? 0;
-  const mountainCap = lifts.reduce((s, l) => s + (l.id === 'tbar' ? 0 : l.capacity), 0);
-  const valleyWant = mountainCap > 0 ? visitorsBy.reduce((s, v, k) => s + v * SEGMENTS[SEGMENT_IDS[k]].valleyShare, 0) : visitorsPerHour;
+  // lifts have room. Mountain riders eat on the mountain. In summer the
+  // trails and the toboggan run take the place of the T-bar in the valley.
+  let tbarCap = 0;
+  let mountainCap = 0;
+  for (const l of lifts) {
+    if (l.id === 'tbar' || l.id === 'trails') tbarCap += l.capacity;
+    else mountainCap += l.capacity;
+  }
+  const valleyWant =
+    mountainCap > 0
+      ? visitorsBy.reduce((s, v, k) => {
+          const id = SEGMENT_IDS[k];
+          const ski = SEGMENTS[id].valleyShare;
+          return s + v * (summerShare[k] > 0 ? ski + (SUMMER_PROFILES[id].valleyShare - ski) * summerShare[k] : ski);
+        }, 0)
+      : visitorsPerHour;
   let valleyUse = Math.min(tbarCap, valleyWant);
   let mountainUse = Math.min(mountainCap, visitorsPerHour - valleyUse);
   valleyUse = Math.min(tbarCap, visitorsPerHour - mountainUse);
@@ -588,8 +773,9 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   let mountainShare = 0;
   let summitShare = 0;
   for (const l of lifts) {
-    const side = l.id === 'tbar' ? valleyUse : mountainUse;
-    const sideCap = l.id === 'tbar' ? tbarCap : mountainCap;
+    const valleySide = l.id === 'tbar' || l.id === 'trails';
+    const side = valleySide ? valleyUse : mountainUse;
+    const sideCap = valleySide ? tbarCap : mountainCap;
     l.usage = sideCap > 0 ? side * (l.capacity / sideCap) : 0;
     const share = visitorsPerHour > 0 ? l.usage / visitorsPerHour : 0;
     const def = LIFT_BY_ID.get(l.id);
@@ -598,13 +784,14 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   }
 
   // Buildings: guests use them once per visit, limited by capacity.
-  const buildings = buildingUsage(u, visitorsBy, mountainShare, summitShare, mods);
+  const buildings = buildingUsage(u, visitorsBy, mountainShare, summitShare, mods, cond.summer > 0 ? summerShare : null, cond.indoor);
   // Coverage per building, aligned with BUILDINGS (undefined = not built).
   const coverage: (number | undefined)[] = new Array(BUILDINGS.length).fill(undefined);
   for (const b of buildings) coverage[BUILDING_INDEX.get(b.id)!] = b.demand > 0 ? b.served / b.demand : 0;
   const comfortNew = st.comfortNew;
   const varietyNew = st.varietyNew;
   const patrol = Math.min(0.04, FLEET.snowmobileSatisfaction * u.snowmobile);
+  const weatherMood = cond.satisfaction + cond.eventSatisfaction;
 
   const segments: SegmentEconomy[] = SEGMENT_IDS.map((id, k) => {
     const seg = SEGMENTS[id];
@@ -615,7 +802,8 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
       const cov = coverage[j];
       if (cov !== undefined) services += BUILDINGS[j].satisfaction * cov * Math.min(1, BUILDINGS[j].use[id] * 4);
     }
-    const satisfaction = softCap(
+    const waitMood = Math.min(w.satisfactionMax, waitBase * seg.waitSensitivity);
+    let satisfaction = softCap(
       sat.base +
         seg.baseSatisfaction +
         seg.groomingWeight * u.piste_grooming * grooming.coverage +
@@ -628,20 +816,39 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
         seg.varietyWeight * BALANCE.bluePiste.satisfactionPerLevel * u.blue_piste +
         seg.comfortWeight * BALANCE.chairlift.satisfaction * chair +
         sat.ticketOfficePerLevel * u.ticket_office -
-        Math.min(w.satisfactionMax, waitBase * seg.waitSensitivity) -
+        waitMood -
         crowding +
         priceMood +
-        mods.satisfaction,
+        mods.satisfaction +
+        weatherMood,
     );
+    const share = summerShare[k];
+    if (share > 0) {
+      // Summer guests judge paths, offers, services, waiting, price and weather (no snow, no pistes).
+      const summer = softCap(
+        sat.base +
+          SUMMER.baseSatisfaction +
+          services +
+          seg.comfortWeight * comfortNew +
+          SUMMER.trailSatisfaction * st.trailLevels +
+          Math.min(0.2, sat.kioskPerLevel * u.kiosk * seg.kioskFactor) -
+          waitMood +
+          priceMood +
+          mods.satisfaction +
+          weatherMood,
+      );
+      satisfaction = satisfaction + (summer - satisfaction) * share;
+    }
     const spend = BALANCE.spendBase + BALANCE.spendScale * satisfaction;
     const kiosk = kioskBase * seg.kioskFactor * spend;
+    const ticket = share > 0 ? price * (1 - share + share * SUMMER.ticketShare * (1 - SUMMER_PROFILES[id].valleyShare)) : price;
     return {
       id,
-      label: seg.label,
+      label: share > 0.5 ? SUMMER_PROFILES[id].label : seg.label,
       demand: demands[k],
       visitors: visitorsBy[k],
       satisfaction,
-      revenuePerGuest: price + kiosk + fee * seg.carShare,
+      revenuePerGuest: ticket + kiosk + fee * seg.carShare,
       priceEffect: potential[k].price,
       waitEffect: waitDeterrence(wait, seg.waitSensitivity),
       attraction: potential[k].attraction,
@@ -653,7 +860,15 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const weightSum = segments.reduce((s, x) => s + weightOf(x), 0);
   const satisfaction = segments.reduce((s, x) => s + x.satisfaction * weightOf(x), 0) / weightSum;
 
-  const ticketRevenue = visitorsPerHour * price;
+  // Summer guests in the valley need no lift ticket; on the mountain they pay the summer ticket.
+  let ticketRevenue = visitorsPerHour * price;
+  if (cond.summer > 0) {
+    ticketRevenue = 0;
+    for (let k = 0; k < nSeg; k++) {
+      const sh = summerShare[k];
+      ticketRevenue += visitorsBy[k] * price * (1 - sh + sh * SUMMER.ticketShare * (1 - SUMMER_PROFILES[SEGMENT_IDS[k]].valleyShare));
+    }
+  }
   const kioskRevenue = segments.reduce((s, x, k) => s + x.visitors * kioskBase * SEGMENTS[SEGMENT_IDS[k]].kioskFactor * (BALANCE.spendBase + BALANCE.spendScale * x.satisfaction), 0);
   const parkingRevenue = carGuestsPerHour * fee;
   const spendFactor = BALANCE.spendBase + BALANCE.spendScale * satisfaction;
@@ -666,13 +881,14 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     buildingGoods += b.revenuePerHour * def.goodsShare;
   }
   const revenue: RevenueItem[] = [
-    { id: 'tickets', label: 'Skipässe', perHour: ticketRevenue },
+    { id: 'tickets', label: cond.summer > 0 && summerVisitors > skiVisitors ? 'Bergbahn-Tickets' : 'Skipässe', perHour: ticketRevenue },
     { id: 'kiosk', label: 'Kiosk', perHour: kioskRevenue },
     { id: 'parking', label: 'Parkgebühren', perHour: parkingRevenue },
     { id: 'gastronomy', label: 'Gastronomie', perHour: byRevenue.gastronomy },
     { id: 'lodging', label: 'Übernachtungen', perHour: byRevenue.lodging },
-    { id: 'services', label: 'Verleih, Schule & Laden', perHour: byRevenue.services },
+    { id: 'services', label: 'Verleih, Schule & Angebote', perHour: byRevenue.services },
   ];
+  if (cond.eventRevenue > 0) revenue.push({ id: 'events', label: 'Veranstaltungen', perHour: visitorsPerHour * cond.eventRevenue });
   const grossPerHour = revenue.reduce((sum, r) => sum + r.perHour, 0);
 
   // 4) costs – fixed parts depend on what is built, variable parts on guests
@@ -685,16 +901,42 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     variablePerHour: variable * m,
   });
   const fx = st.fixed;
+  let staffFixed = fx.staff;
+  let energyFixed = fx.energy;
+  let maintenanceFixed = fx.maintenance;
+  let buildingsFixed = fx.buildings;
+  let groomingCost = UPGRADES.piste_grooming.upkeepPerLevel * u.piste_grooming;
+  let snowmakingCost = UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking * mods.snowmaking;
+  let energyFactor = mods.energy;
+  if (!neutral) {
+    // Out of season, ski facilities and summer offers stand still: standby costs only.
+    // Pistes closed for lack of snow or danger count like the off-season for their share.
+    const idle = 1 - STANDBY_COST_SHARE;
+    const skiIdle = 1 - skiRun * pisteAvail;
+    if (skiIdle > 0) {
+      energyFixed -= fx.skiEnergy * idle * skiIdle;
+      maintenanceFixed -= fx.skiMaintenance * idle * skiIdle;
+      buildingsFixed -= fx.skiBuildings * idle * skiIdle;
+      groomingCost *= 1 - idle * skiIdle;
+      // Without a summer lift (only the T-bar) the lift staff has nothing to run either.
+      if (cond.summer <= 0 || !st.lifts.some((l) => l.id !== 'tbar' && summerLift(l.id)))
+        staffFixed *= 1 - (1 - STANDBY_COST_SHARE) * 0.5 * skiIdle;
+    }
+    if (cond.summer <= 0) buildingsFixed -= fx.summerBuildings * idle;
+    const machines = machineShare(state.world, cond);
+    snowmakingCost *= SNOW.idleCostShare + (1 - SNOW.idleCostShare) * machines;
+    energyFactor *= cond.energy;
+  }
   const costs: CostItem[] = [
     // Basic staff is part of the facilities; mods.payroll adds additional staff and managers.
-    item('staff', 'Personal', fx.staff + mods.payroll, c.staffPerGuest * visitorsPerHour),
-    item('energy', 'Strom Lifte', fx.energy * mods.energy, c.energyPerGuest * visitorsPerHour * mods.energy),
-    item('maintenance', 'Wartung & Unterhalt', fx.maintenance * mods.maintenance, 0),
-    item('snowmaking', 'Beschneiung', UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking * mods.snowmaking, 0),
-    item('grooming', 'Pistenpräparation', UPGRADES.piste_grooming.upkeepPerLevel * u.piste_grooming, 0),
+    item('staff', 'Personal', staffFixed + mods.payroll, c.staffPerGuest * visitorsPerHour),
+    item('energy', 'Strom Lifte', energyFixed * energyFactor, c.energyPerGuest * visitorsPerHour * energyFactor),
+    item('maintenance', 'Wartung & Unterhalt', maintenanceFixed * mods.maintenance, 0),
+    item('snowmaking', 'Beschneiung', snowmakingCost, 0),
+    item('grooming', 'Pistenpräparation', groomingCost, 0),
     item('marketing', 'Marketing', UPGRADES.marketing.upkeepPerLevel * u.marketing, 0),
     item('goods', 'Warenaufwand', 0, (kioskRevenue * c.goodsShare + buildingGoods) * mods.goods),
-    item('buildings', 'Betrieb Gebäude', fx.buildings, 0),
+    item('buildings', 'Betrieb Gebäude', buildingsFixed, 0),
     item('vehicles', 'Fuhrpark', fx.vehicles * mods.vehicles, 0),
   ];
   const costsPerHour = costs.reduce((sum, x) => sum + x.perHour, 0);
@@ -727,7 +969,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     lostAtLift,
     lostToWaiting,
     utilization: capacity > 0 ? visitorsPerHour / capacity : 0,
-    liftLoad: lift > 0 ? arrivals / lift : 0,
+    liftLoad: rides > 0 ? arrivals / rides : 0,
     waitMinutes: wait,
     bottleneck,
     referencePrice: st.refPrice,
@@ -749,23 +991,209 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     reputationTarget: satisfaction * 100,
     skiersOnSlope: stay,
     segments,
+    summerVisitors,
+    pisteAvailability: pisteAvail,
+    pisteSafetyClosed,
+    liftAvailability,
   };
 }
 
 /**
- * Long-term economy: reputation settled (fixed point) and snow at its
- * long-term average. Used for every forecast (upgrades, price) so the numbers
- * do not jump with the weather and the player sees the lasting effect.
+ * Long-term economy at a fixed set of conditions: reputation settled (fixed
+ * point). Without conditions: snow at its long-term average (0.5.0).
  */
-export function computeSteadyEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS): Economy {
-  const base = { ...state, snowDepth: averageSnowDepth(state.upgrades) };
-  let reputation = clamp(state.reputation, 0, 100);
-  let eco = computeEconomy({ ...base, reputation }, mods);
-  for (let i = 0; i < 60; i++) {
-    const next = eco.reputationTarget;
-    if (Math.abs(next - reputation) < 0.01) break;
-    reputation = reputation + (next - reputation) * 0.5;
-    eco = computeEconomy({ ...base, reputation }, mods);
+function steadyAt(mods: EconomyModifiers, cond: Conditions, base: EconomyInput, startReputation: number): Economy {
+  // Fixed point reputation = target(reputation). The target depends only
+  // weakly and smoothly on the reputation, so secant steps on
+  // g(r) = target(r) − r converge in a few evaluations; a damped step is
+  // the fallback when the secant is not usable. Deterministic.
+  const input: EconomyInput = { ...base, reputation: clamp(startReputation, 0, 100) };
+  let r0 = input.reputation;
+  let eco = computeEconomy(input, mods, cond);
+  let g0 = eco.reputationTarget - r0;
+  if (Math.abs(g0) < 0.01) return eco;
+  let r1 = clamp(r0 + g0, 0, 100);
+  for (let i = 0; i < 40; i++) {
+    input.reputation = r1;
+    eco = computeEconomy(input, mods, cond);
+    const g1 = eco.reputationTarget - r1;
+    if (Math.abs(g1) < 0.01) break;
+    const slope = (g1 - g0) / (r1 - r0);
+    const next = Number.isFinite(slope) && slope < -0.05 ? r1 - g1 / slope : r1 + g1 * 0.5;
+    r0 = r1;
+    g0 = g1;
+    r1 = clamp(next, 0, 100);
+    if (r1 === r0) break;
   }
   return eco;
+}
+
+/**
+ * Long-term economy over a whole year (Phase 06): the steady economy of the
+ * four season references (climate means of weather, snow and demand, see
+ * world.ts → seasonReferences), weighted by their share of the year. Used for
+ * every forecast (upgrades, price, autopilot) so the numbers neither jump
+ * with the weather nor ignore the seasons. Lists (lifts, pistes, buildings)
+ * come from the winter reference; all money, guest and satisfaction figures
+ * are annual means.
+ */
+export function computeSteadyEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+  return computeAnnualEconomy(state, mods, true);
+}
+
+/**
+ * Annual mean of the economy over the four season references. `settle`:
+ * reputation at its fixed point per season (forecasts); otherwise at the
+ * given reputation (quick ranking of many alternatives, see estimateAt).
+ */
+export function computeAnnualEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS, settle = true): Economy {
+  const setup = annualSetup(state.upgrades, mods);
+  const results: Economy[] = [];
+  let reputation = state.reputation;
+  for (let i = 0; i < setup.conds.length; i++) {
+    const base: EconomyInput = { upgrades: state.upgrades, pricing: state.pricing, reputation, simTime: state.simTime, snowDepth: setup.depth[i], world: setup.world[i] };
+    const eco = settle ? steadyAt(mods, setup.conds[i], base, reputation) : computeEconomy(base, mods, setup.conds[i]);
+    if (settle) reputation = eco.reputationTarget;
+    results.push(eco);
+  }
+  return withNominalLifts(averageEconomies(results, setup.weights), state.upgrades, mods);
+}
+
+/**
+ * Forecasts show the built lift capacity (what the player buys); how much of
+ * it runs over the year – wind, storm, season – is `liftAvailability`.
+ */
+function withNominalLifts(eco: Economy, u: UpgradeLevels, mods: EconomyModifiers): Economy {
+  const st = levelStatics(u);
+  let total = 0;
+  eco.lifts = eco.lifts.filter((l) => l.id !== 'trails');
+  for (const l of eco.lifts) {
+    const built = st.lifts.find((x) => x.id === l.id);
+    if (built) l.capacity = built.capacity;
+    total += l.capacity;
+  }
+  eco.liftCapacity = total * mods.liftCapacity;
+  return eco;
+}
+
+/**
+ * Quick annual estimate at a fixed reputation with two evaluations: winter
+ * and summer, the shoulder seasons split between them. Only for ranking many
+ * alternatives (autopilot); decisions use computeSteadyEconomy.
+ */
+export function computeQuickAnnualEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+  const setup = annualSetup(state.upgrades, mods);
+  const at = (i: number) =>
+    computeEconomy({ upgrades: state.upgrades, pricing: state.pricing, reputation: state.reputation, simTime: state.simTime, snowDepth: setup.depth[i], world: setup.world[i] }, mods, setup.conds[i]);
+  const w = setup.weights;
+  const shoulder = (w[1] + w[3]) / 2;
+  return withNominalLifts(averageEconomies([at(0), at(2)], [w[0] + shoulder, w[2] + shoulder]), state.upgrades, mods);
+}
+
+interface AnnualSetup {
+  conds: Conditions[];
+  depth: number[];
+  world: { snow: readonly number[] }[];
+  weights: number[];
+}
+
+const setups = new Map<string, AnnualSetup>();
+
+/** Season conditions and snow of the forecasts – the same for every price and reputation (one-entry cache). */
+function annualSetup(u: UpgradeLevels, mods: EconomyModifiers): AnnualSetup {
+  const key = `${u.snowmaking}|${u.hiking_trails}|${u.summer_toboggan}|${u.weather_station}|${u.water_reservoir}|${u.snowmaking_hp}|${u.wind_protection}|${u.avalanche_protection}|${u.rescue_station}|${mods.snowmakingEffect}|${mods.windSensitivity}|${mods.seasonDemand}`;
+  const hit = setups.get(key);
+  if (hit) return hit;
+  const refs = seasonReferences();
+  const value: AnnualSetup = { conds: [], depth: [], world: [], weights: [] };
+  for (const ref of refs) {
+    const snow = referenceSnow(ref.season, u, mods);
+    value.conds.push(buildConditions(ref.moments, u, mods, null));
+    value.depth.push(effectiveSnow(snow));
+    value.world.push({ snow });
+    value.weights.push(ref.weight);
+  }
+  if (setups.size >= 64) setups.clear();
+  setups.set(key, value);
+  return value;
+}
+
+/** 0.5.0 forecast: constant winter, snow at its long-term average. */
+export function computeWinterSteadyEconomy(state: EconomyInput, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+  const base = { ...state, snowDepth: averageSnowDepth(state.upgrades) };
+  delete (base as { world?: unknown }).world;
+  return steadyAt(mods, NEUTRAL_CONDITIONS, base, state.reputation);
+}
+
+const AVERAGED: (keyof Economy)[] = [
+  'potentialDemand',
+  'demand',
+  'arrivals',
+  'visitorsPerHour',
+  'lostAtParking',
+  'lostAtLift',
+  'lostToWaiting',
+  'carGuestsPerHour',
+  'grossPerHour',
+  'costsPerHour',
+  'variableCostsPerHour',
+  'netPerHour',
+  'satisfaction',
+  'reputationTarget',
+  'skiersOnSlope',
+  'summerVisitors',
+  'snowQuality',
+  'waitMinutes',
+  'utilization',
+  'liftLoad',
+  'pisteLoad',
+  'pisteAvailability',
+  'pisteSafetyClosed',
+  'liftAvailability',
+];
+
+/** Weighted mean of economies with the same built levels (lists from the first, the main season). */
+function averageEconomies(list: Economy[], weights: number[]): Economy {
+  const sum = weights.reduce((s, x) => s + x, 0);
+  const ws = weights.map((x) => x / sum);
+  const first = list[0];
+  const out: Economy = {
+    ...first,
+    revenue: first.revenue.map((r) => ({ ...r, perHour: 0 })),
+    costs: first.costs.map((c) => ({ ...c, perHour: 0, variablePerHour: 0 })),
+    segments: first.segments.map((x) => ({ ...x, demand: 0, visitors: 0, satisfaction: 0 })),
+    buildings: first.buildings.map((b) => ({ ...b, demand: 0, served: 0, revenuePerHour: 0 })),
+  };
+  const o = out as unknown as Record<string, number>;
+  for (const key of AVERAGED) o[key] = 0;
+  list.forEach((e, i) => {
+    const wgt = ws[i];
+    const r = e as unknown as Record<string, number>;
+    for (const key of AVERAGED) o[key] += r[key] * wgt;
+    for (const rev of e.revenue) {
+      const target = out.revenue.find((x) => x.id === rev.id);
+      if (target) target.perHour += rev.perHour * wgt;
+      else out.revenue.push({ ...rev, perHour: rev.perHour * wgt });
+    }
+    e.costs.forEach((c, j) => {
+      out.costs[j].perHour += c.perHour * wgt;
+      out.costs[j].variablePerHour += c.variablePerHour * wgt;
+    });
+    e.segments.forEach((x, j) => {
+      out.segments[j].demand += x.demand * wgt;
+      out.segments[j].visitors += x.visitors * wgt;
+      out.segments[j].satisfaction += x.satisfaction * wgt;
+    });
+    e.buildings.forEach((b, j) => {
+      const t = out.buildings[j];
+      if (t && t.id === b.id) {
+        t.demand += b.demand * wgt;
+        t.served += b.served * wgt;
+        t.revenuePerHour += b.revenuePerHour * wgt;
+      }
+    });
+  });
+  out.revenuePerVisitor = out.visitorsPerHour > 0 ? out.grossPerHour / out.visitorsPerHour : first.revenuePerVisitor;
+  out.spendFactor = BALANCE.spendBase + BALANCE.spendScale * out.satisfaction;
+  return out;
 }

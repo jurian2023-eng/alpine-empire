@@ -15,6 +15,7 @@ import {
   type UnlockRule,
 } from './config/staff';
 import { UPGRADES } from './config/upgrades';
+import { EVENTS, type EventId } from './config/world';
 import { formatCHF, formatDuration, formatNumber } from './format';
 import type { ManagementLogEntry, UpgradeId } from './types';
 
@@ -47,6 +48,8 @@ function targetName(entry: ManagementLogEntry): string {
       return MAINTENANCE.plans[entry.target as MaintenancePlanId]?.name ?? entry.target;
     case 'price':
       return 'Tageskarte';
+    case 'event':
+      return EVENTS[entry.target as EventId]?.name ?? entry.target;
   }
 }
 
@@ -73,6 +76,9 @@ export function describeLogEntry(entry: ManagementLogEntry): LogText {
     case 'plan':
       title = `Wartungsplan «${name}» gewählt`;
       break;
+    case 'event':
+      title = `Veranstaltung «${EVENTS[entry.target as EventId]?.name ?? entry.target}» geplant (${formatCHF(entry.cost)})`;
+      break;
   }
   let reason: string;
   switch (entry.reason) {
@@ -96,6 +102,12 @@ export function describeLogEntry(entry: ManagementLogEntry): LogText {
       break;
     case 'plan':
       reason = 'Bestes Verhältnis von Wartungskosten und Liftverfügbarkeit laut Prognose.';
+      break;
+    case 'full_build':
+      reason = `Gebietsausbau: noch ${formatNumber(Math.max(0, entry.value))} erlaubte Stufen offen; das Gebiet bleibt im Jahresmittel profitabel.`;
+      break;
+    case 'event':
+      reason = `Erwarteter Mehrertrag ${formatCHF(Math.max(0, entry.value))} laut Prognose, mehr als die Kosten.`;
       break;
   }
   return { title, reason, strategy };
@@ -169,4 +181,7 @@ export const PERMISSION_TEXT: Record<AutopilotPermissionId, { label: string; hin
   buildings: { label: 'Neue Gebäude bauen', hint: 'Gastronomie, Unterkünfte, Service, Technik (mit Bauleiter)' },
   lifts: { label: 'Neue Lifte bauen', hint: 'Mit Liftmanager und Bauleiter' },
   pistes: { label: 'Neue Pisten anlegen', hint: 'Mit Pistenmanager und Bauleiter' },
+  summer_offers: { label: 'Sommerangebote bauen und ausbauen', hint: 'Wanderwege, Bike, Rodelbahn, Plattform (Marketingleitung, Bauleiter)' },
+  safety: { label: 'Sicherheit und Beschneiung', hint: 'Wetterstation, Speichersee, Windschutz, Lawinenschutz, Rettung' },
+  events: { label: 'Veranstaltungen organisieren', hint: 'Nur wenn sie sich laut Prognose lohnen (Marketingleitung)' },
 };

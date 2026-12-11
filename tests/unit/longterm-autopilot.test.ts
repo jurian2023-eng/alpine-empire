@@ -9,7 +9,7 @@ import { ALL_MANAGERS, player, runPlayer, type Player, type PlayerRun } from '..
  *
  * - Always: manual vs. «Ausgewogen», daily visits, 14 days.
  * - LONGTERM_REPORT=1: the full matrix (manual and the four strategies ×
- *   visits every 8 h / daily / every 3 days, 60 days) and the manager sets
+ *   visits every 8 h / daily / every 3 days, 126 days = 3 game years) and the manager sets
  *   (30 days). Output as Markdown tables for docs/AUTOPILOT.md.
  */
 const H = 3600;
@@ -61,18 +61,20 @@ describe('long-term: manual vs. autopilot (14 days, daily visits)', () => {
   });
 });
 
-describe.runIf(!!process.env.LONGTERM_REPORT)('long-term report (60 days)', () => {
-  const CPS = [D, 7 * D, 14 * D, 30 * D, 60 * D];
+describe.runIf(!!process.env.LONGTERM_REPORT)('long-term report (126 days = 3 game years)', () => {
+  const HORIZON = 126 * D;
+  const CPS = [D, 7 * D, 14 * D, 30 * D, 60 * D, 90 * D, HORIZON];
+  const REPORT_TIMEOUT = 1_200_000;
   const players: Player[] = [];
   for (const checkIn of ['8h', 'daily', 'rare'] as const) {
     players.push(player(null, checkIn));
-    for (const strategy of ['balanced', 'growth', 'profit', 'satisfaction'] as const) players.push(player(strategy, checkIn));
+    for (const strategy of ['balanced', 'growth', 'profit', 'satisfaction', 'full_build'] as const) players.push(player(strategy, checkIn));
   }
 
   it('prints the matrix', () => {
     const runs = players.map((p) => {
       const t0 = performance.now();
-      const run = runPlayer(p, 60 * D, CPS);
+      const run = runPlayer(p, HORIZON, CPS);
       return { run, ms: performance.now() - t0 };
     });
     const lines = ['| Spieler | Zeit | Stufen | Kontostand (Mio.) | investiert (Mio.) | davon Autopilot | Netto/h | Gäste/h | Zufr. | Ruf | Zusatzpersonal | Manager |', '|---|---|---|---|---|---|---|---|---|---|---|---|'];
@@ -84,12 +86,12 @@ describe.runIf(!!process.env.LONGTERM_REPORT)('long-term report (60 days)', () =
     console.log(lines.join('\n'));
     const summary = ['| Spieler | CEO nach | voll ausgebaut nach | Autopilot-Aktionen | nach Vollausbau investiert | Rechenzeit |', '|---|---|---|---|---|---|'];
     for (const { run, ms } of runs) {
-      summary.push(`| ${run.player.label} | ${Number.isFinite(run.ceoAt) ? formatDuration(run.ceoAt) : '–'} | ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht in 60 Tagen'} | ${run.autoActions} | ${mio(run.spentAfterFull)} Mio. | ${(ms / 1000).toFixed(1)} s |`);
+      summary.push(`| ${run.player.label} | ${Number.isFinite(run.ceoAt) ? formatDuration(run.ceoAt) : '–'} | ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht in 126 Tagen'} | ${run.autoActions} | ${mio(run.spentAfterFull)} Mio. | ${(ms / 1000).toFixed(1)} s |`);
     }
     console.log(summary.join('\n'));
     const end = (r: PlayerRun) => r.snapshots[r.snapshots.length - 1];
     console.log('Stufen am Ende', runs.map(({ run }) => `${run.player.id}: ${end(run).levels}`).join(', '));
-  });
+  }, REPORT_TIMEOUT);
 
   it('prints the manager sets (balanced, daily, 30 days)', () => {
     const sets: [string, readonly ManagerId[], boolean][] = [
@@ -108,5 +110,5 @@ describe.runIf(!!process.env.LONGTERM_REPORT)('long-term report (60 days)', () =
       }
     }
     console.log(lines.join('\n'));
-  });
+  }, REPORT_TIMEOUT);
 });

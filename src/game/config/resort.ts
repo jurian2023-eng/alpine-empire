@@ -159,6 +159,13 @@ export interface BuildingDefinition {
   attraction: Partial<Record<SegmentId, number>>;
   /** Satisfaction bonus for its users at full coverage. */
   satisfaction: number;
+  /**
+   * Phase 06: when it is open. 'winter' = skiers only (rental, ski school),
+   * 'summer' = summer guests only, 'all' (default) = year-round.
+   */
+  season?: 'winter' | 'summer' | 'all';
+  /** Phase 06: share of the summer guests who use it (default: `use`). */
+  summerUse?: Record<SegmentId, number>;
 }
 
 /** Meals: every guest eats at most once – the restaurants share this demand. */
@@ -239,6 +246,7 @@ export const BUILDINGS: BuildingDefinition[] = [
   {
     id: 'rental',
     upgrade: 'rental',
+    season: 'winter',
     revenue: 'services',
     zone: 'valley',
     use: { beginners: 0.5, families: 0.35, intermediate: 0.12, experts: 0.04, tourists: 0.45 },
@@ -253,6 +261,7 @@ export const BUILDINGS: BuildingDefinition[] = [
   {
     id: 'ski_school',
     upgrade: 'ski_school',
+    season: 'winter',
     revenue: 'services',
     zone: 'valley',
     use: { beginners: 0.3, families: 0.25, intermediate: 0.04, experts: 0, tourists: 0.1 },
@@ -277,6 +286,55 @@ export const BUILDINGS: BuildingDefinition[] = [
     goodsShare: 0.45,
     attraction: { tourists: 0.03 },
     satisfaction: 0.01,
+  },
+  // Phase 06 – summer offers with a building
+  {
+    id: 'bike_rental',
+    upgrade: 'bike_rental',
+    revenue: 'services',
+    zone: 'valley',
+    season: 'summer',
+    use: { beginners: 0, families: 0, intermediate: 0, experts: 0, tourists: 0 },
+    summerUse: { beginners: 0.04, families: 0.12, intermediate: 0.08, experts: 0.4, tourists: 0.1 },
+    price: 45,
+    spendScaled: false,
+    capacity: 90,
+    perLevel: 70,
+    goodsShare: 0.15,
+    attraction: {},
+    satisfaction: 0.02,
+  },
+  {
+    id: 'viewing_platform',
+    upgrade: 'viewing_platform',
+    revenue: 'services',
+    zone: 'summit',
+    season: 'all',
+    use: { beginners: 0.05, families: 0.12, intermediate: 0.08, experts: 0.04, tourists: 0.35 },
+    summerUse: { beginners: 0.25, families: 0.35, intermediate: 0.3, experts: 0.1, tourists: 0.6 },
+    price: 18,
+    spendScaled: true,
+    capacity: 400,
+    perLevel: 300,
+    goodsShare: 0.05,
+    attraction: { tourists: 0.04 },
+    satisfaction: 0.02,
+  },
+  {
+    id: 'summer_toboggan',
+    upgrade: 'summer_toboggan',
+    revenue: 'services',
+    zone: 'valley',
+    season: 'summer',
+    use: { beginners: 0, families: 0, intermediate: 0, experts: 0, tourists: 0 },
+    summerUse: { beginners: 0.3, families: 0.55, intermediate: 0.12, experts: 0.05, tourists: 0.35 },
+    price: 9,
+    spendScaled: false,
+    capacity: 260,
+    perLevel: 160,
+    goodsShare: 0.02,
+    attraction: {},
+    satisfaction: 0.03,
   },
 ];
 

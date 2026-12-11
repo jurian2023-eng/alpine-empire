@@ -74,6 +74,13 @@ export function SettingsPanel() {
           onChange={(v) => gameController.updateSettings({ dayNight: v ? 'cycle' : 'day' })}
           testId="toggle-daynight"
         />
+        <Toggle
+          label="Jahreszeiten darstellen"
+          hint="Aus: Landschaft immer winterlich. Rein optisch – Wetter, Saison und Einnahmen laufen unverändert."
+          checked={settings.seasonLook === 'auto'}
+          onChange={(v) => gameController.updateSettings({ seasonLook: v ? 'auto' : 'winter' })}
+          testId="toggle-seasons"
+        />
         <Toggle label="Bildrate anzeigen" checked={settings.showFps} onChange={(v) => gameController.updateSettings({ showFps: v })} testId="toggle-fps" />
       </section>
 

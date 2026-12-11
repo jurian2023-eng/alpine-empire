@@ -1,8 +1,8 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-11 · **Version:** 0.5.0-alpha (Branch `claude/alpine-empire-phase-05`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 05 erreicht. Phase 06 startet erst nach ausdrücklicher Freigabe.
+**Stand:** 2026-12-11 · **Version:** 0.6.0-alpha (Branch `claude/alpine-empire-phase-06`, PR #7 nach `main` offen, **nicht gemergt, nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 06.
 
-**Live:** 0.4.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`).
+**Live:** 0.5.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 05.1: Merge `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`).
 
 Legende:
 - ✅ implementiert und automatisiert getestet
@@ -10,6 +10,46 @@ Legende:
 - ⚠️ implementiert, aber nicht auf echter Hardware nachgewiesen
 - ◐ teilweise umgesetzt (Begründung in der Zeile)
 - 🔜 geplant
+
+## Phase 06 – Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb
+
+| Bereich (Auftrag) | Anforderung | Status | Nachweis |
+|---|---|---|---|
+| §1 Release 0.5.0 | veröffentlichen, live prüfen | ✅ | Abschnitt «Phase 05.1» unten |
+| §3 Überschuss | keine künstlichen Bremsen; Problem dokumentieren | ✅ | keine Preis- oder Kostentricks; Jahreslauf senkt das Jahresmittel auf 0,90; Analyse `docs/BALANCING.md` 7.4, Vorschlag Phase 07 |
+| §5 Kalender | Jahr 28–56 Tage, Takt unverändert, Offline = Online, sinnvoller Start | ✅ | 42 Tage; Start ab 16. Dez. (`calendarStartDay`); Unit `world.test.ts` (Tagesgrenzen, «absence … earns what online play earns»), `season-look.test.ts` |
+| §6 Wetter | deterministisch, 10 Arten, Prognose = echtes Wetter | ✅ | Unit «same seed and day …», «all ten kinds …», «shows exactly the planned weather», «does not change when the day arrives» |
+| §7 Wirkung | gedeckelt, keine Doppelwirkung, Lifttypen unterschiedlich, nie unspielbar, automatische Sperren, keine Pflichtreaktion | ✅ | Unit «effects are capped», «wind slows the gondola more than the T-bar …», «never to an unplayable zero», «danger level 5 …» |
+| §8 Schnee 2.0 | Zonen, Neuschnee, Schmelze, Beschneiung | ✅ | Unit «snow pack is solved exactly», «melts on warm days …», «snow cannons run only …» |
+| §9 Jahreszeiten-Optik | 4 Saisons, optional abschaltbar | ☑️ / ✅ | Shader (`season.ts`), Unit `season-look.test.ts`; E2E «seasons toggle»; Screenshots `phase-06` |
+| §10 Sommer | ≥ 4 Angebote inkl. Bike und Wandern; kein Bankrott ohne Sommer | ✅ | 5 Angebote; Unit «nobody counted twice», «never goes bankrupt», «summer offers raise the yearly result» |
+| §11 Sicherheit | 6 Anlagen mit berechnetem Nutzen | ✅ | Unit `upgrades.test.ts` (Nutzen je Anlage im Jahresmittel), `world.test.ts` |
+| §12 Veranstaltungen | ≥ 4 Arten, Manager nur mit Erlaubnis, keine Pflicht | ✅ | 5 Arten; Unit «can only be planned in season …», «credits its reputation exactly once», «nothing happens without the player»; E2E Weihnachtsmarkt |
+| §13 Autopilot 2.0 | neue Erlaubnisse aus, alte nicht erweitert | ✅ | Unit `autopilot-phase06.test.ts`; E2E mit echtem 0.5.0-Spielstand |
+| §14 5. Strategie | «Vollständiger Gebietsausbau» erreicht alle Stufen | ✅ | Unit «reaches every approved level …»; Langzeit 194 / 194 in jedem Besuchsrhythmus |
+| §15 UI | kompakt, aufklappbar, mobil, 2D | ✅ / ☑️ | E2E `phase06.spec.ts` in der 2D-Ansicht (Panel, Prognose 9 Tage, Sommer-Gruppe, Weihnachtsmarkt, Einstellung) auf Desktop, iPhone und iPad; das Panel in der 3D-Ansicht nur visuell geprüft (Screenshots iPhone, iPad, Desktop) |
+| §16 Offline | 24 Std., chronologisch, CEO-Bericht erweitert | ✅ | Unit «the 24 h limit also caps the weather days», «same result in one piece or in several»; Abschnitt «Wetter und Saison» im Bericht |
+| §17 Leistung | < 500 ms; Median/p90/max kalt und warm; Draw Calls, Dreiecke, Bundle | ✅ / ⚠️ | Testbericht P6.4: Spätphase mit Autopilot kalt bis 487 ms (Grenze nicht angehoben); keine Messwerte echter Geräte |
+| §18 Langzeit | 7/14/30/60/90 Tage und Jahre; Strategien; Ende der Ausgaben | ✅ | `docs/BALANCING.md` Abschnitt 7 (126 Tage = 3 Spieljahre) |
+| §19 Erweiterungsarchitektur | nur Vorschlag | ✅ | `docs/EXPANSION_ARCHITECTURE.md` |
+| §20 Spielstände | 0.2.1–0.5.0 laden, v6, Update von 0.5.0 | ✅ | `migration-050.test.ts` + ältere Migrationstests; E2E mit echtem 0.5.0-Spielstand; echter Update-Pfad mit Service Worker (Testbericht P6.6) |
+| §21 Tests | Unit, E2E 3 Engines, Build, CI, 12 Screenshots | ✅ / ⚠️ | Unit 346 / 346 (5 bewusst übersprungen); Chromium 165 / 165; WebKit/Firefox 158 bestanden, **1 gelegentlicher Fehler** in WebKit (Service-Worker-Cache, P6.5); Update-Pfad 0.5.0 → 0.6.0 je 15 / 15; CI grün auf `129fd37` (2 bekannte flaky Tests, P6.1); Screenshots `docs/screenshots/phase-06/` |
+| Geräte | echte Geräte | ⚠️ | nicht geprüft; Prüfpunkte in `docs/DEVICE_TESTS.md` |
+| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | Branch `claude/alpine-empire-phase-06`, PR #7 offen (https://github.com/jurian2023-eng/alpine-empire/pull/7), nicht gemergt |
+
+## Phase 05.1 – Veröffentlichung 0.5.0-alpha
+
+| Schritt | Status |
+|---|---|
+| PR #6 und CI geprüft (CI grün auf `41bfacf`) | ✅ |
+| Sicherung des Live-Stands 0.4.0 (Archiv, byte-identisch mit der Live-Seite) | ✅ |
+| Merge nach `main` | ✅ `589571d` (Squash) |
+| Deploy-Workflow | ✅ Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1` |
+| Live-Tests Chromium | ✅ 146 bestanden, 6 übersprungen; 1 lastbedingter Fehlschlag, allein wiederholt 3 / 3 bestanden |
+| Live-Tests WebKit iPhone / Firefox | ✅ 93 bestanden, 9 übersprungen |
+| Echter Update-Pfad 0.4.0 → 0.5.0 (Live-Dateien) | ✅ Chromium und WebKit je 13 / 13 |
+| Kritische Fehler | keine gefunden |
+| Gerätetests auf echter Hardware | nicht durchgeführt (Auftraggeber) |
 
 ## Phase 05 – Personal, Management & Alpine Autopilot
 

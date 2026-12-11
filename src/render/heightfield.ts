@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonize } from './season';
 import {
   distanceToAnyLift,
   distanceToAnyPiste,
@@ -292,5 +293,5 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
       );
   };
   material.customProgramCacheKey = () => 'ae-terrain-v2';
-  return material;
+  return seasonize(material, 'terrain');
 }

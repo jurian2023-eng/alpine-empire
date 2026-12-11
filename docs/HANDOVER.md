@@ -3,18 +3,18 @@
 Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzung.
 
 ## Aktueller Kontrollpunkt
-**PHASE 05 erreicht.** 0.5.0-alpha (Personal, Management & Alpine Autopilot) liegt auf dem Branch `claude/alpine-empire-phase-05`. Pull Request #6 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/6), nicht gemergt.
-- **Nicht gemergt und nicht veröffentlicht.** Live ist 0.4.0-alpha (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`) unter https://jurian2023-eng.github.io/alpine-empire/.
-- Merge und Deploy nur nach ausdrücklicher Freigabe der Projektleitung. Ablauf wie in Phase 04.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.4.0 → 0.5.0 (`.tmp/update-040-050.mjs` ist nicht im Repository; das Vorgehen steht im Testbericht).
-- Phase 06 erst nach Freigabe beginnen.
-- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05`, jeweils ab dem aktuellen `main`.
+**PHASE 06 abgeschlossen – Kontrollpunkt PHASE 06** (Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb, Version **0.6.0-alpha**) auf dem Branch `claude/alpine-empire-phase-06`, abgezweigt von `main` (`589571d`). Pull Request #7 nach `main` ist offen (https://github.com/jurian2023-eng/alpine-empire/pull/7) und **nicht gemergt**.
+- **Live ist weiterhin 0.5.0-alpha** (Phase 05.1: Merge PR #6 `589571d`, Deploy-Lauf 48822735575, `version.json` = `0.5.0-alpha-28147dd1b1`) unter https://jurian2023-eng.github.io/alpine-empire/.
+- Phase 06 wird **nicht** gemergt und **nicht** veröffentlicht ohne ausdrückliche Freigabe. Ablauf einer Veröffentlichung wie in Phase 05.1: Sicherung des Live-Stands, Merge, Deploy, Live-Tests, echter Update-Pfad 0.5.0 → 0.6.0 mit Service Worker (in Phase 06 nur mit dem echten 0.5.0-Spielstand getestet, nicht mit dem echten 0.5.0-Service-Worker, siehe Testbericht P6.6).
+- Nächste geplante Phase: 07 «Holding» (weitere Gebiete). Konzept in `docs/EXPANSION_ARCHITECTURE.md`, nicht umgesetzt.
+- Branch-Verlauf: Phase 01–03 auf `claude/alpine-empire-phase-01-49n1xz` (PR #4), Phase 04 auf `claude/alpine-empire-phase-04` (PR #5), Phase 05 auf `claude/alpine-empire-phase-05` (PR #6), Phase 06 auf `claude/alpine-empire-phase-06` (PR #7), jeweils ab dem aktuellen `main`.
 
 ## Schnellstart für die nächste Sitzung
 1. `CLAUDE.md` lesen (verbindliche Regeln), dann `docs/PROJECT_STATUS.md` und `docs/ROADMAP.md`.
-2. `npm install` → `npm test` → `npm run build` → `npm run test:e2e` (≈ 11 Min. in der Cloud, WebGL über SwiftShader).
-   - Zusätzlich `npm run balance` und `npm run bench:offline`. Die Offline-Berechnung für 24 Std. braucht im Median ≈ 215 ms; der Unit-Test erlaubt 500 ms.
+2. `npm install` → `npm test` → `npm run build` → `npm run test:e2e` (≈ 12,5 Min. in der Cloud, WebGL über SwiftShader).
+   - Zusätzlich `npm run balance` und `npm run bench:offline`. Die Offline-Berechnung für 24 Std. braucht ohne Autopilot im Median ≈ 40–70 ms, mit Autopilot in der Spätphase (CEO Stufe 3) ≈ 350–380 ms (kalt bis 487 ms). Der Unit-Test erlaubt 500 ms.
    - `npm test` führt den Autopilot-Leistungstest (`autopilot-perf.test.ts`) **nach** den übrigen Tests allein aus, damit die Zeitmessung nicht mit parallelen Tests um die CPU konkurriert. Grenze ebenfalls 500 ms.
-   - Langzeitsimulation mit Autopilot (≈ 8 Min.): `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts --silent=false --testTimeout=1800000`.
+   - Langzeitsimulation mit Autopilot über 3 Spieljahre (≈ 3–4 Min.): `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts --silent=false`. Spieler ohne Autopilot (30 Tage): `BALANCE_REPORT=1 npx vitest run tests/unit/longterm.test.ts --silent=false`.
 3. Visuelle Prüfung: `node scripts/serve-dist.mjs` (Port 4174, Pfad `/alpine-empire/`), dann `node scripts/capture-screenshots.mjs http://localhost:4174/alpine-empire/ <ordner> <präfix>` (einzelne Bilder: `ONLY=desktop-night,...`).
 4. Optional WebKit/Firefox: Browser einmalig nach `PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright install webkit firefox` (+ `npx playwright install-deps webkit`) holen – die Hosts `cdn.playwright.dev` und `playwright.download.prss.microsoft.com` müssen in der Umgebung erlaubt sein. **Chromium nie neu installieren.** Lauf: `PW_EXTRA=1 PLAYWRIGHT_BROWSERS_PATH=/home/user/.pw-extra npx playwright test --workers 1`.
 
@@ -40,6 +40,11 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 | Alpine Autopilot, CEO-Bericht | `src/game/autopilot.ts` (Konfiguration `AUTOPILOT` in `config/staff.ts`) |
 | Menü «Betrieb» (Management) | `src/ui/panels/ManagementPanel.tsx`; CEO-Bericht in `src/ui/components/Screens.tsx` |
 | Sichtbares Personal in 3D | `src/render/staff.ts` (`StaffCrowd`, Instancing) |
+| Kalender, Wetter, Prognose, Schnee 2.0, Tagesbedingungen, Veranstaltungen (Phase 06) | `src/game/world.ts`, Werte in `src/game/config/world.ts` |
+| Sommer- und Sicherheitsanlagen | `config/upgrades.ts` (Gruppen `summer`, `safety`), Wirkung in `config/world.ts` |
+| Jahreszeiten-Darstellung (Shader-Uniforms, `seasonize`) | `src/render/season.ts`; Wettereffekte `src/render/effects.ts`; Ansicht `WorldLook` aus `worldLook()` |
+| Wetter-Chip und Panel «Wetter und Saison» (3D und 2D) | `src/ui/components/WeatherPanel.tsx` |
+| Abschnitt «Wetter und Saison» im Offline-Bericht | `src/ui/components/Screens.tsx` (`WorldSection`) |
 | Wirtschaftsformeln | `src/game/economy.ts` (Cache der stufenabhängigen Werte: `levelStatics()`) |
 | Zeitschritt / Offline | `src/game/simulation.ts`, `src/game/offline.ts` |
 | Spielstände & Migration | `src/game/save/` |
@@ -73,6 +78,7 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 ## Bekannte Stolpersteine
 - Playwright nicht neu installieren (vorinstalliert, Version 1.63.0 fixiert).
 - Headless-WebGL ist langsam: E2E-Timeouts nicht zu knapp wählen.
+- WebKit (Linux) zeigt gelegentlich, etwa in 1 von 10 Läufen, nach einem Service-Worker-Update den alten Cache länger als 10 s (`phase02.spec.ts` «offers a new version …»). Der Service Worker ist seit Phase 02 unverändert. Testbericht P6.5; nicht durch Anheben der Wartezeit kaschieren, sondern auf echtem iOS prüfen.
 - Beim Testen mit injizierten Spielständen: Der laufende Tab speichert beim Verlassen (`pagehide`) – Spielstände per `addInitScript` **vor** dem App-Start setzen (siehe `tests/e2e/helpers.ts`).
 - `src/game` muss DOM-frei bleiben (Unit-Tests laufen in Node; `robustness.test.ts` prüft das).
 - Service Worker ist nur im Produktions-Build aktiv. In Tests: Offline über abgeschalteten Server testen – Playwrights Offline-Emulation blockiert in WebKit auch den Service Worker.
@@ -89,10 +95,15 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 - Management-Effekte nur als Kanal in `EconomyModifiers` mit Obergrenze (`config/staff.ts`). Ohne Management muss `economyModifiers()` `NO_MODIFIERS` liefern, sonst ändern sich alte Spielstände. Der DUMP-Vergleich in `offline-perf.test.ts` prüft das. Ändert ein neues Ereignis im Simulationsschritt Stufen oder Management, muss `stepMutable` den `StepCache` leeren (siehe `TECHNICAL_ARCHITECTURE.md`).
 - Der Autopilot darf nur über Spieleraktionen handeln (`purchaseUpgrade`, `hireStaff`, `startTraining`) und muss jede Berechtigung prüfen. Neue Entscheidungsarten brauchen eine Berechtigung, einen Fall im Unit-Test «never uses a permission that is switched off – online or offline» und einen Eintrag in `docs/AUTOPILOT.md`.
 - E2E mit Autopilot: zuerst die Berechtigungen setzen, dann den Autopilot einschalten. Sonst kann die erste Entscheidung schon mit den alten Berechtigungen fallen.
+- **Phase 06 – Kalender:** Datum nie aus `simTime` selbst rechnen, immer über `dayIndex(world, simTime)` / `calendarOfDay()`. `world.epoch` ist die Simulationszeit des 1. Dezember; neue Spiele und migrierte Spielstände starten am Tag `calendarStartDay(seed)`.
+- **Phase 06 – Wetter:** Das Wetter ist eine reine Funktion `weatherOn(seed, day)`. Keine Zufallsquelle verwenden, sonst trifft die Prognose nicht mehr ein und Offline weicht von Online ab.
+- **Phase 06 – Prognosen:** Karten und Autopilot rechnen mit dem Jahresmittel (`computeSteadyEconomy`, vier Saison-Stützpunkte). Die Kopfzeile zeigt den aktuellen Tag. Unit-Tests, die eine Prognose mit `computeEconomy` vergleichen, brauchen dieselben Tagesbedingungen (`currentConditions`).
+- **Phase 06 – Simulationsschritt:** `stepMutable` teilt an Tagesgrenzen. In ruhigen Phasen rechnet `advance()` bis 60-s-Schritte (`BALANCE.quietStep`). Neue Ereignisse, die mitten im Tag etwas ändern, müssen `invalidate(cache)` aufrufen.
+- **Phase 06 – Screenshots mit Spielständen:** In Hilfsskripten den rohen `state` (ohne Hülle) oder eine Hülle mit neu berechneter Prüfsumme speichern; Schnee (`world.snow`) muss zum Datum passen, sonst zeigt die Welt Schnee im Juli.
 - Der Cache in `economy.ts` ist an die **Werte** der Stufen gebunden, nicht an das Objekt: Stufen werden während der Simulation im selben Objekt geändert. Nie auf Objektidentität umstellen.
 
 ## Veröffentlichung
-- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.4.0-alpha (Phase 04.1):** https://jurian2023-eng.github.io/alpine-empire/
+- **Live seit Phase 02.1 (v0.2.0-alpha), aktuell 0.5.0-alpha (Phase 05.1); 0.6.0-alpha ist entwickelt, aber nicht veröffentlicht:** https://jurian2023-eng.github.io/alpine-empire/
 - GitHub Pages ist aktiv (Source: GitHub Actions). Ein neuer Stand wird so veröffentlicht: nach Freigabe nach `main` mergen, dann Actions → „Deploy to GitHub Pages“ → *Run workflow*. Details: `docs/RELEASE_PROCESS.md`.
 - Live-Prüfung: `LIVE_URL=https://jurian2023-eng.github.io/alpine-empire/ npx playwright test` (plus `PW_EXTRA=1 …` für WebKit/Firefox). `tests/e2e/live.spec.ts` prüft Ressourcen und den Offline-Start mit komplett gekapptem Netz.
 - Die Cloud-Umgebung braucht dafür den Host `jurian2023-eng.github.io` in der Netzwerk-Freigabe (ist eingetragen).

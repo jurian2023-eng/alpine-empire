@@ -23,7 +23,9 @@ export type BuildGroup =
   | 'technical'
   | 'vehicle'
   | 'operations'
-  | 'business';
+  | 'business'
+  | 'summer'
+  | 'safety';
 
 /** Conditions besides built levels (resort development). */
 export interface UnlockCondition {
@@ -629,6 +631,230 @@ export const UPGRADES: Record<UpgradeId, UpgradeDefinition> = {
     buildMinutes: 3,
     icon: 'service',
   },
+  // ---------------------------------------------------------------- Phase 06: summer offers
+  hiking_trails: {
+    id: 'hiking_trails',
+    group: 'summer',
+    name: 'Wanderwege',
+    tagline: 'Markierte Wege ab Tal und Mittelstation',
+    description:
+      'Beschilderte Wanderwege mit Rastplätzen. Im Sommer kommen Spaziergänger und Wanderer; jede Stufe erschliesst weitere Routen und erhöht die Zahl der Gäste, die das Tal aufnehmen kann.',
+    category: 'business',
+    kind: 'facility',
+    baseCost: 25_000,
+    costGrowth: 2.0,
+    maxLevel: 5,
+    requires: [
+      { id: 'chairlift', level: 1 },
+    ],
+    effectPerLevel: 0.35,
+    upkeepPerLevel: 60,
+    buildMinutes: 5,
+    icon: 'trail',
+  },
+  bike_trails: {
+    id: 'bike_trails',
+    group: 'summer',
+    name: 'Mountainbike-Strecken',
+    tagline: 'Flowtrails und Abfahrten',
+    description:
+      'Mountainbike-Strecken von der Sesselbahn ins Tal. Mountainbiker fahren mit der Bahn hinauf und kaufen ein Sommerticket. Jede Stufe bringt neue Strecken.',
+    category: 'business',
+    kind: 'facility',
+    baseCost: 220_000,
+    costGrowth: 2.2,
+    maxLevel: 5,
+    requires: [
+      { id: 'chairlift', level: 1 },
+      { id: 'hiking_trails', level: 1 },
+    ],
+    effectPerLevel: 0.55,
+    upkeepPerLevel: 480,
+    buildMinutes: 15,
+    icon: 'bike',
+  },
+  bike_rental: {
+    id: 'bike_rental',
+    group: 'summer',
+    name: 'Bike-Verleih & Werkstatt',
+    tagline: 'E-Bikes, Helme, Reparaturen',
+    description:
+      'Verleih von Mountainbikes und E-Bikes an der Talstation. Bringt Umsatz pro Miete und macht das Gebiet für Familien und Ausflügler im Sommer attraktiver.',
+    category: 'business',
+    kind: 'facility',
+    baseCost: 60_000,
+    costGrowth: 1.9,
+    maxLevel: 4,
+    requires: [
+      { id: 'bike_trails', level: 1 },
+    ],
+    effectPerLevel: 70,
+    upkeepPerLevel: 200,
+    buildMinutes: 6,
+    icon: 'bike',
+  },
+  viewing_platform: {
+    id: 'viewing_platform',
+    group: 'summer',
+    name: 'Aussichtsplattform Gletscherblick',
+    tagline: 'Glasboden über dem Abgrund',
+    description:
+      'Eine Plattform am Gipfel der Gondelbahn. Ganzjährig geöffnet, im Sommer ein Magnet für Ausflügler und Familien. Eintritt pro Besuch.',
+    category: 'business',
+    kind: 'facility',
+    baseCost: 1_800_000,
+    costGrowth: 2.1,
+    maxLevel: 3,
+    requires: [
+      { id: 'gondola', level: 1 },
+    ],
+    effectPerLevel: 300,
+    upkeepPerLevel: 2800,
+    buildMinutes: 40,
+    icon: 'viewpoint',
+  },
+  summer_toboggan: {
+    id: 'summer_toboggan',
+    group: 'summer',
+    name: 'Sommerrodelbahn',
+    tagline: 'Schienenbob durch den Lärchenwald',
+    description:
+      'Eine Rodelbahn auf Schienen im Tal. Familien und Ausflügler kommen dafür im Sommer; sie nimmt zusätzliche Gäste im Tal auf und verkauft Fahrten.',
+    category: 'business',
+    kind: 'facility',
+    baseCost: 650_000,
+    costGrowth: 2.0,
+    maxLevel: 4,
+    requires: [
+      { id: 'chairlift', level: 1 },
+      { id: 'restaurant', level: 1 },
+    ],
+    effectPerLevel: 160,
+    upkeepPerLevel: 1300,
+    buildMinutes: 30,
+    icon: 'toboggan',
+  },
+  // ---------------------------------------------------------------- Phase 06: safety infrastructure
+  weather_station: {
+    id: 'weather_station',
+    group: 'safety',
+    name: 'Wetterstation',
+    tagline: 'Messdaten und längere Vorhersage',
+    description:
+      'Eine eigene Messstation am Berg. Die Wettervorhersage reicht pro Stufe zwei Tage weiter, Beschneiung und Windbetrieb werden genauer geplant (etwas mehr Kunstschnee, weniger Windstopps).',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 85_000,
+    costGrowth: 2.4,
+    maxLevel: 3,
+    requires: [
+      { id: 'snowmaking', level: 1 },
+    ],
+    effectPerLevel: 2,
+    upkeepPerLevel: 120,
+    buildMinutes: 8,
+    icon: 'weather',
+  },
+  water_reservoir: {
+    id: 'water_reservoir',
+    group: 'safety',
+    name: 'Speichersee',
+    tagline: 'Wasser für die Beschneiung',
+    description:
+      'Ein Speichersee oberhalb der Mittelstation. Die Schneekanonen haben genug Wasser und erzeugen pro Stufe 30 % mehr Schnee, solange es kalt genug ist.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 450_000,
+    costGrowth: 2.3,
+    maxLevel: 3,
+    requires: [
+      { id: 'snowmaking', level: 3 },
+    ],
+    effectPerLevel: 0.3,
+    upkeepPerLevel: 450,
+    buildMinutes: 25,
+    icon: 'reservoir',
+  },
+  snowmaking_hp: {
+    id: 'snowmaking_hp',
+    group: 'safety',
+    name: 'Hochleistungs-Beschneiung',
+    tagline: 'Schneien auch bei Grenztemperaturen',
+    description:
+      'Moderne Propellermaschinen schneien noch bei rund einem Grad wärmeren Temperaturen und heben die Schneehöhe, die die Beschneiung anstrebt.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 900_000,
+    costGrowth: 2.3,
+    maxLevel: 3,
+    requires: [
+      { id: 'water_reservoir', level: 1 },
+    ],
+    effectPerLevel: 1,
+    upkeepPerLevel: 850,
+    buildMinutes: 30,
+    icon: 'snow',
+  },
+  wind_protection: {
+    id: 'wind_protection',
+    group: 'safety',
+    name: 'Windschutz Bergbahnen',
+    tagline: 'Windschilde und Seilführung',
+    description:
+      'Windschutzwände an den Stationen und bessere Seilführung. Sessel- und Gondelbahnen verlieren bei Wind und Sturm pro Stufe deutlich weniger Förderleistung.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 300_000,
+    costGrowth: 2.2,
+    maxLevel: 3,
+    requires: [
+      { id: 'express_lift', level: 1 },
+    ],
+    effectPerLevel: 0.18,
+    upkeepPerLevel: 260,
+    buildMinutes: 15,
+    icon: 'wind',
+  },
+  avalanche_protection: {
+    id: 'avalanche_protection',
+    group: 'safety',
+    name: 'Lawinenverbauung',
+    tagline: 'Verbauungen und Sprenganlagen',
+    description:
+      'Stützverbauungen und Sprenganlagen am Gipfel. Bei erheblicher bis grosser Lawinengefahr bleiben mehr Pisten der oberen Zonen geöffnet.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 1_200_000,
+    costGrowth: 2.5,
+    maxLevel: 2,
+    requires: [
+      { id: 'gondola', level: 1 },
+    ],
+    effectPerLevel: 0.6,
+    upkeepPerLevel: 900,
+    buildMinutes: 45,
+    icon: 'avalanche',
+  },
+  rescue_station: {
+    id: 'rescue_station',
+    group: 'safety',
+    name: 'Rettungsstation',
+    tagline: 'Pistenrettung und Sanität',
+    description:
+      'Eine besetzte Rettungsstation. Gäste fühlen sich sicherer (Zufriedenheit), schlechtes Wetter schreckt weniger ab, und bei grosser Lawinengefahr bleibt mehr vom Berg offen.',
+    category: 'infrastructure',
+    kind: 'facility',
+    baseCost: 160_000,
+    costGrowth: 2.2,
+    maxLevel: 3,
+    requires: [
+      { id: 'snowmobile', level: 1 },
+    ],
+    effectPerLevel: 0.008,
+    upkeepPerLevel: 340,
+    buildMinutes: 10,
+    icon: 'rescue',
+  },
 };
 
 export const UPGRADE_ORDER: UpgradeId[] = [
@@ -662,6 +888,17 @@ export const UPGRADE_ORDER: UpgradeId[] = [
   'groomer_winch',
   'snowmobile',
   'service_vehicle',
+  'hiking_trails',
+  'bike_trails',
+  'bike_rental',
+  'viewing_platform',
+  'summer_toboggan',
+  'weather_station',
+  'water_reservoir',
+  'snowmaking_hp',
+  'wind_protection',
+  'avalanche_protection',
+  'rescue_station',
 ];
 
 /** Facilities with a build site (built through construction projects). */

@@ -1,5 +1,5 @@
 import { recommendUpgrade, withPriceFactor } from '../../src/game/analysis';
-import { computeEconomy } from '../../src/game/economy';
+import { economyOf } from '../../src/game/management';
 import { computeOfflineProgress } from '../../src/game/offline';
 import { advance } from '../../src/game/simulation';
 import { createInitialState } from '../../src/game/state';
@@ -50,6 +50,10 @@ export interface StrategyRun {
   purchases: { t: number; id: UpgradeId; level: number; cost: number }[];
   snapshots: Snapshot[];
   minNet: number;
+  /** Highest net per hour seen (the resort's best season). */
+  maxNet: number;
+  /** Lowest balance at any check (never in debt = solvent). */
+  minMoney: number;
   maxMoney: number;
   /** Time at which every level was bought (Infinity if never). */
   completedAt: number;
@@ -93,12 +97,12 @@ function buyAll(state: GameState, t: number, run: StrategyRun): GameState {
 
 export function runStrategy(strategy: Strategy, totalSeconds: number, checkpoints: number[], maxLevels: number, step = 5): StrategyRun {
   let state = withPriceFactor(createInitialState(T0), strategy.priceFactor);
-  const run: StrategyRun = { strategy, state, purchases: [], snapshots: [], minNet: Infinity, maxMoney: 0, completedAt: Infinity };
+  const run: StrategyRun = { strategy, state, purchases: [], snapshots: [], minNet: Infinity, maxNet: -Infinity, minMoney: Infinity, maxMoney: 0, completedAt: Infinity };
   let invested = 0;
   const pending = [...checkpoints].sort((a, b) => a - b);
   let t = 0;
   const snap = (at: GameState = state) => {
-    const eco = computeEconomy(at);
+    const eco = economyOf(at);
     invested = run.purchases.reduce((s, p) => s + p.cost, 0);
     run.snapshots.push({
       t,
@@ -113,8 +117,10 @@ export function runStrategy(strategy: Strategy, totalSeconds: number, checkpoint
     });
   };
   const track = () => {
-    const net = computeEconomy(state).netPerHour;
+    const net = economyOf(state).netPerHour;
     run.minNet = Math.min(run.minNet, net);
+    run.maxNet = Math.max(run.maxNet, net);
+    run.minMoney = Math.min(run.minMoney, state.money);
     run.maxMoney = Math.max(run.maxMoney, state.money);
     if (run.completedAt === Infinity && levelsOf(state) >= maxLevels) run.completedAt = t;
   };

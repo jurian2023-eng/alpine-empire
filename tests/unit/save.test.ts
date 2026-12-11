@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyUpgrades, createInitialState, SAVE_VERSION } from '../../src/game/state';
+import { calendarStartDay, dayIndex, effectiveSnow } from '../../src/game/world';
 import { purchaseUpgrade } from '../../src/game/upgrades';
 import { MemoryStorage } from '../../src/game/save/storage';
 import {
@@ -97,12 +98,16 @@ describe('save system', () => {
 
   it('sanitizes out-of-range and broken values', () => {
     const s = playedState();
-    const raw = { ...s, reputation: 500, snowDepth: -3, upgrades: { ...s.upgrades, lift_capacity: 999, parking: 'x' } };
+    const raw = { ...s, reputation: 500, snowDepth: -3, upgrades: { ...s.upgrades, lift_capacity: 999, parking: 'x' }, world: { ...s.world, snow: [-3, 'x', 5000] } };
     const parsed = parseSave(JSON.stringify(raw), NOW);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.state.reputation).toBe(100);
-      expect(parsed.state.snowDepth).toBe(0);
+      // Phase 06: the depth follows the snow zones (valley, mountain, summit), each sanitized.
+      expect(parsed.state.world.snow[0]).toBe(0);
+      expect(parsed.state.world.snow[1]).toBe(0); // broken zone → spread of the (clamped) stored depth 0
+      expect(parsed.state.world.snow[2]).toBe(1000);
+      expect(parsed.state.snowDepth).toBeCloseTo(effectiveSnow(parsed.state.world.snow), 9);
       expect(parsed.state.upgrades.lift_capacity).toBe(10);
       expect(parsed.state.upgrades.parking).toBe(0);
     }
@@ -163,13 +168,17 @@ describe('Phase 01 save compatibility (v1 → v3)', () => {
   };
 
   it('loads a Phase 01 save with all progress and the new facilities unbuilt', () => {
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     const parsed = parseSave(envelopeText(), NOW);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.migratedFrom).toBe(1);
     const s = parsed.state;
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(6);
+    // Phase 06: the calendar starts on the first calm day from 16 December, summer and safety unbuilt.
+    expect(dayIndex(s.world, phase01State.simTime)).toBe(calendarStartDay(s.world.seed));
+    expect(s.world.events.planned).toEqual([]);
+    expect(s.upgrades.hiking_trails + s.upgrades.weather_station).toBe(0);
     // Phase 05: no additional staff, no managers, autopilot off.
     expect(Object.values(s.management.staff).every((n) => n === 0)).toBe(true);
     expect(Object.values(s.management.managers).every((n) => n === 0)).toBe(true);

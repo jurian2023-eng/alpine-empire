@@ -16,6 +16,7 @@ import {
 } from '../../src/game/config/staff';
 import { UPGRADES } from '../../src/game/config/upgrades';
 import { computeEconomy, NO_MODIFIERS } from '../../src/game/economy';
+import { currentConditions } from '../../src/game/world';
 import {
   baseStaff,
   cappedChannels,
@@ -122,7 +123,7 @@ describe('basic staffing and payroll', () => {
     const s = mid();
     expect(payroll(s.management)).toBe(0);
     expect(economyModifiers(s)).toBe(NO_MODIFIERS);
-    expect(economyOf(s)).toEqual(computeEconomy(s));
+    expect(economyOf(s)).toEqual(computeEconomy(s, NO_MODIFIERS, currentConditions(s, NO_MODIFIERS)));
     expect(constructionSpeed(s)).toBe(1);
   });
 
@@ -132,7 +133,7 @@ describe('basic staffing and payroll', () => {
     for (const id of STAFF_GROUP_IDS) expect(baseStaff(s.upgrades, id), id).toBeGreaterThanOrEqual(baseStaff(start.upgrades, id));
     expect(baseStaff(s.upgrades, 'lift')).toBeGreaterThan(baseStaff(start.upgrades, 'lift'));
     // the staff cost item is unchanged as long as nobody is hired
-    expect(staffCosts(s)).toBe(computeEconomy(s).costs.find((c) => c.id === 'staff')!.perHour);
+    expect(staffCosts(s)).toBe(computeEconomy(s, NO_MODIFIERS, currentConditions(s, NO_MODIFIERS)).costs.find((c) => c.id === 'staff')!.perHour);
   });
 
   it('extra staff costs a growing one-off fee plus a salary in the staff cost item', () => {

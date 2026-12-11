@@ -1,3 +1,4 @@
+import { currentConditions } from './world';
 import {
   AUTOPILOT,
   AUTOPILOT_PERMISSION_IDS,
@@ -235,6 +236,10 @@ function buildModifiers(u: UpgradeLevels, m: ManagementState): { mods: EconomyMo
     services: 1 + ch.services,
     pisteCapacity: 1 + ch.pisteCapacity,
     payroll: payroll(m),
+    // Phase 06: managers use weather and seasons (see world.ts → buildConditions).
+    snowmakingEffect: m.managers.piste_manager > 0 ? 1.15 : 1,
+    windSensitivity: m.managers.tech_lead > 0 ? 0.9 : 1,
+    seasonDemand: m.managers.marketing_lead > 0 ? 1.03 : 1,
   };
   return { mods, channels: ch };
 }
@@ -363,8 +368,10 @@ export function modifiersFrom(state: Pick<GameState, 'upgrades' | 'management'>,
 }
 
 /** Current economy of a state including staff, managers, training and maintenance. */
-export function economyOf(state: Pick<GameState, 'upgrades' | 'management' | 'reputation' | 'snowDepth' | 'simTime' | 'pricing'>): Economy {
-  return computeEconomy(state, economyModifiers(state));
+export function economyOf(state: Pick<GameState, 'upgrades' | 'management' | 'reputation' | 'snowDepth' | 'simTime' | 'pricing'> & { world?: GameState['world'] }): Economy {
+  const mods = economyModifiers(state);
+  // Phase 06: today's weather, season and snow (without a world: the constant winter of 0.5.0).
+  return state.world ? computeEconomy(state, mods, currentConditions(state as Pick<GameState, 'world' | 'upgrades' | 'simTime'>, mods)) : computeEconomy(state, mods);
 }
 
 /** Long-term economy of a state including the lasting management effects. */

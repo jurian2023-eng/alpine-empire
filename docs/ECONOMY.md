@@ -152,3 +152,20 @@ Jedes Gebäude hat eine **Kapazität** (Gäste/Std.), einen Zuwachs je Stufe und
 
 ### Rechenaufwand
 `computeEconomy()` läuft in der Simulation einmal pro simulierter Sekunde, bei 24 Std. Abwesenheit also 20'000-mal. Alles, was nur von den Stufen abhängt, wird pro Stufenkombination einmal berechnet (`levelStatics()`): Liftkapazitäten, Parkplatz, Pisten, Fuhrpark, Attraktivität des Netzes, Richtpreis und Fixkosten. Preis, Ruf, Schnee und `EconomyModifiers` bleiben ungecacht. Die Ergebnisse sind bitgleich zur Rechnung ohne Cache (`tests/unit/offline-perf.test.ts`).
+
+## 10. Phase 06 – Wetter, Jahreszeiten und Ganzjahresbetrieb
+
+Ausführlich in `docs/WEATHER_SYSTEM.md`, `docs/SEASONS.md` und `docs/SUMMER_OPERATIONS.md`. Hier nur, wie es in die Wirtschaft eingreift:
+
+- **Tagesbedingungen statt Dauerwinter:** `computeEconomy(state, mods, cond)` erhält die Bedingungen des Spieltags (`conditionsFor`):
+  - Ski- und Sommerinteresse der Saison;
+  - Wetterfaktor der Nachfrage;
+  - laufender Anteil je Lifttyp (Wind);
+  - offene Pisten je Zone (Schnee, Lawinengefahr);
+  - Stimmung und Anteil der Innenbereiche.
+- **Jeder Gast zählt einmal:** Im Sommer kommen dieselben fünf Gästegruppen mit Sommertätigkeiten. Im Frühling und Herbst teilen sie sich nach Saisoninteresse auf Ski und Sommer auf. Skiverleih und Skischule verdienen nur an Skigästen, Restaurants und Hotels das ganze Jahr.
+- **Keine Doppelwirkung:** Die Wetterfaktoren sind eigene, gedeckelte Faktoren. Manager-Kanäle (`EconomyModifiers`) werden nicht mit ihnen multipliziert, und die beste Wetterlage hebt die Nachfrage nur um wenige Prozent (Unit-Test «effects are capped»).
+- **Nebensaison:** Stillstehende Anlagen kosten 45 % ihrer Fixkosten (`STANDBY_COST_SHARE`), stillstehende Schneekanonen 35 % (`SNOW.idleCostShare`). Ein Gebiet ohne Sommerangebote macht über das Jahr Gewinn und hat höchstens kleine Verluste in der Zwischensaison (Unit-Test «never goes bankrupt»).
+- **Prognosen** (Karten, Empfehlung, Autopilot) zeigen das **Jahresmittel** aus vier Saison-Stützpunkten («Ø Jahr»). Die Kopfzeile zeigt den aktuellen Tag.
+- **Veranstaltungen:** Die Kosten fallen bei der Planung an. Sie bringen Zusatznachfrage oder Startgelder nur an ihren Spieltagen, als eigene Einnahmenzeile «Veranstaltungen» im Finanzverlauf.
+- **Rechenaufwand:** Die Tagesbedingungen werden einmal je Spieltag berechnet. In ruhigen Phasen rechnet die Simulation in Schritten bis 60 s (`BALANCE.quietStep`, siehe `docs/TECHNICAL_ARCHITECTURE.md`).

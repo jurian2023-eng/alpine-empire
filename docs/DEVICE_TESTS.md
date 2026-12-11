@@ -37,7 +37,7 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 
 ## 2. Versionen 0.3.0-alpha, 0.4.0-alpha und 0.5.0-alpha
 
-**Kein Test auf echter Hardware.** Weder 0.3.0-alpha noch 0.4.0-alpha (live seit 2026-12-11, Phase 04.1) noch 0.5.0-alpha (Branch, nicht veröffentlicht) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Die Gerätetests bleiben ein eigener Abnahmepunkt des Auftraggebers. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
+**Kein Test auf echter Hardware.** Weder 0.3.0-alpha noch 0.4.0-alpha noch 0.5.0-alpha (live seit 2026-12-11, Phase 05.1) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Die Gerätetests bleiben ein eigener Abnahmepunkt des Auftraggebers. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
 
 ### Empfohlene Prüfpunkte für 0.4.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
 1. **Update von 0.3.0:** Hinweis «Neue Version verfügbar» erscheint. Nach «Speichern & aktualisieren» bleiben Kontostand, Stufen und Ticketpreis erhalten.
@@ -55,6 +55,16 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 4. **Autopilot:** CEO einstellen, eine Berechtigung einschalten, Autopilot einschalten. Nach 30 Min. stehen Entscheidungen im Protokoll.
 5. **Offline mit Autopilot:** «auch offline entscheiden» einschalten, App mehrere Stunden schliessen. Danach erscheint der CEO-Bericht mit Betriebsergebnis, Investitionen und Gründen.
 6. **Sichtbares Personal** in der 3D-Welt (Werkstatt, Skischule, Talstation); Bildrate im voll ausgebauten Gebiet.
+
+### Empfohlene Prüfpunkte für 0.6.0-alpha auf dem iPhone 12 und iPad (nach Freigabe und Veröffentlichung)
+0.6.0-alpha (Phase 06) ist **nicht veröffentlicht** und wurde **nicht auf echter Hardware** geprüft.
+1. **Update von 0.5.0:** Kontostand, Stufen, Personal, Autopilot-Einstellungen und laufende Bauprojekte bleiben erhalten. Das Datum steht in der zweiten Dezemberhälfte. Die neuen Erlaubnisse «Sommerangebote», «Sicherheit» und «Veranstaltungen» sind aus.
+2. **Wetter-Chip und Panel «Wetter und Saison»:** Chip in der Weltansicht antippen. Das Panel öffnet sich unter den Kennzahlen, scrollt und lässt sich schliessen. Die Prognose ist seitlich verschiebbar. Prüfen in Hoch- und Querformat.
+3. **Jahreszeiten-Shader** (WebGL 2 auf iOS 18): Schneegrenze, grüne Wiesen im Sommer, Herbstfarben. Fehlt ein Effekt oder erscheint ein schwarzes Gelände, bitte mit Screenshot melden. Die Einstellung «Jahreszeiten darstellen» aus → immer Winter.
+4. **Wettereffekte:** Schneefall, Regen, Nebel und Sturm sichtbar; Bildrate und Wärme bei Schneesturm (Qualität Mittel und Niedrig).
+5. **Menü «Bauen»:** Gruppen «Sommer» und «Sicherheit»; Karten mit «Ø Jahr»-Prognose lesbar.
+6. **Offline über mehrere Spieltage:** Die App 6–24 Std. schliessen. Danach zeigt der Bericht den Abschnitt «Wetter und Saison» mit Wettertagen, Schneefall und Sperren.
+7. **2D-Ansicht** (WebGL aus): Saisonfarben und Wetter-Knopf vorhanden.
 
 ## 3. Referenzstand 0.4.0-alpha
 

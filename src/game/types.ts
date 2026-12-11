@@ -13,6 +13,7 @@ import type {
   ProgramId,
   StaffGroupId,
 } from './config/staff';
+import type { EventId, SeasonId, WeatherId } from './config/world';
 
 export const UPGRADE_IDS = [
   'lift_capacity',
@@ -48,6 +49,19 @@ export const UPGRADE_IDS = [
   'groomer_winch',
   'snowmobile',
   'service_vehicle',
+  // Phase 06 – summer operations
+  'hiking_trails',
+  'bike_trails',
+  'bike_rental',
+  'viewing_platform',
+  'summer_toboggan',
+  // Phase 06 – weather protection and safety
+  'weather_station',
+  'water_reservoir',
+  'snowmaking_hp',
+  'wind_protection',
+  'avalanche_protection',
+  'rescue_station',
 ] as const;
 
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -121,6 +135,55 @@ export interface GameState {
   milestones: Record<string, number>;
   /** Phase 05: staff, managers, training, maintenance, autopilot (save v5). */
   management: ManagementState;
+  /** Phase 06: calendar, weather seed, snow zones, events (save v6). */
+  world: WorldState;
+}
+
+/** A planned or running event. Days are game days of the world calendar. */
+export interface PlannedEvent {
+  id: EventId;
+  /** Game day the preparation started, the event opens and ends (exclusive). */
+  planDay: number;
+  openDay: number;
+  endDay: number;
+  cost: number;
+  /** Organised by the autopilot (marketing lead). */
+  auto: boolean;
+  /** Event revenue earned so far (CHF). */
+  earned: number;
+}
+
+export interface WorldState {
+  /** Seed of the deterministic weather (uint32). */
+  seed: number;
+  /** simTime of 1 December, year 1 (calendar start). */
+  epoch: number;
+  /** Snow depth per zone (valley, mountain, summit) in cm. */
+  snow: [number, number, number];
+  events: {
+    planned: PlannedEvent[];
+    /** Game day each kind of event last ended. */
+    last: Partial<Record<EventId, number>>;
+    held: number;
+  };
+}
+
+/** What the world did during a span (offline report). */
+export interface WorldReport {
+  /** Game days per weather kind. */
+  weather: Partial<Record<WeatherId, number>>;
+  /** Seasons that began in this span. */
+  seasons: SeasonId[];
+  /** Events that ended in this span (reputation gained). */
+  events: { id: EventId; reputation: number; revenue: number }[];
+  /** Days with closed lifts or pistes for safety reasons. */
+  closureDays: number;
+  /** Lowest and highest effective snow depth (cm). */
+  snowMin: number;
+  snowMax: number;
+  /** First and last game day of the span. */
+  fromDay: number;
+  toDay: number;
 }
 
 /** A training program or manager seminar in progress (simulated time, like construction). */
@@ -133,7 +196,7 @@ export interface TrainingProject {
   progress: number;
 }
 
-export type ManagementAction = 'upgrade' | 'hire' | 'training' | 'price' | 'plan';
+export type ManagementAction = 'upgrade' | 'hire' | 'training' | 'price' | 'plan' | 'event';
 
 /**
  * Why the autopilot acted. Stored as data; the UI writes the sentence.
@@ -142,7 +205,7 @@ export type ManagementAction = 'upgrade' | 'hire' | 'training' | 'price' | 'plan
  *  price_*: value = new price factor
  *  plan: value = expected change of net income per hour
  */
-export type ManagementReason = 'payback' | 'satisfaction' | 'growth' | 'price_profit' | 'price_growth' | 'price_satisfaction' | 'plan';
+export type ManagementReason = 'payback' | 'satisfaction' | 'growth' | 'price_profit' | 'price_growth' | 'price_satisfaction' | 'plan' | 'full_build' | 'event';
 
 export interface ManagementLogEntry {
   /** simTime (s) of the decision. */
@@ -250,7 +313,8 @@ export interface HistoryState {
 
 export type Bottleneck = 'lift' | 'parking' | 'demand';
 
-export type LiftId = 'tbar' | 'chairlift' | 'larch' | 'express' | 'gondola';
+/** 'trails': summer paths and toboggan run (valley capacity for summer guests, Phase 06). */
+export type LiftId = 'tbar' | 'chairlift' | 'larch' | 'express' | 'gondola' | 'trails';
 export type PisteId = 'beginner' | 'blue' | 'larch_blue' | 'red' | 'black';
 export type Difficulty = 'beginner' | 'blue' | 'red' | 'black';
 
@@ -286,7 +350,10 @@ export type BuildingId =
   | 'hotel'
   | 'rental'
   | 'ski_school'
-  | 'souvenir_shop';
+  | 'souvenir_shop'
+  | 'bike_rental'
+  | 'viewing_platform'
+  | 'summer_toboggan';
 
 /** Result of one guest-facing building (restaurant, hotel, rental …). */
 export interface BuildingEconomy {
@@ -319,7 +386,7 @@ export interface FleetEconomy {
 export const COST_IDS = ['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods', 'buildings', 'vehicles'] as const;
 export type CostId = (typeof COST_IDS)[number];
 
-export const REVENUE_IDS = ['tickets', 'kiosk', 'parking', 'gastronomy', 'lodging', 'services'] as const;
+export const REVENUE_IDS = ['tickets', 'kiosk', 'parking', 'gastronomy', 'lodging', 'services', 'events'] as const;
 export type RevenueId = (typeof REVENUE_IDS)[number];
 
 export interface CostItem {
@@ -378,6 +445,10 @@ export interface EconomyModifiers {
   pisteCapacity: number;
   /** Salaries of additional staff and managers per hour (part of «Personal»). */
   payroll: number;
+  /** Phase 06: piste manager (machine snow), technical lead (wind), marketing lead (season campaigns). */
+  snowmakingEffect: number;
+  windSensitivity: number;
+  seasonDemand: number;
 }
 
 /** Derived, instantaneous economic snapshot of a game state. */
@@ -445,6 +516,14 @@ export interface Economy {
   reputationTarget: number; // 0 … 100
   skiersOnSlope: number; // estimate of concurrently present visitors
   segments: SegmentEconomy[];
+  /** Phase 06: guests per hour doing summer activities (part of visitorsPerHour). */
+  summerVisitors: number;
+  /** Phase 06: share of the piste capacity open (snow and danger level), 0 … 1. */
+  pisteAvailability: number;
+  /** Phase 06: share of the piste capacity closed for safety (danger level) although it has snow, 0 … 1. */
+  pisteSafetyClosed: number;
+  /** Phase 06: share of the built lift capacity running (wind, storm, season), 0 … 1. */
+  liftAvailability: number;
 }
 
 /** Accumulated results of advancing the simulation over a time span. */
@@ -462,6 +541,8 @@ export interface ProgressReport {
   milestones: string[];
   /** Phase 05: what the management did in this span. */
   management: ManagementReport;
+  /** Phase 06: weather, seasons, events of this span. */
+  world: WorldReport;
   /** Resort before and after an absence (offline reports only, else null). */
   start: ReportSnapshot | null;
   end: ReportSnapshot | null;

@@ -165,7 +165,18 @@ export type SiteId =
   | 'souvenir_shop'
   | 'workshop'
   | 'vehicle_hall'
-  | 'parking_garage';
+  | 'parking_garage'
+  // Phase 06: summer offers and safety infrastructure
+  | 'hiking_trails'
+  | 'bike_trails'
+  | 'bike_rental'
+  | 'viewing_platform'
+  | 'summer_toboggan'
+  | 'weather_station'
+  | 'water_reservoir'
+  | 'wind_protection'
+  | 'avalanche_protection'
+  | 'rescue_station';
 
 export interface BuildSite {
   id: SiteId;
@@ -190,6 +201,16 @@ export const BUILD_SITES: Record<SiteId, BuildSite> = {
   parking_garage: { id: 'parking_garage', x: 66.5, z: 45, rot: -0.05, w: 16, d: 10 },
   mountain_hut: { id: 'mountain_hut', x: 68, z: -58, rot: -0.4, w: 9, d: 7 },
   panorama_restaurant: { id: 'panorama_restaurant', x: -77, z: -86, rot: 0.15, w: 13, d: 9 },
+  hiking_trails: { id: 'hiking_trails', x: -20, z: 8, rot: 0.2, w: 6, d: 4 },
+  bike_trails: { id: 'bike_trails', x: 40, z: -2, rot: -0.3, w: 7, d: 5 },
+  bike_rental: { id: 'bike_rental', x: 47, z: 23, rot: -0.2, w: 8, d: 6 },
+  viewing_platform: { id: 'viewing_platform', x: -96, z: -92, rot: 0.2, w: 9, d: 7 },
+  summer_toboggan: { id: 'summer_toboggan', x: 80, z: 6, rot: -0.3, w: 14, d: 8 },
+  weather_station: { id: 'weather_station', x: 38, z: -66, rot: 0, w: 5, d: 5 },
+  water_reservoir: { id: 'water_reservoir', x: 70, z: 18, rot: 0.1, w: 16, d: 10 },
+  wind_protection: { id: 'wind_protection', x: -15, z: -71, rot: 0, w: 10, d: 4 },
+  avalanche_protection: { id: 'avalanche_protection', x: -113, z: -85, rot: 0.3, w: 12, d: 6 },
+  rescue_station: { id: 'rescue_station', x: 36, z: -76, rot: -0.3, w: 8, d: 6 },
 };
 
 // ------------------------------------------------------------------- spots

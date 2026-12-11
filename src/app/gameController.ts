@@ -35,6 +35,8 @@ import { MILESTONES } from '../game/config/milestones';
 import { formatDuration } from '../game/format';
 import type { AutopilotSettings, GameState, ProgressReport, ReportSnapshot, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
+import { EVENTS, type EventId } from '../game/config/world';
+import { planEvent } from '../game/world';
 import { logError, requestPersistentStorage } from './diagnostics';
 import { applyUpdate } from './pwa';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -407,6 +409,30 @@ export class GameController {
       useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
       pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
     }
+    return true;
+  }
+
+  /** Phase 06: the player plans an event (paid now, opens after its preparation). */
+  planEvent(id: EventId): boolean {
+    this.tick();
+    const result = planEvent(this.state, id);
+    const def = EVENTS[id];
+    if (!result.ok) {
+      const text: Record<typeof result.reason, string> = {
+        season: 'Diese Veranstaltung passt nicht in die aktuelle Jahreszeit.',
+        requires: 'Dafür fehlen noch Anlagen.',
+        planned: 'Diese Veranstaltung ist bereits geplant.',
+        busy: 'Es laufen bereits zwei Veranstaltungen.',
+        cooldown: 'Diese Veranstaltung fand erst kürzlich statt.',
+        money: 'Nicht genügend Guthaben.',
+      };
+      pushToast('info', text[result.reason]);
+      return false;
+    }
+    this.state = result.state;
+    this.publish();
+    this.save();
+    pushToast('success', `${def.name} geplant (${formatCHF(result.cost)}) – Beginn in ${def.prepDays} ${def.prepDays === 1 ? 'Spieltag' : 'Spieltagen'}.`, 4000);
     return true;
   }
 

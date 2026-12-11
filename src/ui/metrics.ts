@@ -20,6 +20,14 @@ const SPEND: Metric = {
   format: (e) => formatCHF(e.revenuePerVisitor),
 };
 const COSTS: Metric = { label: 'Betriebskosten', value: (e) => -e.costsPerHour, format: (e) => `${formatCHF(e.costsPerHour)} /Std` };
+const SUMMER_GUESTS: Metric = {
+  label: 'Sommergäste (Ø Jahr)',
+  value: (e) => e.summerVisitors,
+  format: (e) => `${formatNumber(e.summerVisitors)} /Std`,
+};
+const SNOW_QUALITY: Metric = { label: 'Schneequalität (Ø)', value: (e) => e.snowQuality, format: (e) => formatPercent(e.snowQuality) };
+const NET: Metric = { label: 'Nettoertrag (Ø Jahr)', value: (e) => e.netPerHour, format: (e) => `${formatCHF(e.netPerHour)} /Std` };
+const SATISFACTION: Metric = { label: 'Zufriedenheit', value: (e) => e.satisfaction, format: (e) => formatPercent(e.satisfaction) };
 const GROOMING: Metric = {
   label: 'Präparation',
   value: (e) => e.grooming.coverage,
@@ -62,6 +70,17 @@ export const PRIMARY: Record<UpgradeId, Metric> = {
   groomer_winch: GROOMING,
   snowmobile: { label: 'Zufriedenheit', value: (e) => e.satisfaction, format: (e) => formatPercent(e.satisfaction) },
   service_vehicle: COSTS,
+  hiking_trails: SUMMER_GUESTS,
+  bike_trails: SUMMER_GUESTS,
+  bike_rental: SPEND,
+  viewing_platform: SUMMER_GUESTS,
+  summer_toboggan: SUMMER_GUESTS,
+  weather_station: NET,
+  water_reservoir: SNOW_QUALITY,
+  snowmaking_hp: SNOW_QUALITY,
+  wind_protection: { label: 'Liftverfügbarkeit (Ø Jahr)', value: (e) => e.liftAvailability, format: (e) => formatPercent(e.liftAvailability) },
+  avalanche_protection: { label: 'Offene Pisten (Ø)', value: (e) => e.pisteAvailability, format: (e) => formatPercent(e.pisteAvailability) },
+  rescue_station: SATISFACTION,
 };
 
 /** Upgrades whose effect is visible at a facility in the world. */
@@ -96,4 +115,15 @@ export const FACILITY_OF: Partial<Record<UpgradeId, FacilityId>> = {
   groomer_winch: 'grooming',
   snowmobile: 'grooming',
   service_vehicle: 'workshop',
+  hiking_trails: 'hiking_trails',
+  bike_trails: 'bike_trails',
+  bike_rental: 'bike_rental',
+  viewing_platform: 'viewing_platform',
+  summer_toboggan: 'summer_toboggan',
+  weather_station: 'weather_station',
+  water_reservoir: 'water_reservoir',
+  snowmaking_hp: 'snowmaking',
+  wind_protection: 'wind_protection',
+  avalanche_protection: 'avalanche_protection',
+  rescue_station: 'rescue_station',
 };
