@@ -46,12 +46,19 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwi
   - Migration 4 → 5 legt den Management-Block mit neutralen Standardwerten an.
   - Ein Spielstand ohne Management rechnet bitgleich wie 0.4.0 (Vergleich aller Offline-Szenarien).
 - **Offline-Bericht:** bei Autopilot-Investitionen heisst die Netto-Zeile «Betriebsergebnis».
-- `npm test`: Der Zeitgrenzwert-Test des Autopiloten läuft nach den übrigen Tests allein. Der Grenzwert bleibt 500 ms.
-- `npm run bench:offline` misst zusätzlich fünf Autopilot-Szenarien.
+- `npm test`: Die beiden Zeittests (Offline-Berechnung, Autopilot) laufen nach den übrigen Tests in einem eigenen Durchlauf, eine Datei nach der anderen. Der Phase-01-Test «computes 24 hours quickly» ist dafür unverändert nach `offline-timing.test.ts` umgezogen. Die Grenzwerte bleiben 500 ms.
+- `npm run bench:offline` misst zusätzlich fünf Autopilot-Szenarien und hat eine eigene Zeitgrenze für die Messläufe.
+- Strategien nach der Langzeitsimulation korrigiert: Regel für ungenutztes Kapital (bis 20-fache Amortisationsdauer), «Nettogewinn» mit 120 Std. Amortisation, «Zufriedenheit» mit höchstens 5 Prozentpunkten Rückgang pro Schritt (Details in `docs/AUTOPILOT.md`).
+- Angeheftete Reiterleisten in den Menüs haben einen deckenden Hintergrund.
+- Desktop: Die Kachel «Netto / Std» ist breiter, damit Millionenbeträge nicht gekürzt werden.
 - Optionen zeigen «Phase 05» statt «Phase 03».
 
 ### Behoben
 - Doppelter Punkt nach Zeitangaben («24 Std..») im Offline-Bericht und im Autopilot-Menü.
+- iPhone: Zahlen in den Budget-Kacheln brachen Buchstabe für Buchstabe um.
+- Desktop-Seitenpanel: Auswahlknöpfe «100'000» waren mit manchen Schriften abgeschnitten.
+- iPhone: Gescrollter Inhalt schien durch die angeheftete Reiterleiste.
+- Desktop: «+CHF 1.76 Mio.» wurde in der Kopfzeile gekürzt (bestand seit 0.4.0 im Vollausbau).
 
 ## [0.4.0-alpha] – veröffentlicht am 2026-12-11 (Phase 04.1)
 - PR #5 gemergt (`f3716656`), Deploy-Lauf 48780872279 erfolgreich; live `version.json` = `0.4.0-alpha-202c3749e7`. Die Live-Dateien sind byte-identisch mit dem getesteten Build.
