@@ -21,6 +21,7 @@ import {
   pisteCapacity,
   pisteList,
   referencePrice,
+  NO_MODIFIERS,
 } from '../../src/game/economy';
 import { computeOfflineProgress } from '../../src/game/offline';
 import { advance } from '../../src/game/simulation';
@@ -168,7 +169,7 @@ describe('economy cache', () => {
     expect(computeEconomy({ ...s, pricing: { ...s.pricing, ticketFactor: 1.3 } }).ticketPrice).toBeGreaterThan(base.ticketPrice);
     expect(computeEconomy({ ...s, reputation: 20 }).demand).toBeLessThan(base.demand);
     expect(computeEconomy({ ...s, snowDepth: 2 }).snowQuality).toBeLessThan(base.snowQuality);
-    const mods = { demand: 1, liftCapacity: 2, satisfaction: 0, costs: 1 };
+    const mods = { ...NO_MODIFIERS, liftCapacity: 2 };
     expect(computeEconomy(s, mods).liftCapacity).toBeCloseTo(base.liftCapacity * 2, 9);
     expect(computeEconomy(s).liftCapacity).toBe(base.liftCapacity);
   });

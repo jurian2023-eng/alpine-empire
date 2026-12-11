@@ -29,7 +29,24 @@ const SEG_WAIT_SENSITIVITY = SEGMENT_IDS.map((id) => SEGMENTS[id].waitSensitivit
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export const NO_MODIFIERS: EconomyModifiers = Object.freeze({ demand: 1, liftCapacity: 1, satisfaction: 0, costs: 1 });
+export const NO_MODIFIERS: EconomyModifiers = Object.freeze({
+  demand: 1,
+  liftCapacity: 1,
+  satisfaction: 0,
+  costs: 1,
+  energy: 1,
+  maintenance: 1,
+  vehicles: 1,
+  goods: 1,
+  snowmaking: 1,
+  grooming: 1,
+  snowQuality: 0,
+  gastronomy: 1,
+  lodging: 1,
+  services: 1,
+  pisteCapacity: 1,
+  payroll: 0,
+});
 
 /** Natural (weather-driven) snow depth in cm, deterministic in simulated time. */
 export function naturalSnowDepth(simTime: number): number {
@@ -300,13 +317,16 @@ function buildingUsage(
   visitorsBy: number[],
   mountainShare: number,
   summitShare: number,
+  mods: EconomyModifiers,
 ): BuildingEconomy[] {
   const demandOf = (useOf: Record<(typeof SEGMENT_IDS)[number], number>) =>
     visitorsBy.reduce((s, v, k) => s + v * useOf[SEGMENT_IDS[k]], 0);
   const capOf = (id: BuildingEconomy['id']) => {
     const def = BUILDING_BY_ID.get(id)!;
     const level = u[def.upgrade];
-    return level > 0 ? def.capacity + def.perLevel * (level - 1) : 0;
+    // Staff and managers can raise the capacity of a building category (factor 1 by default).
+    const staffed = def.revenue === 'gastronomy' ? mods.gastronomy : def.revenue === 'lodging' ? mods.lodging : mods.services;
+    return level > 0 ? (def.capacity + def.perLevel * (level - 1)) * staffed : 0;
   };
   const result: BuildingEconomy[] = [];
   const push = (id: BuildingEconomy['id'], demand: number) => {
@@ -369,6 +389,9 @@ interface LevelStatics {
   lifts: LiftCapacity[];
   parking: number;
   pistesCap: number;
+  /** Parts of pistesCap, needed when staff changes the grooming power. */
+  pisteBase: number;
+  patrol: number;
   grooming: GroomingEconomy;
   fleet: FleetEconomy;
   network: number[];
@@ -408,6 +431,8 @@ function levelStatics(u: UpgradeLevels): LevelStatics {
     lifts: liftCapacities(u),
     parking: parkingCapacity(u),
     pistesCap: pisteCapacity(u),
+    pisteBase: pisteList(u).reduce((s, x) => s + (x.served ? x.capacity : 0), 0),
+    patrol: 1 + UPGRADES.snowmobile.effectPerLevel * u.snowmobile,
     grooming: groomingOf(u),
     fleet: fleetOf(u),
     network: SEGMENT_IDS.map((id) => networkAttraction(u, id)),
@@ -448,11 +473,19 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   const lifts = st.lifts.map((l) => ({ ...l }));
   const lift = lifts.reduce((sum, l) => sum + l.capacity, 0) * mods.liftCapacity;
   const parking = st.parking;
-  const pistesCap = st.pistesCap;
   const grooming = { ...st.grooming };
+  let pistesCap = st.pistesCap;
+  if (mods.grooming !== 1 || mods.pisteCapacity !== 1) {
+    // More drivers or a piste manager: more grooming power → better coverage.
+    grooming.power = st.grooming.power * mods.grooming;
+    grooming.coverage = grooming.need > 0 ? Math.min(1, grooming.power / grooming.need) : 1;
+    const groomed = 1 + BALANCE.piste.groomingBonusPerLevel * u.piste_grooming * grooming.coverage;
+    pistesCap = st.pisteBase * groomed * st.patrol * mods.pisteCapacity;
+  }
   const fleet = { ...st.fleet };
 
-  const quality = snowQuality(state.snowDepth);
+  const baseQuality = snowQuality(state.snowDepth);
+  const quality = mods.snowQuality !== 0 ? Math.min(1, baseQuality + mods.snowQuality) : baseQuality;
   const reputationFactor =
     BALANCE.reputationDemandBase + (clamp(state.reputation, 0, 100) / 100) * BALANCE.reputationDemandScale;
   const chair = u.chairlift > 0 ? 1 : 0;
@@ -565,7 +598,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   }
 
   // Buildings: guests use them once per visit, limited by capacity.
-  const buildings = buildingUsage(u, visitorsBy, mountainShare, summitShare);
+  const buildings = buildingUsage(u, visitorsBy, mountainShare, summitShare, mods);
   // Coverage per building, aligned with BUILDINGS (undefined = not built).
   const coverage: (number | undefined)[] = new Array(BUILDINGS.length).fill(undefined);
   for (const b of buildings) coverage[BUILDING_INDEX.get(b.id)!] = b.demand > 0 ? b.served / b.demand : 0;
@@ -653,15 +686,16 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
   });
   const fx = st.fixed;
   const costs: CostItem[] = [
-    item('staff', 'Personal', fx.staff, c.staffPerGuest * visitorsPerHour),
-    item('energy', 'Strom Lifte', fx.energy, c.energyPerGuest * visitorsPerHour),
-    item('maintenance', 'Wartung & Unterhalt', fx.maintenance, 0),
-    item('snowmaking', 'Beschneiung', UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking, 0),
+    // Basic staff is part of the facilities; mods.payroll adds additional staff and managers.
+    item('staff', 'Personal', fx.staff + mods.payroll, c.staffPerGuest * visitorsPerHour),
+    item('energy', 'Strom Lifte', fx.energy * mods.energy, c.energyPerGuest * visitorsPerHour * mods.energy),
+    item('maintenance', 'Wartung & Unterhalt', fx.maintenance * mods.maintenance, 0),
+    item('snowmaking', 'Beschneiung', UPGRADES.snowmaking.upkeepPerLevel * u.snowmaking * mods.snowmaking, 0),
     item('grooming', 'Pistenpräparation', UPGRADES.piste_grooming.upkeepPerLevel * u.piste_grooming, 0),
     item('marketing', 'Marketing', UPGRADES.marketing.upkeepPerLevel * u.marketing, 0),
-    item('goods', 'Warenaufwand', 0, kioskRevenue * c.goodsShare + buildingGoods),
+    item('goods', 'Warenaufwand', 0, (kioskRevenue * c.goodsShare + buildingGoods) * mods.goods),
     item('buildings', 'Betrieb Gebäude', fx.buildings, 0),
-    item('vehicles', 'Fuhrpark', fx.vehicles, 0),
+    item('vehicles', 'Fuhrpark', fx.vehicles * mods.vehicles, 0),
   ];
   const costsPerHour = costs.reduce((sum, x) => sum + x.perHour, 0);
   const variableCostsPerHour = costs.reduce((sum, x) => sum + x.variablePerHour, 0);

@@ -1,9 +1,11 @@
 import { BALANCE } from './config/balance';
+import { AUTOPILOT } from './config/staff';
 import { UPGRADES, UPGRADE_ORDER } from './config/upgrades';
-import { clampPriceFactor, computeSteadyEconomy } from './economy';
+import { averageSnowDepth, clampPriceFactor, computeEconomy, computeSteadyEconomy, NO_MODIFIERS } from './economy';
+import { forecastModifiers } from './management';
 import { plannedLevels } from './construction';
 import { cloneState } from './state';
-import type { Bottleneck, Economy, GameState, UpgradeId, UpgradeLevels } from './types';
+import type { Bottleneck, Economy, EconomyModifiers, GameState, UpgradeId, UpgradeLevels } from './types';
 import { getUpgradeInfo, isUnlocked, upgradeCost, type UpgradeInfo } from './upgrades';
 
 /**
@@ -96,26 +98,50 @@ export interface UpgradeForecast {
 const cache = new Map<string, Economy>();
 const CACHE_LIMIT = 2000;
 
-function keyOf(upgrades: UpgradeLevels, factor: number): string {
+function keyOf(upgrades: UpgradeLevels, factor: number, mods: EconomyModifiers): string {
   let key = clampPriceFactor(factor).toFixed(2);
   for (const id of UPGRADE_ORDER) key += ',' + upgrades[id];
+  if (mods !== NO_MODIFIERS) {
+    key += '|';
+    for (const v of Object.values(mods)) key += v + ',';
+  }
   return key;
 }
 
-export function steadyFor(upgrades: UpgradeLevels, factor: number): Economy {
-  const key = keyOf(upgrades, factor);
+/**
+ * Long-term economy for levels, price and the management's static effects
+ * (staff, managers, training, maintenance plan – see management.ts →
+ * forecastModifiers). Without modifiers it is the Phase 04 forecast.
+ */
+export function steadyFor(upgrades: UpgradeLevels, factor: number, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+  const key = keyOf(upgrades, factor, mods);
   const hit = cache.get(key);
   if (hit) return hit;
-  const eco = computeSteadyEconomy({
-    upgrades,
-    pricing: { ticketFactor: factor },
-    reputation: BALANCE.startReputation,
-    snowDepth: 0,
-    simTime: 0,
-  });
+  const eco = computeSteadyEconomy(
+    {
+      upgrades,
+      pricing: { ticketFactor: factor },
+      reputation: BALANCE.startReputation,
+      snowDepth: 0,
+      simTime: 0,
+    },
+    mods,
+  );
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
   cache.set(key, eco);
   return eco;
+}
+
+/**
+ * Quick estimate at a fixed reputation (one economy evaluation instead of the
+ * steady-state iteration). Only for ranking many alternatives against each
+ * other; decisions themselves are always checked with steadyFor.
+ */
+export function estimateAt(upgrades: UpgradeLevels, factor: number, reputation: number, mods: EconomyModifiers = NO_MODIFIERS): Economy {
+  return computeEconomy(
+    { upgrades, pricing: { ticketFactor: factor }, reputation, snowDepth: averageSnowDepth(upgrades), simTime: 0 },
+    mods,
+  );
 }
 
 const withLevel = (upgrades: UpgradeLevels, id: UpgradeId, delta = 1): UpgradeLevels => ({
@@ -146,13 +172,14 @@ export function missingPartner(levels: UpgradeLevels, id: UpgradeId): UpgradeId 
   return partner && levels[partner] === 0 ? partner : null;
 }
 
-function netGain(upgrades: UpgradeLevels, id: UpgradeId, factor: number): number {
-  return steadyFor(withLevel(upgrades, id), factor).netPerHour - steadyFor(upgrades, factor).netPerHour;
+function netGain(upgrades: UpgradeLevels, id: UpgradeId, factor: number, mods: EconomyModifiers): number {
+  return steadyFor(withLevel(upgrades, id), factor, mods).netPerHour - steadyFor(upgrades, factor, mods).netPerHour;
 }
 
 /** An upgrade that makes `id` profitable once bought first (or null). */
 export function findEnabler(state: GameState, id: UpgradeId): UpgradeId | null {
   const factor = state.pricing.ticketFactor;
+  const mods = forecastModifiers(state);
   const levels = baseLevels(state);
   const partner = missingPartner(levels, id);
   if (partner) return partner;
@@ -164,7 +191,7 @@ export function findEnabler(state: GameState, id: UpgradeId): UpgradeId | null {
     if (levels[other] >= def.maxLevel) continue;
     if (!isUnlocked(state, other)) continue;
     const withOther = withLevel(levels, other);
-    const gain = netGain(withOther, id, factor);
+    const gain = netGain(withOther, id, factor, mods);
     if (gain > bestGain + 1) {
       bestGain = gain;
       best = other;
@@ -176,9 +203,10 @@ export function findEnabler(state: GameState, id: UpgradeId): UpgradeId | null {
 export function forecastUpgrade(state: GameState, id: UpgradeId): UpgradeForecast {
   const info = getUpgradeInfo(state, id);
   const factor = state.pricing.ticketFactor;
+  const mods = forecastModifiers(state);
   const levels = baseLevels(state);
-  const before = steadyFor(levels, factor);
-  const after = steadyFor(withLevel(levels, id), factor);
+  const before = steadyFor(levels, factor, mods);
+  const after = steadyFor(withLevel(levels, id), factor, mods);
   const deltaNet = after.netPerHour - before.netPerHour;
   const deltaVisitors = after.visitorsPerHour - before.visitorsPerHour;
   const deltaDemand = after.demand - before.demand;
@@ -229,8 +257,9 @@ export function recommendUpgrade(state: GameState, unlockBonus = 400): UpgradeId
   let best: UpgradeId | null = null;
   let bestScore = -Infinity;
   const factor = state.pricing.ticketFactor;
+  const mods = forecastModifiers(state);
   const levels = baseLevels(state);
-  const base = steadyFor(levels, factor).netPerHour;
+  const base = steadyFor(levels, factor, mods).netPerHour;
   for (const id of UPGRADE_ORDER) {
     const info = getUpgradeInfo(state, id);
     if (info.status === 'locked' || info.status === 'max_level' || info.status === 'in_construction') continue;
@@ -239,7 +268,7 @@ export function recommendUpgrade(state: GameState, unlockBonus = 400): UpgradeId
     const partner = missingPartner(levels, id);
     const target = partner ? withLevel(withLevel(levels, id), partner) : withLevel(levels, id);
     const cost = info.cost + (partner ? upgradeCost(partner, 0) : 0);
-    const gain = steadyFor(target, factor).netPerHour - base + (levels[id] === 0 ? unlockBonus : 0);
+    const gain = steadyFor(target, factor, mods).netPerHour - base + (levels[id] === 0 ? unlockBonus : 0);
     const score = gain / cost;
     if (gain > 0 && score > bestScore) {
       bestScore = score;
@@ -300,8 +329,9 @@ export interface PriceForecast {
 /** Long-term effect of a different ticket price factor. */
 export function forecastPrice(state: GameState, factor: number): PriceForecast {
   const f = clampPriceFactor(factor);
-  const before = steadyFor(state.upgrades, state.pricing.ticketFactor);
-  const after = steadyFor(state.upgrades, f);
+  const mods = forecastModifiers(state);
+  const before = steadyFor(state.upgrades, state.pricing.ticketFactor, mods);
+  const after = steadyFor(state.upgrades, f, mods);
   return {
     factor: f,
     before,
@@ -317,8 +347,9 @@ export function bestPriceFactor(state: GameState): number {
   const p = BALANCE.pricing;
   let best: number = p.defaultFactor;
   let bestNet = -Infinity;
+  const mods = forecastModifiers(state);
   for (let f = p.minFactor; f <= p.maxFactor + 1e-9; f += p.step) {
-    const net = steadyFor(state.upgrades, f).netPerHour;
+    const net = steadyFor(state.upgrades, f, mods).netPerHour;
     if (net > bestNet + 1e-6) {
       bestNet = net;
       best = clampPriceFactor(f);
@@ -327,9 +358,13 @@ export function bestPriceFactor(state: GameState): number {
   return best;
 }
 
-/** Sets the price factor (pure). */
-export function withPriceFactor(state: GameState, factor: number): GameState {
+/**
+ * Sets the price factor (pure). A manual change has priority: the autopilot
+ * leaves the price alone for AUTOPILOT.manualHoldHours afterwards.
+ */
+export function withPriceFactor(state: GameState, factor: number, manual = true): GameState {
   const next = cloneState(state);
   next.pricing.ticketFactor = clampPriceFactor(factor);
+  if (manual) next.management.priceHoldUntil = state.simTime + AUTOPILOT.manualHoldHours * 3600;
   return next;
 }

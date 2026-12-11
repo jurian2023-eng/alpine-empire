@@ -1,7 +1,21 @@
 import { withPriceFactor } from '../game/analysis';
 import { BALANCE } from '../game/config/balance';
 import { UPGRADES } from '../game/config/upgrades';
-import { computeEconomy } from '../game/economy';
+import { withAutopilotSettings } from '../game/autopilot';
+import { MAINTENANCE, MANAGERS, PROGRAMS, STAFF_GROUPS, type MaintenancePlanId, type ManagerId, type ProgramId, type StaffGroupId } from '../game/config/staff';
+import {
+  dismissManager,
+  dismissStaff,
+  economyOf,
+  emptyManagementReport,
+  hireManager,
+  hireStaff,
+  setMaintenancePlan,
+  startTraining,
+  type ManagementFailure,
+  type ManagementResult,
+} from '../game/management';
+import { describeLogEntry } from '../game/managementText';
 import { formatCHF } from '../game/format';
 import { computeOfflineProgress } from '../game/offline';
 import {
@@ -19,7 +33,7 @@ import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
 import { MILESTONES } from '../game/config/milestones';
 import { formatDuration } from '../game/format';
-import type { GameState, ProgressReport, UpgradeId } from '../game/types';
+import type { AutopilotSettings, GameState, ProgressReport, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
 import { logError, requestPersistentStorage } from './diagnostics';
 import { applyUpdate } from './pwa';
@@ -202,11 +216,12 @@ export class GameController {
       } else this.recordEvents(result.report, true);
       this.save();
     } else if (elapsed > 0) {
-      const { state, report } = advance(this.state, elapsed, BALANCE.simStep);
+      const { state, report } = advance(this.state, elapsed, BALANCE.simStep, 'online');
       state.lastTickAt = now;
       state.stats.onlineSeconds += elapsed;
       this.state = state;
-      if (report.completed.length > 0 || report.milestones.length > 0) {
+      const managed = report.management.actionCount > 0 || report.management.trainings.length > 0;
+      if (report.completed.length > 0 || report.milestones.length > 0 || managed) {
         this.recordEvents(report, true);
         this.save();
       }
@@ -219,6 +234,14 @@ export class GameController {
    * while the player is watching, announced with a short notice.
    */
   private recordEvents(report: ProgressReport, announce: boolean): void {
+    if (announce) {
+      // The autopilot works in the background: a short notice per decision.
+      for (const a of report.management.actions) pushToast('info', `Autopilot: ${describeLogEntry(a).title}`, 4500);
+      for (const t of report.management.trainings) {
+        const name = t.kind === 'program' ? PROGRAMS[t.id as ProgramId].name : `Führungsseminar ${MANAGERS[t.id as ManagerId].name}`;
+        pushToast('success', `${name} abgeschlossen (Stufe ${t.level}).`, 4500);
+      }
+    }
     if (report.completed.length === 0 && report.milestones.length === 0) return;
     const at = this.now();
     const events = [
@@ -242,7 +265,7 @@ export class GameController {
   }
 
   private publish(): void {
-    useAppStore.setState({ game: this.state, economy: computeEconomy(this.state) });
+    useAppStore.setState({ game: this.state, economy: economyOf(this.state) });
   }
 
   /**
@@ -301,7 +324,63 @@ export class GameController {
     this.state = next;
     this.publish();
     this.save();
-    pushToast('success', `Tageskarte neu: ${formatCHF(computeEconomy(this.state).ticketPrice)}`);
+    pushToast('success', `Tageskarte neu: ${formatCHF(economyOf(this.state).ticketPrice)}`);
+  }
+
+  // ------------------------------------------------------- management
+
+  private applyManagement(result: ManagementResult, success: string): boolean {
+    if (!result.ok) {
+      pushToast(result.reason === 'insufficient_funds' ? 'warning' : 'info', MANAGEMENT_FAILURE[result.reason]);
+      return false;
+    }
+    this.state = result.state;
+    this.publish();
+    this.save();
+    pushToast('success', success);
+    return true;
+  }
+
+  hireStaff(id: StaffGroupId, count = 1): boolean {
+    this.tick();
+    const result = hireStaff(this.state, id, count);
+    const who = count === 1 ? STAFF_GROUPS[id].person : `${count} × ${STAFF_GROUPS[id].name}`;
+    return this.applyManagement(result, `Eingestellt: ${who}${result.ok ? ` (${formatCHF(result.cost)})` : ''}.`);
+  }
+
+  dismissStaff(id: StaffGroupId, count = 1): boolean {
+    this.tick();
+    return this.applyManagement(dismissStaff(this.state, id, count), `${STAFF_GROUPS[id].name}: ${count} Stelle${count === 1 ? '' : 'n'} abgebaut.`);
+  }
+
+  hireManager(id: ManagerId): boolean {
+    this.tick();
+    const result = hireManager(this.state, id);
+    return this.applyManagement(result, `${MANAGERS[id].name} eingestellt${result.ok ? ` (${formatCHF(result.cost)})` : ''}.`);
+  }
+
+  dismissManager(id: ManagerId): boolean {
+    this.tick();
+    return this.applyManagement(dismissManager(this.state, id), `${MANAGERS[id].name} hat das Unternehmen verlassen.`);
+  }
+
+  startTraining(kind: 'program' | 'seminar', id: ProgramId | ManagerId): boolean {
+    this.tick();
+    const result = startTraining(this.state, kind, id);
+    const name = kind === 'program' ? PROGRAMS[id as ProgramId].name : `Führungsseminar ${MANAGERS[id as ManagerId].name}`;
+    return this.applyManagement(result, `${name} gestartet${result.ok ? ` (${formatCHF(result.cost)})` : ''}.`);
+  }
+
+  setMaintenancePlan(plan: MaintenancePlanId): boolean {
+    this.tick();
+    return this.applyManagement(setMaintenancePlan(this.state, plan), `Wartungsplan: ${MAINTENANCE.plans[plan].name}.`);
+  }
+
+  updateAutopilot(patch: Partial<AutopilotSettings>): void {
+    this.tick();
+    this.state = withAutopilotSettings(this.state, patch);
+    this.publish();
+    this.save();
   }
 
   buyUpgrade(id: UpgradeId): boolean {
@@ -408,6 +487,7 @@ export class GameController {
       ...data.report,
       completed: Array.isArray(data.report.completed) ? data.report.completed.filter((c) => c && c.id in UPGRADES) : [],
       milestones: Array.isArray(data.report.milestones) ? data.report.milestones : [],
+      management: data.report.management && Array.isArray(data.report.management.actions) ? data.report.management : emptyManagementReport(),
     };
     useAppStore.setState({
       offlineReport: {
@@ -468,5 +548,17 @@ export class GameController {
     return this.state;
   }
 }
+
+const MANAGEMENT_FAILURE: Record<ManagementFailure, string> = {
+  insufficient_funds: 'Nicht genügend Guthaben.',
+  locked: 'Diese Stelle ist noch nicht freigeschaltet.',
+  max_reached: 'Höchststand erreicht.',
+  not_hired: 'Diese Person ist nicht angestellt.',
+  already_hired: 'Diese Stelle ist bereits besetzt.',
+  in_training: 'Diese Weiterbildung läuft bereits.',
+  no_slot: 'Es laufen bereits zwei Weiterbildungen – warte, bis eine fertig ist.',
+  nothing_to_do: 'Dafür gibt es im Skigebiet noch keine Aufgabe.',
+  invalid: 'Ungültige Auswahl.',
+};
 
 export const gameController = new GameController();

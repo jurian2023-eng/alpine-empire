@@ -1,5 +1,6 @@
 import { UPGRADES } from './config/upgrades';
 import { computeEconomy, computeSteadyEconomy } from './economy';
+import { economyModifiers, forecastModifiers } from './management';
 import { cloneState } from './state';
 import type { Economy, GameState, UpgradeId } from './types';
 import { getUpgradeInfo, type UpgradeInfo } from './upgrades';
@@ -101,7 +102,10 @@ export interface FacilityReport {
 /** Pure report for the facility info sheet. */
 export function facilityReport(state: GameState, id: FacilityId): FacilityReport {
   const def = FACILITIES[id];
-  const economy = computeEconomy(state);
+  // The same management effects on both sides isolate the facility itself.
+  const mods = economyModifiers(state);
+  const lasting = forecastModifiers(state);
+  const economy = computeEconomy(state, mods);
   if (!def.upgrade) {
     return { def, built: true, upgrade: null, economy, upkeepPerHour: economy.costsPerHour, contributionPerHour: economy.netPerHour };
   }
@@ -109,8 +113,8 @@ export function facilityReport(state: GameState, id: FacilityId): FacilityReport
   const level = state.upgrades[upgradeId];
   const without = cloneState(state);
   without.upgrades[upgradeId] = 0;
-  const upkeepPerHour = level > 0 ? economy.costsPerHour - computeEconomy(without).costsPerHour : 0;
-  const contributionPerHour = level > 0 ? computeSteadyEconomy(state).netPerHour - computeSteadyEconomy(without).netPerHour : 0;
+  const upkeepPerHour = level > 0 ? economy.costsPerHour - computeEconomy(without, mods).costsPerHour : 0;
+  const contributionPerHour = level > 0 ? computeSteadyEconomy(state, lasting).netPerHour - computeSteadyEconomy(without, lasting).netPerHour : 0;
   return {
     def,
     built: UPGRADES[upgradeId].kind === 'upgrade' || level > 0,

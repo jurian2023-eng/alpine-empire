@@ -14,6 +14,10 @@ import { SAVE_VERSION } from '../state';
  *  4 – Phase 04 (0.4.0-alpha): construction projects, new facilities and
  *      vehicles (all start unbuilt, levels are filled in by normalizeState),
  *      milestones. Milestones the resort already met are recorded silently.
+ *  5 – Phase 05 (0.5.0-alpha): staff, managers, training, maintenance and the
+ *      Alpine Autopilot. normalizeState() initialises them: no additional
+ *      staff, no managers, standard maintenance, autopilot off – no extra
+ *      costs for an existing resort, no automatic investments.
  */
 type RawState = Record<string, unknown>;
 
@@ -48,6 +52,11 @@ export const MIGRATIONS: Record<number, (raw: RawState) => RawState> = {
     construction: { projects: [] },
     milestones: null, // normalizeState() records the milestones already met
     version: 4,
+  }),
+  4: (raw) => ({
+    ...raw,
+    management: null, // normalizeState() creates the default management
+    version: 5,
   }),
 };
 

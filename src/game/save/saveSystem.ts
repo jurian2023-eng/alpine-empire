@@ -18,6 +18,21 @@ import { metMilestones } from '../milestones';
 import { MILESTONES } from '../config/milestones';
 import type { ConstructionProject, UpgradeId, UpgradeLevels } from '../types';
 import { migrateRawState, SaveVersionError } from './migrations';
+import { emptyManagement } from '../management';
+import { normalizeAutopilot } from '../autopilot';
+import {
+  AUTOPILOT,
+  MAINTENANCE,
+  MAINTENANCE_PLAN_IDS,
+  MANAGER_IDS,
+  MANAGER_SEMINAR,
+  MAX_EXTRA_STAFF,
+  PROGRAM_IDS,
+  PROGRAM_TUNING,
+  STAFF_GROUP_IDS,
+  type MaintenancePlanId,
+} from '../config/staff';
+import type { ManagementLogEntry, ManagementState, TrainingProject } from '../types';
 import type { KeyValueStorage } from './storage';
 
 export const SAVE_KEYS = {
@@ -152,6 +167,84 @@ function normalizeMilestones(raw: unknown): Record<string, number> | null {
   return out;
 }
 
+const LOG_ACTIONS = ['upgrade', 'hire', 'training', 'price', 'plan'] as const;
+const LOG_REASONS = ['payback', 'satisfaction', 'growth', 'price_profit', 'price_growth', 'price_satisfaction', 'plan'] as const;
+
+function normalizeLog(raw: unknown): ManagementLogEntry[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const out: ManagementLogEntry[] = [];
+  for (const item of list.slice(-AUTOPILOT.logSize)) {
+    const e = obj(item);
+    if (!LOG_ACTIONS.includes(e.action as (typeof LOG_ACTIONS)[number]) || typeof e.target !== 'string') continue;
+    if (!LOG_REASONS.includes(e.reason as (typeof LOG_REASONS)[number])) continue;
+    out.push({
+      t: num(e.t, 0, 0),
+      action: e.action as ManagementLogEntry['action'],
+      target: e.target.slice(0, 40),
+      amount: num(e.amount, 0, -1e15, 1e15),
+      cost: num(e.cost, 0, 0, 1e15),
+      reason: e.reason as ManagementLogEntry['reason'],
+      value: num(e.value, 0, -1e15, 1e15),
+      strategy: (['growth', 'profit', 'satisfaction', 'balanced'] as const).includes(e.strategy as 'growth') ? (e.strategy as ManagementLogEntry['strategy']) : 'balanced',
+      offline: e.offline === true,
+    });
+  }
+  return out;
+}
+
+/**
+ * Staff, managers, training, maintenance and autopilot (save v5). Missing in
+ * older saves → defaults: no additional staff, no managers, standard plan,
+ * autopilot off. Investments by the autopilot are never switched on here.
+ */
+export function normalizeManagement(raw: unknown, simTime: number): ManagementState {
+  const base = emptyManagement();
+  if (!raw || typeof raw !== 'object') {
+    base.nextDecisionAt = simTime;
+    base.nextOperationsAt = simTime;
+    return base;
+  }
+  const r = raw as Record<string, unknown>;
+  const staffRaw = obj(r.staff);
+  for (const id of STAFF_GROUP_IDS) base.staff[id] = Math.floor(num(staffRaw[id], 0, 0, MAX_EXTRA_STAFF));
+  const mgrRaw = obj(r.managers);
+  for (const id of MANAGER_IDS) base.managers[id] = Math.floor(num(mgrRaw[id], 0, 0, MANAGER_SEMINAR.maxLevel));
+  const progRaw = obj(r.programs);
+  for (const id of PROGRAM_IDS) base.programs[id] = Math.floor(num(progRaw[id], 0, 0, PROGRAM_TUNING.maxLevel));
+  const training: TrainingProject[] = [];
+  for (const item of Array.isArray(r.training) ? r.training : []) {
+    const t = obj(item);
+    const kind = t.kind === 'program' || t.kind === 'seminar' ? t.kind : null;
+    if (!kind || typeof t.id !== 'string') continue;
+    const valid = kind === 'program' ? (PROGRAM_IDS as readonly string[]).includes(t.id) : (MANAGER_IDS as readonly string[]).includes(t.id);
+    if (!valid || training.some((x) => x.kind === kind && x.id === t.id)) continue;
+    const current = kind === 'program' ? base.programs[t.id as (typeof PROGRAM_IDS)[number]] : base.managers[t.id as (typeof MANAGER_IDS)[number]];
+    const max = kind === 'program' ? PROGRAM_TUNING.maxLevel : MANAGER_SEMINAR.maxLevel;
+    // A seminar needs a hired manager; levels move one step per training.
+    if ((kind === 'seminar' && current <= 0) || current + 1 > max || t.toLevel !== current + 1) continue;
+    const duration = num(t.duration, 3600, 1, 30 * 24 * 3600);
+    training.push({ kind, id: t.id as TrainingProject['id'], toLevel: current + 1, cost: num(t.cost, 0, 0, 1e15), duration, progress: num(t.progress, 0, 0, duration) });
+    if (training.length >= PROGRAM_TUNING.slots) break;
+  }
+  base.training = training;
+  const maint = obj(r.maintenance);
+  base.maintenance = {
+    plan: MAINTENANCE_PLAN_IDS.includes(maint.plan as MaintenancePlanId) ? (maint.plan as MaintenancePlanId) : 'standard',
+    condition: num(maint.condition, MAINTENANCE.start, MAINTENANCE.min, MAINTENANCE.max),
+  };
+  base.autopilot = normalizeAutopilot(r.autopilot, base.autopilot);
+  // Bookkeeping: never in the far future (a broken save must not block decisions forever).
+  const time = (v: unknown, fallback: number) => num(v, fallback, 0, simTime + 7 * 24 * 3600);
+  base.nextDecisionAt = time(r.nextDecisionAt, simTime);
+  base.nextOperationsAt = time(r.nextOperationsAt, simTime);
+  base.priceHoldUntil = time(r.priceHoldUntil, 0);
+  base.planHoldUntil = time(r.planHoldUntil, 0);
+  base.budgetDay = Math.floor(num(r.budgetDay, 0, 0));
+  base.spentToday = num(r.spentToday, 0, 0, 1e15);
+  base.log = normalizeLog(r.log);
+  return base;
+}
+
 /**
  * Turns arbitrary (migrated) JSON into a valid GameState. Missing or broken
  * fields fall back to defaults; unknown upgrade ids are dropped; levels are
@@ -200,7 +293,9 @@ export function normalizeState(raw: unknown, now: number): GameState {
     },
     construction: { projects: normalizeProjects(r.construction, upgrades) },
     milestones: {},
+    management: emptyManagement(),
   };
+  state.management = normalizeManagement(r.management, state.simTime);
   // Older saves: milestones already met are recorded without a notice.
   state.milestones = normalizeMilestones(r.milestones) ?? metMilestones(state);
   return state;

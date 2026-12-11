@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { computeEconomy } from '../game/economy';
+import { economyOf } from '../game/management';
 import type { OfflineResult } from '../game/offline';
 import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
@@ -71,7 +71,7 @@ const initialGame = createInitialState(Date.now());
 export const useAppStore = create<AppState>(() => ({
   phase: 'loading',
   game: initialGame,
-  economy: computeEconomy(initialGame),
+  economy: economyOf(initialGame),
   settings: defaultSettings(),
   panel: 'resort',
   offlineReport: null,
