@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { continueGame, makeSave, readMoney, SAVE_KEY, seedSave } from './helpers';
+import { continueGame, CURRENT_SAVE_VERSION, expectLevel, makeSave, openCard, readMoney, SAVE_KEY, seedSave } from './helpers';
 
 interface DebugInfo {
   frames: number;
@@ -32,39 +32,72 @@ async function hudNumber(page: Page, id: string): Promise<number> {
 }
 
 test.describe('chairlift and blue piste', () => {
-  test('chairlift unlocks, can be built and adds lift capacity', async ({ page }) => {
+  test('chairlift unlocks and is ordered as a construction project', async ({ page }) => {
     await seedSave(page, saveV2({ lift_capacity: 3, parking: 4, marketing: 4 }, 25_000));
     await page.goto('./');
     await continueGame(page);
-    const has3d = await waitFor3D(page);
-    await page.getByTestId('nav-build').click();
+    await waitFor3D(page);
+    await openCard(page, 'chairlift');
     const card = page.getByTestId('upgrade-chairlift');
     await expect(card).toHaveAttribute('data-status', 'available');
+    await expect(page.getByTestId('site-chairlift')).toHaveText('Verfügbar');
+    await expect(page.getByTestId('time-chairlift')).toContainText('Min');
     await expect(page.getByTestId('buy-chairlift')).toContainText('Bauen');
     await expect(page.getByTestId('upgrade-blue_piste')).toHaveAttribute('data-status', 'locked');
     const capacityBefore = await hudNumber(page, 'hud-capacity');
     const moneyBefore = await readMoney(page);
     await page.getByTestId('buy-chairlift').click();
-    await expect(page.getByTestId('level-chairlift')).toHaveText('1');
+    // paid now, built later: level 0 until the crew is done, capacity unchanged
+    await expect(card).toHaveAttribute('data-status', 'in_construction');
+    await expect(page.getByTestId('site-chairlift')).toHaveText('Im Bau');
+    await expect(page.getByTestId('project-chairlift')).toBeVisible();
+    await expect(page.getByTestId('level-chairlift')).toHaveText('0');
     expect(await readMoney(page)).toBeLessThan(moneyBefore - 9000);
-    await expect.poll(() => hudNumber(page, 'hud-capacity')).toBeGreaterThan(capacityBefore);
-    // the blue piste is unlocked by the chairlift
+    expect(await hudNumber(page, 'hud-capacity')).toBe(capacityBefore);
+    await expect(page.getByTestId('nav-projects')).toHaveText('1');
+    // a piste can be planned while its lift is being built
     await expect(page.getByTestId('upgrade-blue_piste')).not.toHaveAttribute('data-status', 'locked');
+    await page.getByTestId('construct-tab-projects').click();
+    await expect(page.getByTestId('proj-chairlift')).toHaveAttribute('data-status', 'building');
+  });
+
+  test('a construction project finishes online: level, capacity, notice and 3D lift', async ({ page }) => {
+    test.setTimeout(150_000);
+    const save = saveV2({ lift_capacity: 3, parking: 4, marketing: 4 }, 25_000);
+    // 45 seconds of work left on the chairlift (the title screen already counts as time)
+    await seedSave(page, { ...save, version: CURRENT_SAVE_VERSION, construction: { projects: [{ id: 'chairlift', toLevel: 1, cost: 9800, duration: 240, progress: 195 }] } });
+    await page.goto('./');
+    await continueGame(page);
+    const capacityBefore = await hudNumber(page, 'hud-capacity');
+    await expectLevel(page, 'chairlift', 0);
+    await expect(page.getByTestId('site-chairlift')).toHaveText('Im Bau');
+    await expect(page.locator('.toast').filter({ hasText: 'fertiggestellt' })).toBeVisible({ timeout: 90_000 });
+    const has3d = await waitFor3D(page);
+    await expectLevel(page, 'chairlift', 1);
+    await expect.poll(() => hudNumber(page, 'hud-capacity')).toBeGreaterThan(capacityBefore);
+    await expect(page.getByTestId('site-chairlift')).toHaveText('Fertiggestellt');
+    await page.getByTestId('construct-tab-projects').click();
+    await expect(page.getByTestId('projects-empty')).toBeVisible();
+    await expect(page.getByTestId('completed-list')).toContainText('Sesselbahn');
     if (has3d) {
       await expect.poll(async () => (await debug(page)).chairlift).toBe(true);
       await expect.poll(async () => (await debug(page)).chairs).toBeGreaterThan(10);
     }
   });
 
-  test('blue piste can be built after the chairlift', async ({ page }) => {
-    await seedSave(page, saveV2({ lift_capacity: 3, chairlift: 1, parking: 4 }, 20_000));
+  test('construction continues offline and the report lists the completion', async ({ page }) => {
+    const save = saveV2({ lift_capacity: 3, chairlift: 1, parking: 4 }, 20_000);
+    await seedSave(
+      page,
+      { ...save, version: CURRENT_SAVE_VERSION, construction: { projects: [{ id: 'blue_piste', toLevel: 1, cost: 6000, duration: 180, progress: 0 }] } },
+      20 * 60_000,
+    );
     await page.goto('./');
     await continueGame(page);
     const has3d = await waitFor3D(page);
-    await page.getByTestId('nav-build').click();
-    await expect(page.getByTestId('upgrade-blue_piste')).toHaveAttribute('data-status', 'available');
-    await page.getByTestId('buy-blue_piste').click();
-    await expect(page.getByTestId('level-blue_piste')).toHaveText('1');
+    await expect(page.getByTestId('offline-completed')).toContainText('Blaue Piste');
+    await page.getByTestId('offline-close').click();
+    await expectLevel(page, 'blue_piste', 1);
     if (has3d) await expect.poll(async () => (await debug(page)).bluePiste).toBe(true);
   });
 
@@ -72,14 +105,13 @@ test.describe('chairlift and blue piste', () => {
     await seedSave(page, makeSave({ money: 4321, upgrades: { lift_capacity: 4, kiosk: 2 } }));
     await page.goto('./');
     await continueGame(page);
-    await page.getByTestId('nav-build').click();
-    await expect(page.getByTestId('level-lift_capacity')).toHaveText('4');
-    await expect(page.getByTestId('level-kiosk')).toHaveText('2');
-    await expect(page.getByTestId('level-chairlift')).toHaveText('0');
+    await expectLevel(page, 'lift_capacity', 4);
+    await expectLevel(page, 'kiosk', 2);
+    await expectLevel(page, 'chairlift', 0);
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('save-now').click();
     const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), SAVE_KEY);
-    expect(stored.version).toBe(3);
+    expect(stored.version).toBe(CURRENT_SAVE_VERSION);
     expect(stored.state?.upgrades?.chairlift ?? stored.upgrades?.chairlift).toBe(0);
   });
 });

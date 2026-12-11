@@ -42,6 +42,8 @@ export interface WorldSnapshot {
   unlocked?: Partial<Record<UpgradeId, boolean>>;
 }
 
+/** Height of the tap zone of a built facility or construction site (m). */
+const SITE_PROXY_HEIGHT = 7;
 const CAR_COLORS = ['#c8352e', '#e8e8ea', '#1d2f4f', '#4c5a6b', '#2f6fd6', '#111418', '#9aa5b1', '#d6ae5b'];
 
 /**
@@ -174,6 +176,7 @@ export class GameRenderer {
   private agentScale = 14;
   private hour = 11;
   private pickables = new THREE.Group();
+  private siteProxies = new Map<string, THREE.Mesh>();
   private raycaster = new THREE.Raycaster();
   private pointers = new Map<number, { x: number; y: number; t: number }>();
   private multiTouch = false;
@@ -326,12 +329,30 @@ export class GameRenderer {
 
   // ------------------------------------------------------------- picking
 
-  private proxyBox(id: FacilityId, x: number, z: number, w: number, h: number, d: number, yaw = 0, lift = 0): void {
+  private proxyBox(id: FacilityId, x: number, z: number, w: number, h: number, d: number, yaw = 0, lift = 0): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
     mesh.position.set(x, this.hf.heightAt(x, z) + h / 2 + lift, z);
     mesh.rotation.y = yaw;
     mesh.userData.facility = id;
     this.pickables.add(mesh);
+    return mesh;
+  }
+
+  /**
+   * A free plot is flat – its tap zone must not stand in front of the
+   * buildings behind it. Sites with a building or a construction site get a
+   * full-height zone.
+   */
+  private updateSiteProxies(upgrades: UpgradeLevels, projects: { id: string }[]): void {
+    for (const site of Object.values(BUILD_SITES)) {
+      const mesh = this.siteProxies.get(site.id);
+      if (!mesh) continue;
+      const tall = upgrades[site.id] > 0 || projects.some((p) => p.id === site.id);
+      const h = tall ? SITE_PROXY_HEIGHT : 1.2;
+      mesh.scale.y = h / SITE_PROXY_HEIGHT;
+      mesh.position.y = this.hf.heightAt(site.x, site.z) + h / 2;
+      mesh.updateMatrixWorld(true);
+    }
   }
 
   /** Boxes following a line (lifts, pistes) so slopes are covered tightly. */
@@ -375,7 +396,9 @@ export class GameRenderer {
       const pts = curve.getSpacedPoints(Math.max(6, Math.round(curve.getLength() / 5)));
       this.proxyAlong(e.facility, pts, e.layout.width + 1, 2.2);
     }
-    for (const site of Object.values(BUILD_SITES)) this.proxyBox(site.id, site.x, site.z, site.w + 1, 7, site.d + 1, site.rot);
+    for (const site of Object.values(BUILD_SITES)) {
+      this.siteProxies.set(site.id, this.proxyBox(site.id, site.x, site.z, site.w + 1, SITE_PROXY_HEIGHT, site.d + 1, site.rot));
+    }
     this.proxyBox('grooming', SPOTS.garage.x, SPOTS.garage.y, 11, 6, 8, 0.35);
     this.proxyBox('ticket_office', SPOTS.ticket.x, SPOTS.ticket.y, 5, 4, 4, -0.2);
     this.proxyBox('kiosk', SPOTS.kiosk.x, SPOTS.kiosk.y + 1.5, 9, 4, 8, 0.35);
@@ -538,6 +561,7 @@ export class GameRenderer {
       projects: snapshot.projects ?? [],
       unlocked: snapshot.unlocked ?? {},
     });
+    this.updateSiteProxies(u, snapshot.projects ?? []);
     if (structureChanged) {
       this.skiers.setWorld(this.expansion.skierWorld(this.tbar));
       this.rebuildGlow();
