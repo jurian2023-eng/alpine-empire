@@ -68,3 +68,35 @@ export async function useSettings(target: Page | BrowserContext, settings: Recor
 }
 
 export const SETTINGS_2D = { quality: 'low', render3d: false, snowEffects: false, batterySaver: false, showFps: false, dayNight: 'cycle' };
+
+/** Facilities and vehicles live in «Bauen», instant upgrades in «Ausbau» (Phase 04). */
+const CONSTRUCTED = new Set([
+  'chairlift', 'blue_piste', 'larch_lift', 'larch_piste', 'express_lift', 'red_piste', 'gondola', 'black_piste',
+  'restaurant', 'mountain_hut', 'panorama_restaurant', 'guesthouse', 'hotel', 'rental', 'ski_school', 'souvenir_shop',
+  'workshop', 'vehicle_hall', 'parking_garage',
+]);
+const VEHICLES = new Set(['groomer_compact', 'groomer_winch', 'snowmobile', 'service_vehicle']);
+
+/** Opens the menu that holds the card of `id` (Ausbau, Bauen › Bauplätze or Bauen › Fuhrpark). */
+export async function openCard(page: Page, id: string): Promise<void> {
+  if (CONSTRUCTED.has(id) || VEHICLES.has(id)) {
+    if (!(await page.getByTestId('construct-panel').isVisible().catch(() => false))) await page.getByTestId('nav-construct').click();
+    if (VEHICLES.has(id)) await page.getByTestId('construct-tab-fleet').click();
+    else {
+      await page.getByTestId('construct-tab-sites').click();
+      await page.getByTestId('group-all').click();
+    }
+  } else if (!(await page.getByTestId('build-panel').isVisible().catch(() => false))) {
+    await page.getByTestId('nav-build').click();
+  }
+  await expect(page.getByTestId(`upgrade-${id}`)).toBeVisible();
+}
+
+/** Checks the built level shown on the card of `id`. */
+export async function expectLevel(page: Page, id: string, level: number): Promise<void> {
+  await openCard(page, id);
+  await expect(page.getByTestId(`level-${id}`)).toHaveText(String(level));
+}
+
+/** Save version written by this build (Phase 04: construction projects and milestones). */
+export const CURRENT_SAVE_VERSION = 4;

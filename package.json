@@ -1,7 +1,7 @@
 {
   "name": "alpine-empire",
   "private": true,
-  "version": "0.3.0-alpha",
+  "version": "0.4.0-alpha",
   "description": "ALPINE EMPIRE – Idle Ski Resort Manager",
   "type": "module",
   "scripts": {
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
-    "balance": "BALANCE_REPORT=1 vitest run tests/unit/balance.test.ts"
+    "balance": "BALANCE_REPORT=1 vitest run tests/unit/balance.test.ts",
+    "bench:offline": "BENCH=1 vitest run tests/unit/offline-perf.test.ts --silent=false"
   },
   "dependencies": {
     "react": "^19.2.0",

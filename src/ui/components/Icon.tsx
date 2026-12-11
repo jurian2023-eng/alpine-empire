@@ -37,6 +37,17 @@ const PATHS: Record<string, string> = {
   moon: 'M20 14.5 A8.5 8.5 0 1 1 9.5 4 A7 7 0 0 0 20 14.5 Z',
   view: 'M2 18 L8 9 L12 14 L15 10 L22 18 Z M4 21 H20',
   bolt: 'M13 2 L4 14 H11 L10 22 L20 9 H13 Z',
+  crane: 'M5 21 V4 M3 21 H9 M5 4 H21 M5 8 L9 4 M17 4 V9 M15.5 9 H18.5 V12 H15.5 Z M5 12 L9 8 M5 16 L9 12',
+  restaurant: 'M7 3 V21 M4.5 3 V8 a2.5 2.5 0 0 0 5 0 V3 M17 21 V3 c-2.5 1 -3.5 4 -3.5 7 c0 2 1.2 3 3.5 3',
+  hotel: 'M3 21 V5 H15 V21 M15 10 H21 V21 M2 21 H22 M6 8 h2 M10 8 h2 M6 12 h2 M10 12 h2 M6 16 h2 M10 16 h2 M18 13 v.01 M18 17 v.01',
+  gondola: 'M2 4 L22 2 M12 3 V7 M7 7 H17 L16 18 H8 Z M7.6 11 H16.4 M12 11 V18',
+  workshop: 'M14.5 4.5 a4 4 0 0 0 -5 5 L3.5 15.5 a2.1 2.1 0 0 0 3 3 L12.5 12.5 a4 4 0 0 0 5 -5 L15 10 L13 9 L12 7 Z',
+  garage: 'M3 21 V9 L12 4 L21 9 V21 M6.5 21 V12 H17.5 V21 M6.5 15 H17.5 M6.5 18 H17.5',
+  rental: 'M7 21 L17 3 M10 21 L20 3 M4 18 L9 19 M13 5 L18 6',
+  school: 'M2 9 L12 4 L22 9 L12 14 Z M6 11 V16 c2 2 10 2 12 0 V11 M22 9 V15',
+  shop: 'M4 8 H20 L19 21 H5 Z M8.5 8 V6 a3.5 3.5 0 0 1 7 0 V8',
+  service: 'M2 16 V9 H13 L16 5 H19 L22 10 V16 Z M6 19 a2 2 0 1 0 0 -4 a2 2 0 0 0 0 4 M17 19 a2 2 0 1 0 0 -4 a2 2 0 0 0 0 4 M13 9 V16',
+  snowmobile: 'M2 18 H20 L22 16 M4 18 L5 21 H19 M6 15 H16 L18 11 H13 L11 8 H8 L6 12 Z M12 11 h1',
 };
 
 export type IconName = keyof typeof PATHS;

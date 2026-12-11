@@ -21,6 +21,24 @@ export const FACILITY_IDS = [
   'kiosk',
   'marketing',
   'parking',
+  // Phase 04 – every new facility has its own build site in the world
+  'larch_lift',
+  'larch_piste',
+  'express_lift',
+  'red_piste',
+  'gondola',
+  'black_piste',
+  'restaurant',
+  'mountain_hut',
+  'panorama_restaurant',
+  'guesthouse',
+  'hotel',
+  'rental',
+  'ski_school',
+  'souvenir_shop',
+  'workshop',
+  'vehicle_hall',
+  'parking_garage',
 ] as const;
 
 export type FacilityId = (typeof FACILITY_IDS)[number];
@@ -45,6 +63,23 @@ export const FACILITIES: Record<FacilityId, FacilityDefinition> = {
   kiosk: { id: 'kiosk', name: 'Kiosk an der Talstation', type: 'Gastronomie', upgrade: 'kiosk' },
   marketing: { id: 'marketing', name: 'Marketing', type: 'Werbung', upgrade: 'marketing' },
   parking: { id: 'parking', name: 'Parkplatz', type: 'Zufahrt', upgrade: 'parking' },
+  larch_lift: { id: 'larch_lift', name: '4er-Sesselbahn Lärchenhang', type: 'Vierersesselbahn', upgrade: 'larch_lift' },
+  larch_piste: { id: 'larch_piste', name: 'Blaue Piste Lärchenhang', type: 'Piste · leicht (blau)', upgrade: 'larch_piste' },
+  express_lift: { id: 'express_lift', name: '6er-Sesselbahn Arvenhorn-Express', type: 'Sechsersesselbahn', upgrade: 'express_lift' },
+  red_piste: { id: 'red_piste', name: 'Rote Piste Arvenhorn', type: 'Piste · mittel (rot)', upgrade: 'red_piste' },
+  gondola: { id: 'gondola', name: 'Gondelbahn Gletscherhorn', type: 'Kabinenbahn', upgrade: 'gondola' },
+  black_piste: { id: 'black_piste', name: 'Schwarze Piste Gletscherhorn', type: 'Piste · schwer (schwarz)', upgrade: 'black_piste' },
+  restaurant: { id: 'restaurant', name: 'Restaurant Talstation', type: 'Gastronomie', upgrade: 'restaurant' },
+  mountain_hut: { id: 'mountain_hut', name: 'Berghütte Schwarzgrat', type: 'Gastronomie am Berg', upgrade: 'mountain_hut' },
+  panorama_restaurant: { id: 'panorama_restaurant', name: 'Panorama-Restaurant', type: 'Gastronomie am Gipfel', upgrade: 'panorama_restaurant' },
+  guesthouse: { id: 'guesthouse', name: 'Gästehaus Arvenblick', type: 'Unterkunft', upgrade: 'guesthouse' },
+  hotel: { id: 'hotel', name: 'Hotel Edelweiss', type: 'Unterkunft', upgrade: 'hotel' },
+  rental: { id: 'rental', name: 'Skiverleih', type: 'Dienstleistung', upgrade: 'rental' },
+  ski_school: { id: 'ski_school', name: 'Skischule Arvenalp', type: 'Dienstleistung', upgrade: 'ski_school' },
+  souvenir_shop: { id: 'souvenir_shop', name: 'Souvenirladen', type: 'Dienstleistung', upgrade: 'souvenir_shop' },
+  workshop: { id: 'workshop', name: 'Werkstatt', type: 'Technik', upgrade: 'workshop' },
+  vehicle_hall: { id: 'vehicle_hall', name: 'Fahrzeughalle', type: 'Fuhrpark', upgrade: 'vehicle_hall' },
+  parking_garage: { id: 'parking_garage', name: 'Parkhaus Talstation', type: 'Zufahrt', upgrade: 'parking_garage' },
 };
 
 export function isFacilityId(value: unknown): value is FacilityId {

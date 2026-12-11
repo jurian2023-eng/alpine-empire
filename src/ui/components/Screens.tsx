@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
 import { BALANCE } from '../../game/config/balance';
+import { MILESTONES } from '../../game/config/milestones';
+import { UPGRADES } from '../../game/config/upgrades';
 import { formatCHF, formatDuration, formatNumber, formatSignedCHF } from '../../game/format';
 import { Emblem, Icon } from './Icon';
 import { ConfirmDialog, Modal } from './Modal';
@@ -147,6 +149,41 @@ export function OfflineReportDialog() {
             <dd data-testid="offline-net">{formatSignedCHF(r.net)}</dd>
           </div>
         </dl>
+        {r.completed.length > 0 ? (
+          <section className="report__list" data-testid="offline-completed">
+            <h3>Fertiggestellt</h3>
+            <ul>
+              {r.completed.map((c, i) => (
+                <li key={`${c.id}-${c.level}-${i}`}>
+                  <Icon name="check" size={14} />
+                  <span>
+                    {UPGRADES[c.id].name}
+                    {UPGRADES[c.id].kind === 'vehicle' ? ' geliefert' : c.level > 1 ? ` – Stufe ${c.level}` : ' – in Betrieb'}
+                    <span className="is-muted"> · nach {formatDuration(c.at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {r.milestones.length > 0 ? (
+          <section className="report__list" data-testid="offline-milestones">
+            <h3>Meilensteine</h3>
+            <ul>
+              {r.milestones.map((m) => (
+                <li key={m}>
+                  <Icon name="star" size={14} />
+                  <span>{MILESTONES.find((x) => x.id === m)?.name ?? m}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {report.state.construction.projects.length > 0 ? (
+          <p className="report__sub" data-testid="offline-running">
+            Noch in Arbeit: {report.state.construction.projects.map((p) => UPGRADES[p.id].name).join(', ')}.
+          </p>
+        ) : null}
         <button className="btn btn--gold btn--large" onClick={() => gameController.dismissOfflineReport()} data-autofocus data-testid="offline-close">
           Einnahmen verbuchen
         </button>

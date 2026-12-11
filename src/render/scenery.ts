@@ -4,6 +4,10 @@ import type { HeightField } from './heightfield';
 import {
   CHAIRLIFT,
   distanceToAnyPiste,
+  distanceToAnySite,
+  EXPRESS_LIFT,
+  GONDOLA,
+  LARCH_LIFT,
   distanceToCatTrack,
   distanceToLift,
   distanceToPath,
@@ -166,6 +170,11 @@ function keepOuts(): KeepOut[] {
     { x: CHAIRLIFT.top.x, z: CHAIRLIFT.top.y, r: 10 },
     { x: TBAR.top.x + 2, z: TBAR.top.y - 1, r: 9 },
   ];
+  // Phase 04 lift stations (valley and mountain)
+  for (const l of [LARCH_LIFT, EXPRESS_LIFT, GONDOLA]) {
+    const r = l === GONDOLA ? 13 : 10;
+    k.push({ x: l.bottom.x, z: l.bottom.y, r }, { x: l.top.x, z: l.top.y, r });
+  }
   for (const h of VILLAGE_HOUSES) k.push({ x: h.x, z: h.z, r: 9 * h.size });
   return k;
 }
@@ -175,6 +184,8 @@ function isFree(x: number, z: number, keep: KeepOut[], margin = 0): boolean {
   if (distanceToAnyPiste(x, z) < 6.5 + margin) return false;
   if (distanceToLift(x, z, TBAR) < 4 + margin) return false;
   if (distanceToLift(x, z, CHAIRLIFT) < 5.5 + margin) return false;
+  for (const l of [LARCH_LIFT, EXPRESS_LIFT, GONDOLA]) if (distanceToLift(x, z, l) < l.corridor + 3.5 + margin) return false;
+  if (distanceToAnySite(x, z) < 4 + margin) return false;
   if (distanceToCatTrack(x, z) < 3.5 + margin) return false;
   if (distanceToRoad(x, z) < 6 + margin) return false;
   if (distanceToPath(x, z) < 2.5 + margin) return false;

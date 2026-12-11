@@ -1,12 +1,219 @@
-# Testbericht – Phase 03 (0.3.0-alpha)
+# Testbericht – Phase 04 (0.4.0-alpha)
 
-**Datum:** 2026-12-10 · **Version:** 0.3.0-alpha (Branch, nicht veröffentlicht)
+**Datum:** 2026-12-11 · **Version:** 0.4.0-alpha (Branch `claude/alpine-empire-phase-04`, nicht veröffentlicht)
 
-**Umgebung:** Cloud-Container (Linux, Node 22), Playwright 1.63.0.
+**Umgebung:** Cloud-Container (Linux, Node 22, 4 Kerne), Playwright 1.63.0.
 - Chromium headless mit WebGL 2 über SwiftShader (Software-Rendering)
-- Playwright-WebKit 26.6 und Firefox 155 (Linux) in einem separaten Browser-Pfad
+- Playwright-WebKit und Firefox (Linux) in einem separaten Browser-Pfad
 
-Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Die Ergebnisse der früheren Phasen stehen weiter unten.
+Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gekennzeichnet. Es wurden **keine Tests auf echten Geräten** durchgeführt. Die Ergebnisse früherer Phasen stehen weiter unten.
+
+## P4.1 Zusammenfassung
+
+| Prüfung | Befehl | Ergebnis |
+|---|---|---|
+| TypeScript (strict) + Production-Build | `npm run build` | ✅ 0 Fehler, `version.json` = `0.4.0-alpha-202c3749e7` |
+| Unit-Tests | `npm test` | ✅ **203 / 203** (23 Dateien), 2 bewusst übersprungen (Benchmark und Szenario-Export laufen nur mit `BENCH` bzw. `DUMP_FILE`) |
+| Balancing (erste 10 Std.) | `npm run balance` | ✅ 8 / 8 |
+| Langzeit 30 Tage, 7 Strategien, Offline-Zeiträume | `BALANCE_REPORT=1 npx vitest run tests/unit/{balance,longterm,offline-periods}.test.ts` | ✅ 26 / 26, Tabellen in `docs/BALANCING.md` |
+| Migration 0.2.1 / 0.3.0 | `migration-021.test.ts`, `migration-030.test.ts` | ✅ mit echten Live-Spielständen |
+| Offline-Benchmark | `npm run bench:offline` | ✅ Median ≈ 215 ms für 24 Std. (vorher ≈ 400 ms warm, ≈ 560 ms im Unit-Test) |
+| Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ 123 bestanden, 6 übersprungen (Live-Tests ohne `LIVE_URL`), 0 fehlgeschlagen, 10,8 Min. |
+| Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ 117 bestanden, 12 übersprungen, 0 fehlgeschlagen, 9,2 Min. |
+| Update-Pfade mit echtem Service Worker | Skripte, siehe P4.6 | ✅ 5 / 5 Läufe auf dem finalen Build (Chromium und WebKit) |
+| GitHub-CI | Push und PR #5 | ✅ grün für `592684a`, `5d01da5`, `ed01adb` und `48442bc` (Push und Pull Request): Typecheck, 203 Unit-Tests, Build, 123 Browser-Tests. «computes 24 hours quickly» erscheint nicht mehr unter den langsamen Tests (> 300 ms); vorher 657–1'013 ms |
+
+## P4.2 Performance der Offline-Berechnung
+
+**Befund:** Der Unit-Test «computes 24 hours quickly» (Grenzwert 500 ms) schlug auf GitHub für vier der fünf Phase-04-Commits vor der Optimierung fehl. Gemessene Werte im CI:
+
+| Commit | Dauer |
+|---|---|
+| `c37e641` | 717 ms |
+| `63dd53b` | 1'013 ms |
+| `e0bb5da` | 685 ms |
+| `47fe851` | 453 ms (grün) |
+| `5f2c84a` | 657 ms |
+
+Im Container lag der Test bei 551–568 ms (5 Läufe).
+
+**Ursache (CPU-Profil, `node --cpu-prof`):**
+- `computeEconomy()` läuft einmal pro simulierter Sekunde, bei 24 Std. Abwesenheit 20'000-mal.
+- Phase 04 hat diese Funktion stark erweitert: Netzwerk aus 4 Liften und 6 Pisten, 11 Gebäude, Fuhrpark, Liftnutzung nach Gästegruppen.
+- Der grösste Teil davon hängt nur von den Ausbaustufen ab und wurde trotzdem in jedem Schritt neu berechnet (`networkAttraction`, `liftCapacities`, `pisteCapacity`, Fixkosten mit `upkeepOf`/`staffedLevels`).
+- Dazu kamen pro Schritt neue Arrays und Closures in der Fixpunkt-Schleife der Wartezeit, wiederholte `find()`-Suchen in der Konfiguration und `Math.pow` auch ohne Überlast.
+
+**Optimierung** (Commit `592684a`, nur `src/game/economy.ts`):
+1. **Cache der stufenabhängigen Werte** (`levelStatics()`):
+   - Ein Eintrag, Schlüssel = die Werte aller 30 Stufen. Ein Vergleich von 30 Zahlen ersetzt die Neuberechnung.
+   - Der Cache wird bei jeder Stufenänderung neu berechnet, auch bei Änderungen im selben Objekt, wie sie bei der Fertigstellung von Bauprojekten passieren.
+   - Kauf, Import, Migration und Neustart sind damit abgedeckt.
+   - Preis, Ruf, Schnee und `EconomyModifiers` werden nie gecacht. Aufrufer erhalten Kopien.
+2. **Fixpunkt-Schleife** auf zwei wiederverwendeten Arrays, gleiche Rechenreihenfolge.
+3. **Vorberechnete Nachschlagetabellen** für Gebäude, Lifte und Segmentwerte; Abdeckung der Gebäude als Array statt `Map`.
+4. `Math.pow` entfällt, wenn keine Überlast besteht (pow(0, 1,3) = 0).
+
+**Messungen** (Container, 4 Kerne, keine Parallellast; je Szenario 15 Läufe, 3 Durchgänge; «erster» = kalter Lauf ohne JIT-Aufwärmung):
+
+| Szenario (24 Std. offline) | vorher: erster | vorher: Median | vorher: p90 / max | nachher: erster | nachher: Median | nachher: p90 / max |
+|---|---|---|---|---|---|---|
+| Start (neues Spiel) | 565–641 ms | 398–401 ms | 423 / 641 ms | 417–428 ms | 220–225 ms | 258 / 428 ms |
+| Mittelspiel, 4 Bauprojekte, Preis 120 % | 327–388 ms | 348–357 ms | 367 / 388 ms | 193–242 ms | 186–228 ms | 238 / 242 ms |
+| Spätspiel, 3 lange Bauprojekte, Preis 80 % | 398–404 ms | 382–384 ms | 399 / 404 ms | 239–244 ms | 230–233 ms | 236 / 244 ms |
+
+| Unit-Test «computes 24 hours quickly» (Container) | Läufe | Ergebnis |
+|---|---|---|
+| vorher (`5f2c84a`) | 5 | 551, 554, 560, 563, 568 ms – **rot** |
+| nachher, Datei einzeln | 8 | 192–225 ms, Median ≈ 215 ms – grün |
+| nachher, volle Suite parallel | 1 | 228 ms – grün |
+
+- Der kalte erste Lauf eines frischen Prozesses (Szenario «Start») liegt nachher bei 417–428 ms; die übrigen Läufe bei ≈ 180–260 ms.
+- Der Grenzwert 500 ms im Test ist **unverändert**.
+- Zahlen für echte Smartphones gibt es nicht. Sie wurden nicht gemessen.
+
+**Wirtschaftliche Korrektheit:**
+- Dieselbe Testdatei (`tests/unit/offline-perf.test.ts`) lief mit dem alten Code (`5f2c84a`, per `git stash`) und mit dem neuen. Mit `DUMP_FILE` schreibt sie alle Ergebnisse als JSON:
+  - Szenarien Start, Mittelspiel und Spätspiel × 10 Min., 1 Std., 8 Std., 24 Std. und 30 Std. (gekappt)
+  - je Lauf: Kontostand, Einnahmen und Kosten nach Kategorien, Netto, Besucher, Ruf, Schnee, Zufriedenheit und Besucher je Gästegruppe, Liftnutzung, Gebäude, Bauprojekte und Fertigstellungen, Meilensteine, Verlauf
+  - Online-Pfad: 3 Std. in 1-s-Schritten mit einem Bauauftrag dazwischen
+  - abwechselnde Berechnung zweier Spielstände mit verschiedenen Stufen
+- **Ergebnis: die beiden Dateien sind byte-identisch** (`cmp`, 286'927 Byte).
+- Die Ausgaben von `balance`, `longterm` (30 Tage, 7 Strategien) und `offline-periods` sind vorher und nachher **zeilengleich** (145 Zeilen, `diff`).
+- Neue dauerhafte Unit-Tests (4) prüfen den Cache gegen die ungecachten Hilfsfunktionen:
+  - Stufenänderung im selben Objekt, wie bei einer Fertigstellung
+  - ersetzter Spielstand (Import, Neustart)
+  - jede einzelne Stufe um 1 gesenkt
+  - Preis, Ruf, Schnee und Modifikatoren wirken weiter
+  - veränderte Rückgabewerte beeinflussen den nächsten Aufruf nicht
+- Doppelte Gutschriften und doppelte Fertigstellungen bleiben durch die bestehenden Tests ausgeschlossen (`construction.test.ts`: «multiple projects complete in order and each exactly once», «reloading never completes or credits a project twice»; `offline.test.ts`).
+
+## P4.3 Neue und geänderte Unit-Tests (Phase 04)
+
+| Datei | Tests | Prüft |
+|---|---|---|
+| `construction.test.ts` | 16 | Bauzeiten, Bezahlung bei Auftrag, Stufe erst bei Fertigstellung, Bautrupps und Warteschlange, Werkstatt-Trupp, Reihenfolge und einmalige Fertigstellung, Einkommen ab Fertigstellung (schrittweitenunabhängig), offline: Fertigstellung, kein Doppelabschluss beim Neuladen, Trupps über 24 Std. hinaus, Uhr zurückgestellt; Fahrzeug-Stellplätze; defekte Projekte im Spielstand |
+| `phase04.test.ts` | 18 | Lift nur mit offener Piste, Gondel-Anbindung, jeder Gast einmal, rote/schwarze Pisten, Präparationsleistung, 0.3.0-Wirtschaft unverändert ohne neue Anlage, Gebäude begrenzt und plausibel, Mahlzeiten und Übernachtungen ohne Doppelzählung, Prognosen und Empfehlung mit geplanten Stufen, Meilensteine, Migration v3 → v4 |
+| `phase04-ui.test.ts` | 5 | Schlepplift-Ausbau senkt nie die Einnahmen, Liftnutzung summiert sich, Anfänger am Schlepplift, Lebenszyklus der Bauplatz-Zustände |
+| `layout.test.ts` | 8 | Bauplätze ohne Überschneidung mit Pisten, Lifttrassen, Strassen, Dorf und untereinander; Stützen nicht auf Pisten; Pisten kreuzen sich nicht; Pisten abwärts, Lifte aufwärts; Anbindungen |
+| `merge.test.ts` | 2 | Zusammenführen statischer Modelle: gleiche Farben werden zu einem Mesh mit Vertex-Farben, leuchtende Teile bleiben getrennt, unterschiedliche Rauheit bleibt ein eigener Draw Call |
+| `migration-030.test.ts` | 10 | echte 0.3.0-Spielstände (lokal und Export) behalten alle Werte, Meilensteine still eingetragen, Bauauftrag möglich, Rückschreiben als v4 mit v3-Backup, Neu-Export |
+| `offline-perf.test.ts` | 4 (+2 optional) | Cache-Invalidierung und Kopien (siehe P4.2); Szenario-Export und Benchmark optional |
+| `longterm.test.ts` | 10 | 30 Tage, 7 Strategien; aktiver Vollausbau > 9 Tage, täglicher > 12 Tage, Sesselbahn < 3 Std., Gondel und Hotel > 24 Std. |
+
+## P4.4 Neue Browser-Tests (`tests/e2e/phase04.spec.ts`, angepasste Phase-02/03-Tests)
+
+| Test | Prüft |
+|---|---|
+| Baumenü | Bauplätze nach Gruppe, Gebäude in Auftrag geben, Projektfortschritt, Fuhrpark und Ziele |
+| Bautrupps und Fahrzeughalle | dritter Auftrag «wartet auf einen Bautrupp»; volle Fahrzeughalle sperrt weitere Fahrzeuge (`no_slot`) |
+| Bauplatz antippen (3D) | Info-Fenster mit Kosten, Nutzen, Bauzeit, Auftrag aus dem Fenster |
+| gesperrter Bauplatz | nennt die fehlende Voraussetzung, kein Kaufknopf |
+| Mobile Darstellung | Navigation ≥ 44 px hoch und ≥ 56 px breit, keine abgeschnittenen Reiter |
+| 0.3.0-Spielstände | localStorage-Eintrag und Export-Datei aus der Live-Version laden, als v4 speichern |
+| Sesselbahn (Phase 02, angepasst) | Bau online bis zur Fertigstellung mit Hinweis und Stufe 1 |
+| Offline-Fertigstellung | blaue Piste wird während 20 Min. Abwesenheit fertig; der Bericht nennt sie |
+
+## P4.5 Browser-Tests im Detail
+
+- **Chromium (desktop, iphone, ipad), finaler Build 202c3749e7:** 123 bestanden, 6 übersprungen, 0 fehlgeschlagen. Übersprungen sind nur die Live-Tests (`live.spec.ts`), die eine `LIVE_URL` brauchen.
+- **WebKit (iPhone, iPad) und Firefox, finaler Build:** 117 bestanden, 12 übersprungen, 0 fehlgeschlagen. Übersprungen:
+  - 6 Live-Tests ohne `LIVE_URL`, je 2 pro Projekt;
+  - Firefox: 4 Tests, weil Playwright-Firefox headless kein WebGL 2 bietet (3D-Welt, Grafikqualität, Kameraansichten, «Immer Tag»; die 2D-Ansicht wird dort in den übrigen Tests geprüft);
+  - Firefox: 2 Tests, weil Playwright-Firefox keine Service Worker unterstützt (Offline-Start, Update-Angebot).
+
+## P4.6 Update-Pfade mit echtem Service Worker
+
+Skripte in `.tmp/` (nicht im Repository). Ablauf:
+1. Zwei Builds werden nacheinander über `scripts/serve-dist.mjs` unter derselben Adresse ausgeliefert.
+2. Der Browser behält Service Worker und localStorage.
+3. Die Abwesenheit wird über `lastTickAt` simuliert (vor dem App-Start per `addInitScript`) oder echt abgewartet.
+
+Alle Läufe auf dem finalen Build `0.4.0-alpha-202c3749e7`. Für den Pfad 0.4 → 0.4′ wurde derselbe Build mit geänderter Versionskennung (`…202c3749e7x`) als «neue Version» ausgeliefert.
+
+| Pfad | Chromium | WebKit |
+|---|---|---|
+| 0.4 → 0.4′, Update vom Titelbildschirm, 20 Min. Abwesenheit | ✅ Bericht «20 Min.» wird nach dem Update erneut angezeigt; Geld 4'442 → 4'457 (keine zweite Gutschrift); nach erneutem Laden kein Bericht mehr | ✅ gleich; Geld 4'372 → 4'384 |
+| echtes 0.3.0 → 0.4.0 (Live-Build 0.3.0, 75 s echte Abwesenheit) | ✅ Spielstand v3 → v4, Liftstufe, Preis und Verlauf erhalten, Geld 188 → 533, alter Cache entfernt, keine Doppelgutschrift | ✅ Geld 186 → 451, sonst gleich |
+| echtes 0.3.0 → 0.4.0, 370 s echte Abwesenheit | – | ✅ Bericht «6 Min.», Geld 185 → 1'462, keine Doppelgutschrift |
+
+**Zeitweise Abweichung (nicht reproduziert):** Ein früherer Lauf mit 370 s Abwesenheit (WebKit, Build 3f6a30d7c4) zeigte nach dem Update von 0.3.0 keinen Offline-Bericht. Das Geld wurde trotzdem korrekt gutgeschrieben (184 → 1'462). Die Wiederholung auf dem finalen Build bestand.
+- Vermutete Ursache: Version 0.3.0 speichert bereits auf dem Titelbildschirm, bevor neu geladen wird; je nach Zeitpunkt ist die Abwesenheit danach schon verbucht.
+- Dieser Teil ist Code der Live-Version 0.3.0 und lässt sich nachträglich nicht ändern.
+- Ab 0.4.0 sichert `installUpdate()` den ungelesenen Bericht (siehe Pfad 0.4 → 0.4′).
+- Es kann keine Gutschrift verloren gehen oder doppelt erfolgen; im ungünstigen Fall fehlt einmalig nur die Anzeige.
+
+## P4.7 Grafiklast und Bundle (gemessen)
+
+**Draw Calls und Dreiecke** (`renderer.info`, Übersicht 1280 × 800, SwiftShader, Maximum aus 5 Proben):
+
+| Version | Spielstand | Qualität | Draw Calls | Dreiecke |
+|---|---|---|---|---|
+| 0.3.0 | Start | Hoch | 150 | 452k |
+| 0.3.0 | Start | Niedrig | 88 | 82k |
+| 0.3.0 | 0.3 voll ausgebaut | Hoch | 306 | 470k |
+| 0.3.0 | 0.3 voll ausgebaut | Niedrig | 175 | 91k |
+| 0.4 vor dem Zusammenführen | 0.4 voll ausgebaut | Hoch | 932 | – |
+| 0.4 vor dem Zusammenführen | 0.4 voll ausgebaut | Niedrig | 531 | – |
+| 0.4.0 | Start | Hoch | 122 | 460k |
+| 0.4.0 | Start | Niedrig | 79 | 86k |
+| 0.4.0 | 0.3 voll ausgebaut | Hoch | 200 | 477k |
+| 0.4.0 | 0.3 voll ausgebaut | Niedrig | 125 | 95k |
+| 0.4.0 | 0.4 voll ausgebaut | Hoch | 369 | 519k |
+| 0.4.0 | 0.4 voll ausgebaut | Niedrig | 238 | 122k |
+
+- Durch das Zusammenführen statischer Modelle braucht 0.4.0 bei gleichem Ausbau **weniger** Draw Calls als 0.3.0 (Start 150 → 122, 0.3-Vollausbau 306 → 200).
+- Das voll ausgebaute 0.4-Gebiet hat dreimal so viele Anlagen und braucht 369 Draw Calls.
+- Bildraten im Container sind wegen Software-Rendering nicht aussagekräftig und werden nicht angegeben.
+
+**Kein geometrisches LOD:**
+- Begründung: Die Last entsteht vor allem durch die Zahl der Objekte (Draw Calls). Dagegen helfen Zusammenführen und Instancing.
+- Die Dreiecke liegen bei «Niedrig» bei 122k im Vollausbau.
+- Ein LOD-System lohnt sich erst, wenn Messungen auf echten Geräten es nahelegen (Phase 08/09).
+
+**Bundle** (gzip -9; `npm run build` meldet mit seiner Stufe leicht abweichende Werte):
+
+| Datei | 0.3.0 roh | 0.3.0 gzip | 0.4.0 roh | 0.4.0 gzip |
+|---|---|---|---|---|
+| `index` (Spiel, UI) | 120.6 kB | 37.5 kB | 177.4 kB | 53.3 kB |
+| `GameRenderer` (3D, nachgeladen) | 93.1 kB | 31.6 kB | 131.3 kB | 43.9 kB |
+| CSS | 29.3 kB | 6.5 kB | 36.3 kB | 7.7 kB |
+| `three` (nachgeladen) | 600.1 kB | 147.5 kB | 600.1 kB | 147.5 kB |
+| `react` | 218.3 kB | 67.3 kB | 218.3 kB | 67.3 kB |
+
+Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 kB gzip, 0.4.0 ≈ 128 kB gzip.
+
+## P4.8 Visuelle Prüfung
+
+- 18 Screenshots in `docs/screenshots/phase-04/`:
+  - Gesamtgebiet, Dorf, Sesselbahnen und Gondel, rote und schwarze Piste, Hotel, Restaurant
+  - Fahrzeughalle und Werkstatt, Panorama-Restaurant, zwei Baustellen
+  - Baumenü und Projekte (Desktop), iPhone (Welt, Baumenü, aufgeklappt, Ziele), iPad quer (Welt, Fuhrpark)
+- Alle Seiten liefen ohne Konsolenfehler.
+- Zusätzlich UI-Prüfungen in 2D bei 320 px (iPhone SE), 390 px, Querformat-Handy, iPad quer und Desktop: keine abgeschnittenen Elemente.
+- **Flackern:** Bei einem früheren Lauf zeigten 2 von 18 Bildern nur den Himmel. Die Ursache war der Auflösungsschritt nach dem Zeichnen. Nach der Korrektur zeigten zwei vollständige Läufe in 18 von 18 Bildern die Welt; die Wiederholung auf dem finalen Build 202c3749e7 ebenfalls 18 von 18 (automatische Prüfung auf leere Weltbereiche: 0 verdächtig, Stichproben von Auge geprüft).
+
+## P4.9 Nicht durchgeführt / Einschränkungen
+
+- **Keine Tests auf echten Geräten** (iPhone, iPad, Mac, Android).
+- Playwright-WebKit unter Linux ist nicht gleichbedeutend mit iOS-Safari.
+- Firefox hat im Container kein WebGL 2; seine 3D-Tests werden übersprungen.
+- Keine FPS- oder Akkumessungen.
+- Kein geometrisches LOD.
+- Beim echten Update 0.3.0 → 0.4.0 kann der Offline-Bericht dieser Abwesenheit einmalig fehlen, wenn das Update auf dem Startbildschirm angewendet wird (1 von 3 WebKit-Läufen, zeitabhängig). Die Ursache liegt in 0.3.0; die Gutschrift ist in allen Läufen korrekt.
+
+## Phase 03.1 – Veröffentlichung und Live-Prüfung von 0.3.0-alpha (2026-12-11)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Merge PR #4 → `main` | `ae83f5e` |
+| Deploy-Workflow | Lauf 48730189306 erfolgreich; live `version.json` = `0.3.0-alpha-0e583e2f5b` |
+| `LIVE_URL=… npx playwright test` (Chromium) | 97 bestanden, 6 übersprungen, 2 fehlgeschlagen durch CPU-Konkurrenz im Container (zeitgleicher zweiter Lauf). Wiederholung der betroffenen Tests: 3 / 3 bestanden |
+| `PW_EXTRA=1 LIVE_URL=…` (WebKit iPhone/iPad, Firefox) | 94 bestanden, 11 übersprungen, 0 fehlgeschlagen |
+| Update 0.2.1 → 0.3.0 mit echtem Service Worker | ✅ Chromium und WebKit: Hinweis erscheint, Spielstand v2 → v3 migriert, Stufen erhalten, Abwesenheit gutgeschrieben, alter Cache gelöscht, keine Doppel-Gutschrift beim Neuladen |
+| Befund | Der Update-Hinweis lag auf dem Startbildschirm unter dem Titelbild (z-index); in 0.4.0 behoben |
+| Testdaten | echte 0.3.0-Spielstände aus der Live-Version → `tests/fixtures/*-0.3.0-alpha.json` |
+
+# Phase 03 (0.3.0-alpha)
 
 ## P3.1 Zusammenfassung
 

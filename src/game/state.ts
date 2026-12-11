@@ -3,7 +3,7 @@ import { cloneHistory, emptyHistory } from './history';
 import { UPGRADE_IDS, type GameState, type UpgradeLevels } from './types';
 
 /** Save schema version – see save/migrations.ts for the history. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function emptyUpgrades(): UpgradeLevels {
   const levels = {} as UpgradeLevels;
@@ -32,6 +32,8 @@ export function createInitialState(now: number): GameState {
     },
     history: emptyHistory(),
     tutorial: { introSeen: false, firstUpgradeDone: false },
+    construction: { projects: [] },
+    milestones: {},
   };
 }
 
@@ -43,5 +45,7 @@ export function cloneState(state: GameState): GameState {
     stats: { ...state.stats },
     history: cloneHistory(state.history),
     tutorial: { ...state.tutorial },
+    construction: { projects: state.construction.projects.map((p) => ({ ...p })) },
+    milestones: { ...state.milestones },
   };
 }

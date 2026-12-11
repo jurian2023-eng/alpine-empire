@@ -17,7 +17,9 @@ import { getBrowserStorage, MemoryStorage, type KeyValueStorage } from '../game/
 import { advance } from '../game/simulation';
 import { createInitialState } from '../game/state';
 import type { FacilityId } from '../game/facilities';
-import type { GameState, UpgradeId } from '../game/types';
+import { MILESTONES } from '../game/config/milestones';
+import { formatDuration } from '../game/format';
+import type { GameState, ProgressReport, UpgradeId } from '../game/types';
 import { purchaseUpgrade } from '../game/upgrades';
 import { logError, requestPersistentStorage } from './diagnostics';
 import { applyUpdate } from './pwa';
@@ -28,6 +30,31 @@ const TICK_MS = 250;
 const AUTOSAVE_MS = 10_000;
 /** Gaps longer than this while the page is open (e.g. suspended tab) get a report. */
 const RESUME_REPORT_SECONDS = 5 * 60;
+
+/**
+ * An offline report that was not yet acknowledged survives an update reload
+ * here (sessionStorage, this tab only). It is display-only: the credit itself
+ * is already in the save, so restoring it can never pay out twice.
+ */
+const PENDING_REPORT_KEY = 'alpine-empire.pending-report';
+const PENDING_REPORT_MAX_AGE_MS = 10 * 60 * 1000;
+
+interface PendingReport {
+  savedAt: number;
+  createdAt: number;
+  report: ProgressReport;
+  elapsedMs: number;
+  creditedSeconds: number;
+  capped: boolean;
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
 
 function makeSessionId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -82,11 +109,18 @@ export class GameController {
       }
       if (result.creditedSeconds >= BALANCE.offline.reportThresholdSeconds) {
         useAppStore.setState({ offlineReport: result });
+      } else {
+        this.restorePendingReport(now);
       }
     } else {
       this.state = createInitialState(now);
     }
 
+    try {
+      sessionStore()?.removeItem(PENDING_REPORT_KEY);
+    } catch {
+      /* storage unavailable – nothing to clean up */
+    }
     const hasExistingSave = loaded.kind === 'loaded';
     useAppStore.setState({ hasExistingSave, phase: 'title' });
     this.publish();
@@ -164,15 +198,47 @@ export class GameController {
       this.state = result.state;
       if (result.creditedSeconds >= RESUME_REPORT_SECONDS) {
         useAppStore.setState({ offlineReport: result });
-      }
+        this.recordEvents(result.report, false);
+      } else this.recordEvents(result.report, true);
       this.save();
     } else if (elapsed > 0) {
-      const { state } = advance(this.state, elapsed, BALANCE.simStep);
+      const { state, report } = advance(this.state, elapsed, BALANCE.simStep);
       state.lastTickAt = now;
       state.stats.onlineSeconds += elapsed;
       this.state = state;
+      if (report.completed.length > 0 || report.milestones.length > 0) {
+        this.recordEvents(report, true);
+        this.save();
+      }
     }
     this.publish();
+  }
+
+  /**
+   * Completed projects and reached milestones: listed in the build menu and,
+   * while the player is watching, announced with a short notice.
+   */
+  private recordEvents(report: ProgressReport, announce: boolean): void {
+    if (report.completed.length === 0 && report.milestones.length === 0) return;
+    const at = this.now();
+    const events = [
+      ...report.completed.map((c) => ({ kind: 'completed' as const, id: c.id, level: c.level, at })),
+      ...report.milestones.map((m) => ({ kind: 'milestone' as const, id: m, level: 0, at })),
+    ];
+    const store = useAppStore.getState();
+    useAppStore.setState({ events: [...events.reverse(), ...store.events].slice(0, 12) });
+    if (!announce) return;
+    for (const c of report.completed) {
+      const def = UPGRADES[c.id];
+      const what = def.kind === 'vehicle' ? 'geliefert' : c.level > 1 ? `auf Stufe ${c.level} ausgebaut` : 'fertiggestellt und in Betrieb';
+      pushToast('success', `${def.name} ${what}.`, 4500);
+      const prev = useAppStore.getState().purchaseFx;
+      useAppStore.setState({ purchaseFx: { id: c.id, n: (prev?.n ?? 0) + 1 } });
+    }
+    for (const m of report.milestones) {
+      const def = MILESTONES.find((x) => x.id === m);
+      if (def) pushToast('info', `Meilenstein erreicht: ${def.name}`, 5000);
+    }
   }
 
   private publish(): void {
@@ -245,14 +311,23 @@ export class GameController {
       if (result.reason === 'insufficient_funds') pushToast('warning', 'Nicht genügend Guthaben.');
       else if (result.reason === 'locked') pushToast('info', 'Diese Erweiterung ist noch nicht freigeschaltet.');
       else if (result.reason === 'max_level') pushToast('info', 'Maximale Stufe erreicht.');
+      else if (result.reason === 'in_construction') pushToast('info', 'Für diese Anlage läuft bereits ein Bauprojekt.');
+      else if (result.reason === 'no_slot') pushToast('info', 'Kein freier Fahrzeugplatz – zuerst die Fahrzeughalle ausbauen.');
+      else if (result.reason === 'queue_full') pushToast('info', 'Zu viele Bauprojekte geplant – warte, bis eines fertig ist.');
       return false;
     }
     this.state = result.state;
     this.publish();
     this.save();
-    const prev = useAppStore.getState().purchaseFx;
-    useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
-    pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
+    if (result.construction) {
+      const project = this.state.construction.projects.find((p) => p.id === id);
+      const kind = UPGRADES[id].kind === 'vehicle' ? 'Bestellt' : 'Bauauftrag erteilt';
+      pushToast('success', `${kind}: ${UPGRADES[id].name} (${formatCHF(result.cost)}) – fertig in ca. ${formatDuration(project?.duration ?? 0)}.`, 4000);
+    } else {
+      const prev = useAppStore.getState().purchaseFx;
+      useAppStore.setState({ purchaseFx: { id, n: (prev?.n ?? 0) + 1 } });
+      pushToast('success', `${UPGRADES[id].name} – Stufe ${this.state.upgrades[id]} (${formatCHF(result.cost)})`);
+    }
     return true;
   }
 
@@ -294,7 +369,56 @@ export class GameController {
   installUpdate(): void {
     this.tick();
     this.save();
+    this.stashPendingReport();
     if (!applyUpdate()) window.location.reload();
+  }
+
+  /** Keeps an unread offline report for the version that takes over. */
+  private stashPendingReport(): void {
+    const pending = useAppStore.getState().offlineReport;
+    if (!pending) return;
+    const data: PendingReport = {
+      savedAt: this.now(),
+      createdAt: this.state.createdAt,
+      report: pending.report,
+      elapsedMs: pending.elapsedMs,
+      creditedSeconds: pending.creditedSeconds,
+      capped: pending.capped,
+    };
+    try {
+      sessionStore()?.setItem(PENDING_REPORT_KEY, JSON.stringify(data));
+    } catch {
+      /* best effort: without storage the report is simply not shown again */
+    }
+  }
+
+  /** Shows a report stashed by stashPendingReport() – same game, recent only. */
+  private restorePendingReport(now: number): void {
+    let data: PendingReport | null = null;
+    try {
+      const raw = sessionStore()?.getItem(PENDING_REPORT_KEY);
+      data = raw ? (JSON.parse(raw) as PendingReport) : null;
+    } catch {
+      data = null;
+    }
+    if (!data || !data.report || data.createdAt !== this.state.createdAt) return;
+    const age = now - data.savedAt;
+    if (!(age >= 0 && age <= PENDING_REPORT_MAX_AGE_MS)) return;
+    const report: ProgressReport = {
+      ...data.report,
+      completed: Array.isArray(data.report.completed) ? data.report.completed.filter((c) => c && c.id in UPGRADES) : [],
+      milestones: Array.isArray(data.report.milestones) ? data.report.milestones : [],
+    };
+    useAppStore.setState({
+      offlineReport: {
+        state: this.state,
+        report,
+        elapsedMs: data.elapsedMs,
+        creditedSeconds: data.creditedSeconds,
+        capped: data.capped,
+        anomaly: 'none',
+      },
+    });
   }
 
   /** Called by the renderer when WebGL is unavailable or the context was lost. */

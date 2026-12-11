@@ -5,9 +5,9 @@ Orientierung gemäss Master Development Order V1.0. Anpassungen werden begründe
 | Phase | Titel | Status |
 |---|---|---|
 | 01 | Foundation und spielbarer Vertical Slice | ✅ abgeschlossen |
-| 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen, live als 0.2.1-alpha |
-| 03 | Wirtschaft und Besuchersimulation | ✅ umgesetzt (0.3.0-alpha, Kontrollpunkt, nicht veröffentlicht) |
-| 04 | Infrastruktur, Fahrzeuge und Gebäude | geplant |
+| 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen (0.2.1-alpha) |
+| 03 | Wirtschaft und Besuchersimulation | ✅ abgeschlossen, **live als 0.3.0-alpha** (Phase 03.1) |
+| 04 | Infrastruktur, Fahrzeuge und Gebäude | ✅ umgesetzt (0.4.0-alpha, Kontrollpunkt, nicht veröffentlicht) |
 | 05 | Personal und Automatisierung | geplant |
 | 06 | Dynamisches Wetter und Umwelt | geplant |
 | 07 | Expansion und Langzeitprogression | geplant |
@@ -33,14 +33,28 @@ Gelände 2.0, Taldorf, Seilbahn-Architektur mit 4er-Sesselbahn, blaue Piste, Tag
 
 Die Tageszeit bleibt rein optisch: keine Tageskurve der Nachfrage, weil dafür eine Entscheidung der Projektleitung nötig wäre.
 
-## Empfehlungen für Phase 04
-- **Neuer Inhalt ist der einzige ehrliche Weg zu wochenlanger Progression.** Heute ist das Gebiet nach 5–7 Tagen voll ausgebaut. Sinnvoll sind:
-  - rote und schwarze Pisten, damit die Gruppe «Erfahrene» wächst
-  - ein zweiter Sessel- oder Gondellift
-  - Restaurant/Hütte als zweite Ausgabenquelle
-- **Verwendung für Geld nach dem Vollausbau**, z. B. Erweiterungsgebiet oder Prestige-Investitionen.
-- Personal/Manager über die vorbereitete `EconomyModifiers`-Schnittstelle (Phase 05).
-- Echte Gerätemessungen: FPS, Akku, Offline-Fortschritt und PWA auf dem iPhone 12; dazu iPad und Android.
+## Phase 04 – Ergebnis
+- **Bausystem:** Aufträge, Bautrupps, Warteschlange und Bauplatz-Zustände. Bauen läuft offline über Zeitstempel weiter.
+- **Neue Anlagen:**
+  - 3 neue Lifte: 4er- und 6er-Sesselbahn, Gondelbahn
+  - 3 neue Pisten: blau, rot, schwarz
+  - 11 Gebäude mit begrenzten Einnahmen
+  - Fuhrpark mit 4 Fahrzeugtypen, Fahrzeughalle und Werkstatt
+- **Progression:** 16 Meilensteine; Menü «Bauen» mit Bauplätzen, Projekten, Fuhrpark und Zielen.
+- **Spielstand v4:** Migration getestet mit echten 0.3.0-Spielständen.
+- **Langzeit:** Vollausbau nach 13–17 Tagen statt 5–7 Tagen, über 30 Tage simuliert.
+- **Leistung:**
+  - Draw Calls im Vollausbau 932 → 369 durch das Zusammenführen statischer Modelle.
+  - Offline-Berechnung für 24 Std. im Median ≈ 215 ms statt ≈ 560 ms, mit bitgleichen Ergebnissen.
+
+## Empfehlungen für Phase 05 und später
+- **Verwendung für Geld nach dem Vollausbau** bleibt die wichtigste Lücke:
+  - Personal und Manager, die über `EconomyModifiers` Kosten senken oder Kapazität erhöhen (Phase 05)
+  - Expansion in ein zweites Tal oder Gebiet (Phase 07)
+- **Personal (Phase 05):** Die Kostenposten «Personal» und «Fuhrpark» sind getrennt; Fahrzeuge und Gebäude können Fahrer bzw. Teams erhalten.
+- **Meilensteine mit Belohnungen** wären möglich, verändern aber das Balancing. Das ist eine Entscheidung der Projektleitung.
+- **Geometrisches LOD** für ferne Gebäude, falls Gerätemessungen das nahelegen (Phase 08/09).
+- **Echte Gerätemessungen** auf iPhone 12, iPad und Android: FPS, Akku, Offline-Fortschritt, Update-Pfad.
 
 ## Frühere Empfehlungen für Phase 03 (umgesetzt bzw. entschieden)
 - Besuchersegmente (Anfänger, Familien, Könner) mit Pistenpräferenz (grün/blau, später rot/schwarz) – die Pisten- und Liftwahl der Agenten ist dafür vorbereitet.

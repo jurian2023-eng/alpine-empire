@@ -4,9 +4,9 @@ import { formatDuration } from '../../src/game/format';
 import { runStrategy, STRATEGIES, type StrategyRun } from '../support/strategies';
 
 const H = 3600;
-const CHECKPOINTS = [10 * 60, H, 8 * H, 24 * H, 72 * H, 7 * 24 * H, 14 * 24 * H, 28 * 24 * H];
+const CHECKPOINTS = [10 * 60, H, 8 * H, 24 * H, 72 * H, 7 * 24 * H, 14 * 24 * H, 30 * 24 * H];
 const MAX_LEVELS = UPGRADE_ORDER.reduce((s, id) => s + UPGRADES[id].maxLevel, 0);
-const TOTAL = 28 * 24 * H;
+const TOTAL = 30 * 24 * H;
 
 const runs = new Map<string, StrategyRun>();
 for (const s of STRATEGIES) runs.set(s.id, runStrategy(s, TOTAL, CHECKPOINTS, MAX_LEVELS, s.checkInEvery === 0 ? 20 : 10));
@@ -20,13 +20,13 @@ if (process.env.BALANCE_REPORT) {
       console.log(`| ${formatDuration(s.t)} | ${s.levels}/${MAX_LEVELS} | ${fmt(s.money)} | ${fmt(s.netPerHour)} | ${fmt(s.visitorsPerHour)} | ${s.reputation.toFixed(0)} | ${fmt(s.invested)} |`);
     }
     console.log('Stufen am Ende', JSON.stringify(run.state.upgrades));
-    console.log(`komplett ausgebaut: ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht innerhalb von 28 Tagen'}; min Netto/h ${fmt(run.minNet)}`);
-    const firsts = ['chairlift', 'blue_piste'].map((id) => `${id} @ ${run.purchases.find((p) => p.id === id) ? formatDuration(run.purchases.find((p) => p.id === id)!.t) : '–'}`);
+    console.log(`komplett ausgebaut: ${Number.isFinite(run.completedAt) ? formatDuration(run.completedAt) : 'nicht innerhalb von 30 Tagen'}; min Netto/h ${fmt(run.minNet)}`);
+    const firsts = ['chairlift', 'blue_piste', 'restaurant', 'larch_lift', 'express_lift', 'hotel', 'gondola', 'black_piste'].map((id) => `${id} @ ${run.purchases.find((p) => p.id === id) ? formatDuration(run.purchases.find((p) => p.id === id)!.t) : '–'}`);
     console.log(firsts.join(', '));
   }
 }
 
-describe('long-term progression (28 days, real offline code)', () => {
+describe('long-term progression (30 days, real offline code)', () => {
   const active = runs.get('active')!;
   const checkin = runs.get('checkin8h')!;
   const daily = runs.get('daily')!;
@@ -40,7 +40,19 @@ describe('long-term progression (28 days, real offline code)', () => {
     expect(daily.completedAt).toBeGreaterThan(6 * 24 * H);
   });
 
-  it('the current content can be completed (no dead end) within four weeks', () => {
+  it('Phase 04 content extends the full build well beyond the 5–7 days of 0.3', () => {
+    expect(active.completedAt).toBeGreaterThan(9 * 24 * H);
+    expect(daily.completedAt).toBeGreaterThan(12 * 24 * H);
+  });
+
+  it('the big projects arrive step by step: gondola and hotel only after the first day', () => {
+    const first = (id: string) => active.purchases.find((p) => p.id === id)?.t ?? Infinity;
+    expect(first('chairlift')).toBeLessThan(3 * H);
+    expect(first('gondola')).toBeGreaterThan(24 * H);
+    expect(first('hotel')).toBeGreaterThan(24 * H);
+  });
+
+  it('the current content can be completed (no dead end) within 30 days', () => {
     for (const id of ['active', 'checkin8h', 'daily', 'priceMax', 'priceMin']) {
       expect(runs.get(id)!.completedAt).toBeLessThan(TOTAL);
     }

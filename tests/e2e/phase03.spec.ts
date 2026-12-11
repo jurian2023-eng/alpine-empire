@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { continueGame, makeSave, parseCHF, SAVE_KEY, seedSave, SETTINGS_2D, useSettings } from './helpers';
+import { continueGame, CURRENT_SAVE_VERSION, expectLevel, makeSave, parseCHF, SAVE_KEY, seedSave, SETTINGS_2D, useSettings } from './helpers';
 
 /** Phase 03 – economy, analysis, finance area, price, saves of 0.2.1-alpha, mobile menus. */
 
@@ -23,7 +23,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe('saves from 0.2.1-alpha', () => {
-  test('the real localStorage save of 0.2.1-alpha loads, keeps its progress and is stored as v3', async ({ page }) => {
+  test('the real localStorage save of 0.2.1-alpha loads, keeps its progress and is stored in the current format', async ({ page }) => {
     const original = JSON.parse(LOCAL_021);
     await page.addInitScript(
       ({ key, text }) => {
@@ -36,17 +36,19 @@ test.describe('saves from 0.2.1-alpha', () => {
     await page.goto('./');
     await continueGame(page);
     await dismissReport(page);
-    await page.getByTestId('nav-build').click();
     for (const [id, level] of Object.entries(original.state.upgrades as Record<string, number>)) {
-      await expect(page.getByTestId(`level-${id}`)).toHaveText(String(level));
+      await expectLevel(page, id, level);
     }
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('save-now').click();
     const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), SAVE_KEY);
-    expect(stored.version).toBe(3);
+    expect(stored.version).toBe(CURRENT_SAVE_VERSION);
     expect(stored.state.pricing.ticketFactor).toBe(1);
     expect(stored.state.money).toBeGreaterThanOrEqual(original.state.money);
-    expect(stored.state.upgrades).toEqual(original.state.upgrades);
+    // every 0.2.1 level is kept; the new facilities start unbuilt
+    expect(stored.state.upgrades).toMatchObject(original.state.upgrades);
+    expect(stored.state.upgrades.gondola).toBe(0);
+    expect(stored.state.construction.projects).toEqual([]);
   });
 
   test('the export file of 0.2.1-alpha can be imported', async ({ page }) => {
@@ -57,9 +59,8 @@ test.describe('saves from 0.2.1-alpha', () => {
     await page.getByTestId('import-file').setInputFiles(resolve(FIXTURES, 'export-0.2.1-alpha.json'));
     await page.getByRole('dialog').getByRole('button', { name: 'Importieren' }).click();
     await dismissReport(page);
-    await page.getByTestId('nav-build').click();
-    await expect(page.getByTestId('level-chairlift')).toHaveText('1');
-    await expect(page.getByTestId('level-lift_capacity')).toHaveText('4');
+    await expectLevel(page, 'chairlift', 1);
+    await expectLevel(page, 'lift_capacity', 4);
   });
 });
 

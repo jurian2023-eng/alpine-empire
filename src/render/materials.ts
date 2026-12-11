@@ -22,6 +22,17 @@ export function mat(color: string, opts: { emissive?: string; emissiveIntensity?
   return m;
 }
 
+/** Shared vertex-coloured material for merged static geometry (merge.ts). */
+export function vertexColorMat(roughness: number, metalness: number, flatShading: boolean): THREE.MeshStandardMaterial {
+  const key = `vc|${roughness.toFixed(2)}|${metalness.toFixed(2)}|${flatShading ? 1 : 0}`;
+  let m = cache.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading, roughness, metalness });
+    cache.set(key, m);
+  }
+  return m;
+}
+
 /**
  * Materials that glow at night (windows, lamps, headlights). The daylight
  * controller scales their emissive intensity between day and night values.
@@ -38,6 +49,7 @@ export function litMat(color: string, emissive: string, day: number, night: numb
   let entry = nightLit.get(key);
   if (!entry) {
     const material = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(emissive), emissiveIntensity: day, flatShading: true, roughness: 0.6 });
+    material.userData.lit = true;
     entry = { material, day, night };
     nightLit.set(key, entry);
   }

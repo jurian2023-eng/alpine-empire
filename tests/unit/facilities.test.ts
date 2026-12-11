@@ -22,14 +22,20 @@ describe('chairlift', () => {
     expect(getUpgradeInfo(withLevels({ lift_capacity: 3 }), 'chairlift').status).toBe('available');
   });
 
-  it('purchase deducts the price and adds its own capacity to the lift system', () => {
+  it('purchase deducts the price and, once built, adds its own capacity to the lift system', () => {
     const s = withLevels({ lift_capacity: 3 }, 50_000);
     const before = computeEconomy(s);
     const r = purchaseUpgrade(s, 'chairlift');
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.money).toBe(50_000 - UPGRADES.chairlift.baseCost);
-    const after = computeEconomy(r.state);
+    // Phase 04: the chairlift is a construction project first
+    expect(r.state.upgrades.chairlift).toBe(0);
+    expect(r.state.construction.projects).toHaveLength(1);
+    const built = advance(r.state, UPGRADES.chairlift.buildMinutes! * 60 + 1, 1).state;
+    expect(built.construction.projects).toHaveLength(0);
+    const after = computeEconomy(built);
+    r.state = built;
     expect(chairliftCapacity(r.state.upgrades)).toBe(BALANCE.chairliftBaseCapacity);
     expect(after.liftCapacity).toBeCloseTo(before.liftCapacity + BALANCE.chairliftBaseCapacity, 6);
     expect(after.lifts.map((l) => l.id)).toEqual(['tbar', 'chairlift']);

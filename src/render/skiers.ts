@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HeightField } from './heightfield';
 import type { LiftRig } from './lifts';
-import { CAT_TRACK, SPOTS } from './layout';
+import { SPOTS } from './layout';
 import { Polyline } from './path';
 import type { Piste } from './piste';
 import type { Carrier } from './ropeway';
@@ -28,6 +28,10 @@ interface Agent {
   carrier: Carrier | null;
   seat: number;
   piste: Piste | null;
+  /** Ski route (cat track / traverse) between lift exit and piste. */
+  track: Polyline | null;
+  /** Rides inside a gondola cabin (not drawn). */
+  hidden: boolean;
   /** Where to go after walking (target position + next phase). */
   target: THREE.Vector3;
   next: Phase;
@@ -153,11 +157,25 @@ export interface SkierParams {
   carShare?: number;
 }
 
+/** Where a lift takes a skier: a piste, optionally reached via a ski route. */
+export interface SkierRoute {
+  piste: Piste;
+  track?: Polyline;
+  /** Skill levels that take this route (0 beginner, 1 intermediate, 2 expert). */
+  skills: readonly number[];
+}
+
+export interface SkierLift {
+  rig: LiftRig;
+  routes: SkierRoute[];
+  /** Extra "seconds" added to the lift choice per skill level (negative = preferred). */
+  preference: readonly [number, number, number];
+}
+
 export interface SkierWorld {
-  tbar: LiftRig;
-  chair: LiftRig | null;
-  beginner: Piste;
-  blue: Piste | null;
+  lifts: SkierLift[];
+  /** Practice slope used for the initial population and as fallback. */
+  home: Piste;
 }
 
 const SKILLS = [
@@ -189,7 +207,6 @@ export class SkierSystem {
   private scale = new THREE.Vector3(1.25, 1.25, 1.25);
   private v2 = new THREE.Vector2();
   private tmp = new THREE.Vector3();
-  private catTrack: Polyline;
   private lastStart = new Map<Piste, number>();
   private world: SkierWorld;
   private parkingSpawn = new THREE.Vector3(SPOTS.parking.x - 6, 0, SPOTS.parking.y + 2);
@@ -202,23 +219,26 @@ export class SkierSystem {
     this.standing = new PoseMeshes(standingPose(), maxAgents, { cloth, detail });
     this.seated = new PoseMeshes(seatedPose(), maxAgents, { cloth, detail });
     this.group.add(...this.standing.meshes, ...this.seated.meshes);
-    this.catTrack = new Polyline(CAT_TRACK.map(([x, z]) => new THREE.Vector3(x, hf.heightAt(x, z), z)));
-    this.queues.set(world.tbar, []);
+    for (const l of world.lifts) this.queues.set(l.rig, []);
     for (let i = 0; i < 12; i++) this.spawn(true);
   }
 
   /** Lifts and pistes change when facilities are built. */
   setWorld(world: SkierWorld): void {
-    const removedChair = this.world.chair && this.world.chair !== world.chair ? this.world.chair : null;
-    const removedBlue = this.world.blue && this.world.blue !== world.blue ? this.world.blue : null;
+    const rigs = new Set(world.lifts.map((l) => l.rig));
+    const pistes = new Set<Piste>([world.home]);
+    for (const l of world.lifts) for (const r of l.routes) pistes.add(r.piste);
     this.world = world;
-    if (world.chair && !this.queues.has(world.chair)) this.queues.set(world.chair, []);
-    if (removedChair) {
+    for (const rig of rigs) if (!this.queues.has(rig)) this.queues.set(rig, []);
+    for (const rig of [...this.queues.keys()]) {
+      if (rigs.has(rig)) continue;
       // riders of a removed lift (only on reset) simply leave
-      this.queues.delete(removedChair);
-      for (const a of this.agents) if (a.lift === removedChair) this.sendHome(a);
+      this.queues.delete(rig);
+      for (const a of this.agents) if (a.lift === rig) this.sendHome(a);
     }
-    if (removedBlue) for (const a of this.agents) if (a.piste === removedBlue || a.nextPiste === removedBlue) this.sendHome(a);
+    for (const a of this.agents) {
+      if ((a.piste && !pistes.has(a.piste)) || (a.nextPiste && !pistes.has(a.nextPiste))) this.sendHome(a);
+    }
   }
 
   setParams(p: SkierParams): void {
@@ -241,7 +261,14 @@ export class SkierSystem {
   }
 
   get ridingChair(): number {
-    return this.agents.filter((a) => a.phase === 'ride' && a.lift === this.world.chair).length;
+    return this.agents.filter((a) => a.phase === 'ride' && a.lift?.id === 'chairlift').length;
+  }
+
+  /** Agents riding per lift id (diagnostics). */
+  ridersByLift(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const a of this.agents) if (a.phase === 'ride' && a.lift) out[a.lift.id] = (out[a.lift.id] ?? 0) + 1;
+    return out;
   }
 
   private sendHome(a: Agent): void {
@@ -254,6 +281,9 @@ export class SkierSystem {
     a.lift = null;
     a.piste = null;
     a.nextPiste = null;
+    a.track = null;
+    a.hidden = false;
+    a.seated = false;
     a.phase = 'leave';
     a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
   }
@@ -283,6 +313,8 @@ export class SkierSystem {
       carrier: null,
       seat: 0,
       piste: null,
+      track: null,
+      hidden: false,
       target: new THREE.Vector3(),
       next: 'queue',
       nextPiste: null,
@@ -295,8 +327,8 @@ export class SkierSystem {
     a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
     if (prePopulate) {
       a.phase = 'ski';
-      a.piste = this.world.beginner;
-      a.d = r() * this.world.beginner.center.length;
+      a.piste = this.world.home;
+      a.d = r() * this.world.home.center.length;
       a.speed = a.baseSpeed;
     } else {
       this.chooseLift(a);
@@ -304,25 +336,34 @@ export class SkierSystem {
     this.agents.push(a);
   }
 
-  /** Picks the lift with the shortest expected wait (plus walking distance). */
+  /** Picks the lift with the shortest expected wait (plus walking distance and taste). */
   private chooseLift(a: Agent): void {
-    let best: LiftRig = this.world.tbar;
+    let best: LiftRig | null = null;
     let bestScore = Infinity;
-    for (const lift of [this.world.tbar, this.world.chair]) {
-      if (!lift) continue;
+    for (const l of this.world.lifts) {
+      if (!l.routes.some((r) => r.skills.includes(a.skill))) continue;
+      const lift = l.rig;
       const queue = this.queues.get(lift) ?? [];
       const rate = (lift.seats * lift.rope.speed) / Math.max(1, lift.rope.spacing());
       const walk = Math.hypot(a.pos.x - lift.queueBase.x, a.pos.z - lift.queueBase.z) / 2.2;
-      // beginners stay on the practice slope, experienced skiers prefer the chairlift
-      const preference = lift === this.world.chair ? (a.skill === 0 ? 25 : a.skill === 2 ? -8 : 0) : 0;
-      const score = queue.length / Math.max(0.05, rate) + walk + preference + this.rand() * 6;
+      const score = queue.length / Math.max(0.05, rate) + walk + l.preference[a.skill] + this.rand() * 6;
       if (score < bestScore) {
         bestScore = score;
         best = lift;
       }
     }
-    a.lift = best;
+    a.lift = best ?? this.world.lifts[0].rig;
     a.phase = a.phase === 'ski' ? 'arrive' : a.phase;
+  }
+
+  /** Route after the lift: one the skier's level allows, varied at random. */
+  private chooseRoute(a: Agent, lift: LiftRig): SkierRoute | null {
+    const entry = this.world.lifts.find((l) => l.rig === lift);
+    if (!entry) return null;
+    const fitting = entry.routes.filter((r) => r.skills.includes(a.skill));
+    const pool = fitting.length > 0 ? fitting : entry.routes;
+    if (pool.length === 0) return null;
+    return pool[Math.floor(this.rand() * pool.length)];
   }
 
   private queueSlot(lift: LiftRig, i: number, out: THREE.Vector3): THREE.Vector3 {
@@ -388,8 +429,7 @@ export class SkierSystem {
     }
 
     // boarding at the valley stations
-    for (const lift of [w.tbar, w.chair]) {
-      if (!lift) continue;
+    for (const { rig: lift } of w.lifts) {
       const queue = this.queues.get(lift);
       if (!queue) continue;
       const crossed = lift.update(dt);
@@ -403,7 +443,8 @@ export class SkierSystem {
           a.phase = 'ride';
           a.carrier = carrier;
           a.seat = seat;
-          a.seated = lift.id === 'chairlift';
+          a.seated = lift.riderPose === 'seated';
+          a.hidden = lift.riderPose === 'hidden';
           carrier.riders++;
           seat++;
         }
@@ -418,10 +459,10 @@ export class SkierSystem {
             a.phase = 'leave';
             break;
           }
-          const lift = a.lift ?? w.tbar;
+          const lift = a.lift ?? w.lifts[0].rig;
           const queue = this.queues.get(lift);
           if (!queue) {
-            a.lift = w.tbar;
+            this.chooseLift(a);
             break;
           }
           const slot = this.queueSlot(lift, queue.length, this.tmp);
@@ -433,7 +474,7 @@ export class SkierSystem {
           break;
         }
         case 'queue': {
-          const lift = a.lift ?? w.tbar;
+          const lift = a.lift ?? w.lifts[0].rig;
           const queue = this.queues.get(lift) ?? [];
           const idx = queue.indexOf(a);
           this.walkTo(a, this.queueSlot(lift, Math.max(0, idx), this.tmp), dt, 1.2);
@@ -453,20 +494,24 @@ export class SkierSystem {
             carrier.riders = Math.max(0, carrier.riders - 1);
             a.carrier = null;
             a.seated = false;
+            a.hidden = false;
+            // gondola riders step out of the cabin onto the station platform
+            if (lift.riderPose === 'hidden') a.pos.copy(lift.exitPoint);
             a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z);
             // where to next?
-            if (lift.id === 'tbar') {
-              a.target.copy(w.beginner.center.points[0]);
-              a.next = 'wait';
-              a.nextPiste = w.beginner;
-            } else if (w.blue) {
-              a.target.copy(w.blue.center.points[0]);
-              a.next = 'wait';
-              a.nextPiste = w.blue;
-            } else {
-              a.target.copy(this.catTrack.points[0]);
+            const route = this.chooseRoute(a, lift);
+            if (!route) {
+              this.sendHome(a);
+              break;
+            }
+            a.nextPiste = route.piste;
+            a.track = route.track ?? null;
+            if (route.track) {
+              a.target.copy(route.track.points[0]);
               a.next = 'track';
-              a.nextPiste = w.beginner;
+            } else {
+              a.target.copy(route.piste.center.points[0]);
+              a.next = 'wait';
             }
             a.phase = 'walk';
           }
@@ -485,22 +530,30 @@ export class SkierSystem {
           break;
         }
         case 'track': {
+          const track = a.track;
+          if (!track) {
+            this.startPiste(a, a.nextPiste ?? w.home);
+            break;
+          }
           a.speed += (3.2 - a.speed) * Math.min(1, dt);
           a.d += a.speed * dt;
           const prevX = a.pos.x;
           const prevZ = a.pos.z;
-          this.catTrack.at(a.d, a.pos);
+          track.at(a.d, a.pos);
           a.pos.y = this.hf.heightAt(a.pos.x, a.pos.z) + 0.1;
           a.heading = turnTowards(a.heading, Math.atan2(a.pos.x - prevX, a.pos.z - prevZ), dt * 6);
           a.lean = 0;
-          if (a.d >= this.catTrack.length) this.startPiste(a, w.beginner);
+          if (a.d >= track.length) {
+            a.track = null;
+            this.startPiste(a, a.nextPiste ?? w.home);
+          }
           break;
         }
         case 'wait': {
           // spacing at the start: one skier at a time sets off
-          const piste = a.piste ?? w.beginner;
+          const piste = a.piste ?? w.home;
           const last = this.lastStart.get(piste) ?? -10;
-          const gap = piste === w.blue ? 0.7 : 0.9;
+          const gap = piste === w.home ? 0.9 : 0.7;
           if (time - last > gap) {
             this.lastStart.set(piste, time);
             a.phase = 'ski';
@@ -510,12 +563,12 @@ export class SkierSystem {
           break;
         }
         case 'ski': {
-          const piste = a.piste ?? w.beginner;
+          const piste = a.piste ?? w.home;
           const prevX = a.pos.x;
           const prevZ = a.pos.z;
-          // speed follows the gradient, blue piste skiers ride faster
+          // speed follows the gradient; the longer pistes are skied faster
           const slope = piste.slopeAt(a.d);
-          const blueBoost = piste === w.blue ? 1.2 : 1;
+          const blueBoost = piste === w.home ? 1 : piste.layout.id === 'black' ? 1.35 : piste.layout.id === 'red' ? 1.28 : 1.2;
           const target = a.baseSpeed * blueBoost * THREE.MathUtils.clamp(0.6 + slope * 1.6, 0.55, 1.6);
           a.speed += (target - a.speed) * Math.min(1, dt * 0.9);
           a.d += a.speed * dt;
@@ -571,6 +624,7 @@ export class SkierSystem {
       this.tmp.copy(a.pos);
       if (a.phase === 'queue' || a.phase === 'arrive') this.tmp.y += bob * (i % 2);
       this.m.compose(this.tmp, this.q, this.scale);
+      if (a.hidden && a.phase === 'ride') continue;
       if (a.seated && a.phase === 'ride') this.seated.set(nc++, this.m, a.jacket, a.pants);
       else this.standing.set(ns++, this.m, a.jacket, a.pants);
     }

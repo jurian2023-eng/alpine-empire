@@ -18,8 +18,10 @@ export const HORIZON_RADIUS = 720;
 
 // ------------------------------------------------------------------ pistes
 
+export type PisteLayoutId = 'beginner' | 'blue' | 'larch_blue' | 'red' | 'black';
+
 export interface PisteLayout {
-  id: 'beginner' | 'blue';
+  id: PisteLayoutId;
   /** Centre line from top to bottom (x, z). */
   points: [number, number][];
   width: number;
@@ -56,16 +58,77 @@ export const PISTE_BLUE: PisteLayout = {
   marker: '#2f6fd6',
 };
 
+/** Phase 04: blue piste Lärchenhang (right valley side, west of its lift). */
+export const PISTE_LARCH: PisteLayout = {
+  id: 'larch_blue',
+  points: [
+    [112, -47],
+    [104, -35],
+    [101, -21],
+    [95, -6],
+    [97, 8],
+    [101, 18],
+  ],
+  width: 7,
+  marker: '#2f6fd6',
+};
+
+/** Phase 04: red piste Arvenhorn (west of the 6-seat express). */
+export const PISTE_RED: PisteLayout = {
+  id: 'red',
+  points: [
+    [-40, -81],
+    [-52, -66],
+    [-49, -48],
+    [-61, -30],
+    [-56, -12],
+    [-55, 4],
+    [-51, 15],
+  ],
+  width: 8,
+  marker: '#d23a2e',
+};
+
+/** Phase 04: black piste Gletscherhorn (from the gondola top down the left flank). */
+export const PISTE_BLACK: PisteLayout = {
+  id: 'black',
+  points: [
+    [-99, -73],
+    [-108, -56],
+    [-101, -36],
+    [-113, -16],
+    [-104, 4],
+    [-91, 17],
+    [-76, 25],
+  ],
+  width: 7,
+  marker: '#1b1f24',
+};
+
+export const PISTES: PisteLayout[] = [PISTE_BEGINNER, PISTE_BLUE, PISTE_LARCH, PISTE_RED, PISTE_BLACK];
+
 // ------------------------------------------------------------------- lifts
 
+export type LiftLayoutId = 'tbar' | 'chairlift' | 'larch' | 'express' | 'gondola';
+
 export interface LiftLayout {
-  id: 'tbar' | 'chairlift';
+  id: LiftLayoutId;
   bottom: THREE.Vector2;
   top: THREE.Vector2;
+  /** Half width of the cleared corridor (towers, cabins). */
+  corridor: number;
 }
 
-export const TBAR: LiftLayout = { id: 'tbar', bottom: new THREE.Vector2(7, 20.5), top: new THREE.Vector2(5, -28) };
-export const CHAIRLIFT: LiftLayout = { id: 'chairlift', bottom: new THREE.Vector2(24, 13), top: new THREE.Vector2(50, -57) };
+export const TBAR: LiftLayout = { id: 'tbar', bottom: new THREE.Vector2(7, 20.5), top: new THREE.Vector2(5, -28), corridor: 1.5 };
+export const CHAIRLIFT: LiftLayout = { id: 'chairlift', bottom: new THREE.Vector2(24, 13), top: new THREE.Vector2(50, -57), corridor: 2.5 };
+/** Phase 04: second 4-seat chairlift on the Lärchenhang (right valley side). */
+export const LARCH_LIFT: LiftLayout = { id: 'larch', bottom: new THREE.Vector2(106, 25), top: new THREE.Vector2(119, -45), corridor: 2.5 };
+/** Phase 04: detachable 6-seat express up the Arvenhorn shoulder. */
+export const EXPRESS_LIFT: LiftLayout = { id: 'express', bottom: new THREE.Vector2(-43, 19), top: new THREE.Vector2(-33, -79), corridor: 3 };
+/** Phase 04: gondola from the village to the Gletscherhorn. */
+export const GONDOLA: LiftLayout = { id: 'gondola', bottom: new THREE.Vector2(-62, 24), top: new THREE.Vector2(-90, -79), corridor: 3.5 };
+
+export const LIFTS: LiftLayout[] = [TBAR, CHAIRLIFT, LARCH_LIFT, EXPRESS_LIFT, GONDOLA];
 
 /** Backwards compatible names used by older modules. */
 export const LIFT_BOTTOM = TBAR.bottom;
@@ -79,6 +142,55 @@ export const CAT_TRACK: [number, number][] = [
   [8, -32],
   [-1, -28.5],
 ];
+
+/** Ski route from the gondola top station across to the red piste start. */
+export const TRAVERSE: [number, number][] = [
+  [-86, -72],
+  [-73, -75],
+  [-58, -79],
+  [-44, -82],
+];
+
+// ------------------------------------------------------------- build sites
+
+/** Facilities of Phase 04 that stand on their own plot. */
+export type SiteId =
+  | 'restaurant'
+  | 'mountain_hut'
+  | 'panorama_restaurant'
+  | 'guesthouse'
+  | 'hotel'
+  | 'rental'
+  | 'ski_school'
+  | 'souvenir_shop'
+  | 'workshop'
+  | 'vehicle_hall'
+  | 'parking_garage';
+
+export interface BuildSite {
+  id: SiteId;
+  x: number;
+  z: number;
+  /** Yaw of the building front (0 = facing +z, towards the camera). */
+  rot: number;
+  /** Footprint of the fully built facility. */
+  w: number;
+  d: number;
+}
+
+export const BUILD_SITES: Record<SiteId, BuildSite> = {
+  restaurant: { id: 'restaurant', x: -29, z: 29, rot: 0.32, w: 11, d: 7 },
+  rental: { id: 'rental', x: 14, z: 36, rot: -0.2, w: 8, d: 6 },
+  ski_school: { id: 'ski_school', x: 17, z: 3, rot: -0.35, w: 8, d: 6 },
+  souvenir_shop: { id: 'souvenir_shop', x: -2, z: 41, rot: 0.05, w: 7, d: 5 },
+  guesthouse: { id: 'guesthouse', x: 13, z: 47, rot: -0.1, w: 10, d: 7 },
+  hotel: { id: 'hotel', x: -104, z: 33, rot: 0.1, w: 17, d: 11 },
+  workshop: { id: 'workshop', x: 72, z: 32, rot: -0.1, w: 10, d: 8 },
+  vehicle_hall: { id: 'vehicle_hall', x: 86, z: 38, rot: -0.15, w: 14, d: 9 },
+  parking_garage: { id: 'parking_garage', x: 66.5, z: 45, rot: -0.05, w: 16, d: 10 },
+  mountain_hut: { id: 'mountain_hut', x: 68, z: -58, rot: -0.4, w: 9, d: 7 },
+  panorama_restaurant: { id: 'panorama_restaurant', x: -77, z: -86, rot: 0.15, w: 13, d: 9 },
+};
 
 // ------------------------------------------------------------------- spots
 
@@ -118,6 +230,20 @@ export const ROAD_SPURS: [number, number][][] = [
     [-6, 34],
   ],
 ];
+/** Service vehicle route: workshop → road → valley station (on roads only). */
+export const SERVICE_ROUTE: [number, number][] = [
+  [70, 37],
+  [62, 38],
+  [56, 41],
+  [54, 46],
+  [54, 61],
+  [30, 61],
+  [-5, 57],
+  [-18, 56],
+  [-14, 38],
+  [-7, 34.5],
+];
+
 /** Foot paths (trampled snow). */
 export const PATHS: [number, number][][] = [
   // parking → ticket office → valley station
@@ -184,10 +310,18 @@ export const RESORT_ZONES: ResortZone[] = [
   {
     id: 'gletscherhorn',
     name: 'Gletscherhorn',
-    status: 'future',
+    status: 'site',
     center: new THREE.Vector2(-90, -70),
     radius: 45,
-    description: 'Erschliessungsgebiet für eine spätere Ausbauphase (Gondelbahn ab Dorf).',
+    description: 'Bauplatz Gondelbahn ab Dorf, schwarze Piste und Panorama-Restaurant.',
+  },
+  {
+    id: 'laerchenhang',
+    name: 'Lärchenhang',
+    status: 'site',
+    center: new THREE.Vector2(110, -10),
+    radius: 35,
+    description: 'Bauplatz zweite 4er-Sesselbahn mit blauer Piste.',
   },
   {
     id: 'arvenhorn',
@@ -201,7 +335,6 @@ export const RESORT_ZONES: ResortZone[] = [
 
 /** Reserved corridors for future lifts (kept free of forest). */
 export const FUTURE_CORRIDORS: { id: string; from: THREE.Vector2; to: THREE.Vector2 }[] = [
-  { id: 'gondola-gletscherhorn', from: new THREE.Vector2(-58, 30), to: new THREE.Vector2(-88, -62) },
   { id: 'link-schwarzgrat-arvenhorn', from: new THREE.Vector2(48, -62), to: new THREE.Vector2(4, -84) },
 ];
 
@@ -292,25 +425,53 @@ function rawPolyDist(x: number, z: number, pts: [number, number][]): number {
   return best;
 }
 
-const BEGINNER_SAMPLES = samples(PISTE_BEGINNER.points, 80);
-const BLUE_SAMPLES = samples(PISTE_BLUE.points, 90);
+const PISTE_SAMPLES = new Map<PisteLayoutId, Samples>(PISTES.map((p) => [p.id, samples(p.points, Math.round(curveOf(p.points).getLength() / 1.4))]));
 const CAT_SAMPLES = samples(CAT_TRACK, 50);
+const TRAVERSE_SAMPLES = samples(TRAVERSE, 40);
 const ROAD_SAMPLES = samples(ROAD, 120);
 
-export function distanceToPiste(x: number, z: number, id: PisteLayout['id'] = 'beginner'): number {
-  return polyDist(x, z, id === 'beginner' ? BEGINNER_SAMPLES : BLUE_SAMPLES);
+export function distanceToPiste(x: number, z: number, id: PisteLayoutId = 'beginner'): number {
+  return polyDist(x, z, PISTE_SAMPLES.get(id)!);
 }
 
+/** Distance to the nearest piste edge (negative inside a piste). */
 export function distanceToAnyPiste(x: number, z: number): number {
-  return Math.min(polyDist(x, z, BEGINNER_SAMPLES), polyDist(x, z, BLUE_SAMPLES));
+  let d = Infinity;
+  for (const p of PISTES) d = Math.min(d, polyDist(x, z, PISTE_SAMPLES.get(p.id)!) - Math.max(0, (p.width - 7.5) / 2));
+  return d;
 }
 
 export function distanceToLift(x: number, z: number, lift: LiftLayout = TBAR): number {
   return segDist(x, z, lift.bottom.x, lift.bottom.y, lift.top.x, lift.top.y);
 }
 
+/** Distance to the nearest lift line, minus its corridor half width. */
+export function distanceToAnyLift(x: number, z: number): number {
+  let d = Infinity;
+  for (const l of LIFTS) d = Math.min(d, distanceToLift(x, z, l) - l.corridor);
+  return d;
+}
+
+/** Cat track and the gondola traverse (narrow ski routes). */
 export function distanceToCatTrack(x: number, z: number): number {
-  return polyDist(x, z, CAT_SAMPLES);
+  return Math.min(polyDist(x, z, CAT_SAMPLES), polyDist(x, z, TRAVERSE_SAMPLES));
+}
+
+/** Distance to the footprint rectangle of a build site (0 inside). */
+export function distanceToSite(x: number, z: number, s: BuildSite): number {
+  const dx = x - s.x;
+  const dz = z - s.z;
+  const c = Math.cos(s.rot);
+  const sn = Math.sin(s.rot);
+  const lx = Math.abs(dx * c - dz * sn) - s.w / 2;
+  const lz = Math.abs(dx * sn + dz * c) - s.d / 2;
+  return Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + Math.min(Math.max(lx, lz), 0);
+}
+
+export function distanceToAnySite(x: number, z: number): number {
+  let d = Infinity;
+  for (const s of Object.values(BUILD_SITES)) d = Math.min(d, distanceToSite(x, z, s));
+  return d;
 }
 
 export function distanceToRoad(x: number, z: number): number {
@@ -356,13 +517,49 @@ const RIDGES: [number, number, number][] = [
 ];
 
 /** Building pads: terrain is flattened to the pad height inside the radius. */
-const PADS: { x: number; z: number; r: number; h: number }[] = [
+const PADS: Pad[] = [
   { x: -3, z: 27, r: 12, h: 0.2 },
   { x: 40, z: 44, r: 24, h: 0.3 },
   { x: 24, z: 13, r: 7, h: 0.6 },
   { x: -30, z: 6, r: 6, h: 2.2 },
   { x: -50, z: 50, r: 34, h: 0.5 },
 ];
+
+interface Pad {
+  x: number;
+  z: number;
+  r: number;
+  h: number;
+}
+
+/**
+ * Phase 04 stations and build sites are levelled locally at the height the
+ * terrain already has there, so the existing landscape keeps its shape.
+ */
+let sitePads: Pad[] | null = null;
+function phase4Pads(): Pad[] {
+  if (!sitePads) {
+    const at = (x: number, z: number, r: number): Pad => ({ x, z, r, h: baseHeight(x, z) });
+    const along = (l: LiftLayout, t: number, r: number) => at(l.bottom.x + (l.top.x - l.bottom.x) * t, l.bottom.y + (l.top.y - l.bottom.y) * t, r);
+    sitePads = [
+      ...[LARCH_LIFT, EXPRESS_LIFT, GONDOLA].map((l) => along(l, 3 / l.bottom.distanceTo(l.top), 7)),
+      ...[LARCH_LIFT, EXPRESS_LIFT, GONDOLA].map((l) => along(l, 1 - 2 / l.bottom.distanceTo(l.top), 6)),
+      ...Object.values(BUILD_SITES).map((s) => at(s.x, s.z, Math.max(s.w, s.d) * 0.62)),
+    ];
+  }
+  return sitePads;
+}
+
+function applyPads(x: number, z: number, y: number, pads: Pad[]): number {
+  for (const p of pads) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.r * 1.8) {
+      const k = 1 - smoothstep(p.r * 0.75, p.r * 1.8, d);
+      y = y + (p.h - y) * k * (y > p.h + 6 ? 0.5 : 1);
+    }
+  }
+  return y;
+}
 
 /** Polynomial smooth maximum: equals max(a, b) unless both are within k. */
 function smax(a: number, b: number, k: number): number {
@@ -453,8 +650,9 @@ export function naturalHeight(x: number, z: number): number {
 
 /** How much a point is protected from noise (pistes, lifts, pads). 0 … 1 */
 function corridorMask(x: number, z: number): number {
-  const piste = Math.min(distanceToPiste(x, z, 'beginner') - PISTE_BEGINNER.width / 2, distanceToPiste(x, z, 'blue') - PISTE_BLUE.width / 2);
-  const lift = Math.min(distanceToLift(x, z, TBAR) - 1.5, distanceToLift(x, z, CHAIRLIFT) - 2.5, distanceToCatTrack(x, z) - 2);
+  let piste = Infinity;
+  for (const p of PISTES) piste = Math.min(piste, distanceToPiste(x, z, p.id) - p.width / 2);
+  const lift = Math.min(distanceToAnyLift(x, z), distanceToCatTrack(x, z) - 2);
   const c = Math.min(piste, lift);
   return smoothstep(0, 10, c);
 }
@@ -473,18 +671,12 @@ function smoothFlank(x: number, z: number): number {
   return y + fbm(wx * 0.03, wz * 0.03, 2, 19) * (0.8 + 2 * alt);
 }
 
-/** Terrain height at world position (playable area incl. corridors/pads). */
-export function terrainHeight(x: number, z: number): number {
+/** Terrain before the Phase 04 site pads (valley pads, corridors, roads). */
+function baseHeight(x: number, z: number): number {
   const natural = naturalHeight(x, z);
   const mask = corridorMask(x, z);
   let y = mask >= 1 ? natural : natural * mask + smoothFlank(x, z) * (1 - mask);
-  for (const p of PADS) {
-    const d = Math.hypot(x - p.x, z - p.z);
-    if (d < p.r * 1.8) {
-      const k = 1 - smoothstep(p.r * 0.75, p.r * 1.8, d);
-      y = y + (p.h - y) * k * (y > p.h + 6 ? 0.5 : 1);
-    }
-  }
+  y = applyPads(x, z, y, PADS);
   // flatten roads
   const road = distanceToRoad(x, z);
   if (road < 8) {
@@ -492,6 +684,11 @@ export function terrainHeight(x: number, z: number): number {
     y = y * (1 - k * 0.6);
   }
   return y;
+}
+
+/** Terrain height at world position (playable area incl. corridors/pads). */
+export function terrainHeight(x: number, z: number): number {
+  return applyPads(x, z, baseHeight(x, z), phase4Pads());
 }
 
 /** Back-compat helper for older code paths. */

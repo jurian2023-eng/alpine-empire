@@ -1,19 +1,49 @@
 import { BALANCE } from './config/balance';
 import { computeEconomy, snowTarget } from './economy';
+import { nextCompletionIn, progressConstruction } from './construction';
 import { cloneState } from './state';
 import { emptyCostsBy, emptyRevenueBy, recordHistory } from './history';
+import { checkMilestones } from './milestones';
 import type { GameState, ProgressReport } from './types';
 
 export function emptyReport(): ProgressReport {
-  return { seconds: 0, visitors: 0, gross: 0, costs: 0, net: 0, revenueBy: emptyRevenueBy(), costsBy: emptyCostsBy() };
+  return {
+    seconds: 0,
+    visitors: 0,
+    gross: 0,
+    costs: 0,
+    net: 0,
+    revenueBy: emptyRevenueBy(),
+    costsBy: emptyCostsBy(),
+    completed: [],
+    milestones: [],
+  };
 }
 
 /**
- * Advance a (mutable) state by dt seconds. Uses exact exponential relaxation
- * for reputation and snow so results are stable for any step size.
+ * Advance a (mutable) state by dt seconds. The step is split at the exact
+ * completion time of construction projects, so a new facility earns (and
+ * costs) money only from the moment it is finished – online and offline.
  */
 export function stepMutable(state: GameState, dt: number, report: ProgressReport): void {
   if (!(dt > 0)) return;
+  let left = dt;
+  for (let guard = 0; guard < 64 && left > 1e-9; guard++) {
+    const next = state.construction.projects.length > 0 ? nextCompletionIn(state) : Infinity;
+    const sub = Math.min(left, next);
+    if (sub > 0) stepEconomy(state, sub, report);
+    if (state.construction.projects.length > 0) progressConstruction(state, sub, report, report.seconds);
+    left -= sub;
+  }
+  if (left > 1e-9) stepEconomy(state, left, report);
+  checkMilestones(state, report);
+}
+
+/**
+ * Economy part of a step. Uses exact exponential relaxation for reputation
+ * and snow so results are stable for any step size.
+ */
+function stepEconomy(state: GameState, dt: number, report: ProgressReport): void {
   const eco = computeEconomy(state);
 
   const visitors = (eco.visitorsPerHour * dt) / 3600;

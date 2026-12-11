@@ -2,8 +2,72 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.4.0-alpha] – 2026-12-11 – Phase 04: Infrastruktur, Bauen & Resort-Ausbau
+**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-04`. Live bleibt 0.3.0-alpha, bis die Projektleitung freigibt.
+
+### Hinzugefügt
+- **Bausystem mit Bauprojekten:**
+  - Anlagen und Fahrzeuge werden bei Auftrag bezahlt und dann gebaut bzw. geliefert (3 Min. bis 5,8 Std. je nach Anlage und Stufe).
+  - 2 Bautrupps, ein dritter ab Werkstatt Stufe 2; bis zu 8 Aufträge in der Warteschlange.
+  - Bauen läuft auch bei geschlossenem Spiel weiter, nur über Zeitstempel.
+  - Eine offline fertiggestellte Anlage verdient erst ab ihrem Fertigstellungszeitpunkt (auch jenseits der 24-Std.-Grenze, siehe `docs/ECONOMY.md`). Keine Doppelbelastung, kein doppelter Abschluss.
+- **Bauplatz-Zustände:** Gesperrt, Verfügbar, Geplant, Im Bau, Fertiggestellt, In Betrieb, Vollständig ausgebaut.
+  - Antippen eines Bauplatzes zeigt Kosten, Nutzen, Bauzeit und offene Bedingungen.
+  - Sichtbares Wachstum in 3D und 2D: abgesteckter Platz → Baustelle mit Kran, Material und Fortschritt → fertige Anlage.
+- **Neue Lifte:**
+  - 4er-Sesselbahn Lärchenhang
+  - 6er-Sesselbahn Arvenhorn-Express
+  - Gondelbahn Gletscherhorn
+  - Jeweils mit Stationen, Stützen, Seil, bewegten Sesseln bzw. Kabinen, Kapazität, Betriebs- und Energiekosten, Ausbaustufen und Prognose.
+  - Ein Lift befördert erst, wenn an seiner Bergstation eine offene Piste beginnt.
+- **Neue Pisten:** blaue Piste Lärchenhang, rote Piste Arvenhorn, schwarze Piste Gletscherhorn. Kurvige Linienführung, Pistenfarbe nach Schweizer Norm.
+- **11 Gebäude mit Stufen und begrenzten Einnahmen:**
+  - Gastronomie: Restaurant Talstation, Berghütte Schwarzgrat, Panorama-Restaurant
+  - Unterkunft: Gästehaus Arvenblick, Hotel Edelweiss
+  - Service: Skiverleih, Skischule, Souvenirladen
+  - Technik: Werkstatt, Fahrzeughalle, Parkhaus
+  - Jedes Gebäude hat eine Kapazität; jeder Gast nutzt es höchstens einmal.
+- **Fuhrpark:** Pistenraupe kompakt, Windenraupe, Motorschlitten, Servicefahrzeug, dazu Fahrzeughalle (Stellplätze) und Werkstatt (Technikkosten, 3. Bautrupp). Pistenpräparation hängt von Fahrzeugleistung und Pistenbedarf ab.
+- **16 Meilensteine** mit Fortschrittsanzeige (Reiter «Ziele»).
+- **Menü «Bauen»** mit vier Reitern:
+  - Bauplätze (Filter nach Gruppe)
+  - Projekte (Fortschritt, Restzeit, zuletzt fertiggestellt)
+  - Fuhrpark
+  - Ziele
+- «Ausbau» enthält weiterhin die sofort wirksamen Verbesserungen.
+- Navigation: Skigebiet · Bauen · Ausbau · Finanzen · Optionen.
+- Offline-Bericht listet fertiggestellte Anlagen, erreichte Meilensteine und laufende Projekte.
+- Fertigstellungs-Hinweis im Spiel.
+- `npm run bench:offline` misst die Offline-Berechnung (Median, Streuung).
+
+### Geändert
+- **Spielstand-Version 4:** neue Stufen, Bauprojekte, Meilensteine.
+  - Migration 3 → 4.
+  - Echte Spielstände aus der Live-Version 0.3.0-alpha (lokal und Export) liegen als Testdaten vor.
+  - Bereits erfüllte Meilensteine werden beim Migrieren still eingetragen.
+- **Liftnutzung nach Gästegruppen:**
+  - Anfänger und ein Teil der Familien bleiben am Schlepplift im Tal, die übrigen Gäste fahren die Bergbahnen.
+  - Ein Ausbau des Schlepplifts zieht keine Gäste mehr von der Sesselbahn ab.
+- **Balancing:** Vollausbau dauert bei regelmässigem Spielen jetzt 13–17 Tage statt 5–7 Tage (Simulation über 30 Tage, `docs/BALANCING.md`).
+- **Rendering:**
+  - Statische Modelle werden in eingefärbte Sammel-Meshes zusammengeführt.
+  - Draw Calls im voll ausgebauten 0.4-Gebiet: 932 → 369 (Hoch) bzw. 531 → 238 (Niedrig).
+- **2D-Ansicht im Hochformat:** seitlich verschiebbar; die ganze Karte bleibt erreichbar.
+
+### Behoben
+- **Offline-Berechnung zu langsam:** 24 Std. dauerten im Unit-Test 551–641 ms, der Grenzwert ist 500 ms; GitHub-CI war deshalb rot. Jetzt im Median ≈ 215 ms. Die Ergebnisse sind bitgleich zur vorherigen Rechnung. Details in `docs/TEST_REPORT.md`.
+- **Flackern bei dynamischer Auflösung:** Ein Auflösungsschritt leerte die Zeichenfläche bis zum nächsten Bild. Auf langsamen Geräten flackerte das kurz; Screenshots zeigten nur den Himmel.
+- **Update vom Startbildschirm aus:** Ein noch nicht gelesener Offline-Bericht ging beim Neuladen verloren. Er wird jetzt in der neuen Version angezeigt. Das betrifft künftige Updates ab 0.4.0; beim Update von 0.3.0 greift noch der alte Code.
+- **Update-Hinweis auf dem Startbildschirm** war in 0.3.0 vom Titelbild verdeckt (Befund aus der Live-Prüfung 03.1).
+- **Antippen der Talstation** traf den unsichtbaren Auswahlkörper eines freien Bauplatzes; freie Plätze haben jetzt flache Auswahlflächen.
+- **Hotel-Bauplatz** lag in der 2D-Ansicht auf iPhone und iPad ausserhalb des sichtbaren Bereichs.
+
+## [0.3.0-alpha] – veröffentlicht am 2026-12-11 (Phase 03.1)
+- Merge von PR #4 (`ae83f5e`), Deploy-Lauf 48730189306 erfolgreich; live `version.json` = `0.3.0-alpha-0e583e2f5b`.
+- Live-Prüfung und Update-Pfad 0.2.1 → 0.3.0: siehe `docs/TEST_REPORT.md`, Abschnitt «Phase 03.1».
+
 ## [0.3.0-alpha] – 2026-12-10 – Phase 02.2 & 03: Resort-Wirtschaft & Gästesimulation
-Nicht veröffentlicht. Live bleibt 0.2.1-alpha, bis die Projektleitung freigibt.
+Entwickelt in Phase 03, veröffentlicht in Phase 03.1 (siehe oben).
 
 ### Hinzugefügt
 - **Gästesimulation 2.0:** fünf Gästegruppen – Anfänger, Familien, Fortgeschrittene, Erfahrene, Touristen.

@@ -61,12 +61,26 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - `progression.ts` + `config/progression.ts`: Ausbaustufen des Gebiets mit Zielen.
 - UI-Erklärtexte (`ui/explain.ts`) lesen nur diese Prognosen. Zahlen und Begründung stammen also aus derselben Rechnung.
 
+### Phase 04 – Bauprojekte, Anlagen, Leistung
+- `construction.ts` (rein) verwaltet Bauprojekte `{id, toLevel, cost, duration, progress}`.
+  - Bautrupps arbeiten die Projekte der Reihe nach ab (2 bzw. 3); Fahrzeuge werden parallel geliefert.
+  - `stepMutable()` teilt jeden Schritt an der nächsten Fertigstellung (`nextCompletionIn`), damit Einnahmen und Kosten exakt ab dann gelten.
+  - `advanceConstructionOnly()` lässt die Trupps über die 24-Std.-Grenze hinaus arbeiten, ohne Einkommen.
+- `siteStatus()` (`upgrades.ts`, rein) leitet den Zustand eines Bauplatzes ab: gesperrt, verfügbar, geplant, im Bau, in Betrieb, vollständig. «Fertiggestellt» blendet die UI aus den Spielereignissen der letzten 10 Min. ein.
+- `milestones.ts` prüft nach jedem Schritt; ein Meilenstein wird mit seiner Simulationszeit genau einmal eingetragen.
+- **Cache in `economy.ts`** (`levelStatics()`):
+  - Ein-Eintrag-Cache für alle Werte, die nur von den Stufen abhängen. Schlüssel sind die **Werte** aller Stufen, nicht das Objekt; Stufen werden während einer Simulation im selben Objekt geändert.
+  - Käufe, Fertigstellungen, Import, Migration und Neustart verwerfen den Cache dadurch automatisch.
+  - Ausgegeben werden Kopien, damit Aufrufer den Cache nicht verändern können.
+  - Ergebnis: 24 Std. offline im Median ≈ 215 ms statt ≈ 560 ms, mit bitgleichen Ergebnissen (`offline-perf.test.ts`).
+
 ## 4. Offline-Fortschritt & Doppel-Gutschrift-Schutz
 
 - Einziger Anker: `state.lastTickAt` (Wanduhr-Zeitstempel bis zu dem simuliert wurde).
 - `computeOfflineProgress(state, now)` → simuliert `min(now − lastTickAt, 24 h)`, setzt `lastTickAt = now`.
 - Nach dem Laden wird **sofort gespeichert**; ein erneutes Laden rechnet also nur die neue Differenz.
 - Fälle: ungültiger Zeitstempel (NaN/0/∞) → keine Gutschrift, neu verankern; negative Differenz (Uhr zurückgestellt) → keine Gutschrift, keine Strafe; > 24 h → gekappt mit Hinweis; importierte Spielstände starten ab „jetzt“ (keine Gutschrift für das Dateialter).
+- **Update mit ungelesenem Bericht (ab 0.4.0):** Wird ein Update angewendet, bevor der Offline-Bericht geschlossen wurde, legt `installUpdate()` den Bericht in `sessionStorage` (`alpine-empire.pending-report`, nur dieser Tab). Die neue Version zeigt ihn an, wenn er zum selben Spiel gehört (`createdAt`) und höchstens 10 Min. alt ist. Er dient nur der Anzeige; die Gutschrift ist bereits im Spielstand, eine doppelte Auszahlung ist ausgeschlossen.
 - Mehrere Tabs: Jeder Tab hat eine Session-ID im Spielstand. Schreibt ein anderer Tab, wird der ältere Tab über das `storage`-Event pausiert („In einem anderen Fenster aktiv“) und überschreibt den Spielstand nicht mehr.
 
 ## 5. Spielstand-Format
@@ -74,7 +88,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 ```jsonc
 {
   "format": "alpine-empire-save",
-  "version": 3,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3)
+  "version": 4,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3, Phase 04: 3 → 4)
   "appVersion": "0.2.0",
   "savedAt": 1765360000000,
   "sessionId": "s-…",
@@ -88,6 +102,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - `normalizeState()` validiert jedes Feld, klemmt Werte und ergänzt fehlende Felder.
 - Migrationen: `MIGRATIONS[n]` hebt Rohdaten von Version n auf n+1. **Phase 02:** v1 → v2 ergänzt `chairlift = 0` und `blue_piste = 0`. Ein Phase-01-Spielstand lädt mit allen Werten; beim nächsten Speichern wird er als v2 geschrieben, der v1-Stand bleibt als Backup (Unit-Test mit echtem Phase-01-Envelope, E2E-Test).
 - **Phase 03:** v2 → v3 ergänzt `pricing.ticketFactor = 1` und `history = null` (wird leer angelegt). `normalizeState()` klemmt den Preisfaktor und verwirft defekte Verlaufseinträge. Echte 0.2.1-alpha-Spielstände (lokal gespeichert und Export) liegen in `tests/fixtures/` und werden in Unit- und E2E-Tests migriert.
+- **Phase 04:** v3 → v4 ergänzt 21 neue Stufen (0), `construction.projects = []` und `milestones`. Bereits erfüllte Meilensteine werden still eingetragen, damit keine Flut von Meldungen kommt. `normalizeState()` verwirft defekte, doppelte und unmögliche Projekte. Echte 0.3.0-alpha-Spielstände (lokal und Export, aus der Live-Version) liegen in `tests/fixtures/` und werden in `migration-030.test.ts` und E2E geladen.
 - **Speicher voll** (`QuotaExceededError`): Zuerst wird das Backup geopfert, damit der aktuelle Stand passt; gelingt auch das nicht, erscheint eine klare Meldung mit Export-Empfehlung, und der Fehler wird protokolliert. Nach dem ersten erfolgreichen Speichern wird `navigator.storage.persist()` angefragt (Schutz vor automatischer Löschung, sofern der Browser zustimmt).
 
 ## 6. Rendering (Phase 02 – «Alpine World»)
@@ -103,6 +118,23 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - **Qualitätsstufen** (`quality.ts`): Geländeauflösung (120/160/200), Bäume, Felsen, Sterne, Skifahrer, Verkehr, Schatten, Pixeldichte (1/1.5/2), Antialiasing, Partikel. Zusätzlich **dynamische Auflösung**: fällt die Bildrate unter 40 % des Ziels, sinkt die Renderauflösung schrittweise bis 60 % und erholt sich bei Reserve.
 - **Fehlerbehandlung:** Vorab-Erkennung **WebGL 2** (Three.js r187 rendert nur noch mit WebGL 2) – sonst automatisch 2D. `try/catch` um die Renderer-Erstellung, `webglcontextlost` → 2D-Ansicht. Three.js wird per dynamischem Import nachgeladen.
 - **Debug-Schnittstelle** `window.__alpine` (für Tests/Diagnose): `info()` (Frames, FPS, Draw Calls, Dreiecke, Kamera …), `breakdown()`, `setView()`, `setTimeOfDay()`, `select()`, `project()`, `pickAt()`. Verändert keinen Spielzustand ausser der Auswahl über den regulären Controller.
+
+### Phase 04 – Resort-Ausbau
+- `expansion.ts` (`ResortExpansion`) besitzt alles Baubare:
+  - drei neue Seilbahnen (`RopeLoop`/`LiftRig`: 4er- und 6er-Sessel, Gondelkabinen)
+  - drei Pisten und elf Gebäude
+  - Bauplätze und Baustellen (Absteckung, Kran, Material, Fortschritt)
+  - Motorschlitten und Servicefahrzeug
+  - Er liest Snapshots (`upgrades`, `projects`) und verändert keinen Spielzustand.
+- Bauplätze liegen in `layout.ts`. `layout.test.ts` prüft, dass sie Pisten, Lifttrassen, Strassen, Wege, Dorfhäuser und einander nicht berühren.
+- **Auswahlflächen:** Freie Bauplätze haben flache Auswahlflächen (1,2 m), gebaute und im Bau befindliche 7 m hohe (`updateSiteProxies`). So trifft ein Antippen der Talstation nicht den freien Platz daneben.
+- **Zusammenführen statischer Modelle** (`merge.ts`):
+  - Gleichfarbige `MeshStandardMaterial` werden pro Rauheit, Metallanteil und Flat-Shading in ein Mesh mit Vertex-Farben gebacken (`vertexColorMat`).
+  - Leuchtende (`userData.lit`), texturierte, transparente und markierte Materialien bleiben getrennt.
+  - Draw Calls im Vollausbau 932 → 369 (Hoch), 531 → 238 (Niedrig).
+- **Dynamische Auflösung:** Der Auflösungsschritt findet vor dem Zeichnen statt. Vorher leerte die Grössenänderung die Zeichenfläche bis zum nächsten Bild (Flackern).
+- **Kein geometrisches LOD.** Die Last wird über Instancing, Zusammenführen, Qualitätsstufen und dynamische Auflösung begrenzt.
+- **2D-Ansicht im Hochformat:** Die Karte ist breiter als der Bildschirm und seitlich verschiebbar, zentriert auf das Tal.
 
 ## 7. Responsive UI
 
@@ -155,6 +187,8 @@ docs/         Projektdokumentation
 
 - Neue Ausbauten/Anlagen: `config/upgrades.ts` (`kind: 'upgrade' | 'facility'`) + Wirkung in `economy.ts` + `PRIMARY` in `ui/metrics.ts` + Anlage in `game/facilities.ts` + Darstellung in `GameRenderer.sync()` und `FallbackView.tsx`.
 - Neue Lifte (z. B. Gondelbahn): `LiftRig` implementieren (Carrier-Geometrie, Stationen) und in `layout.ts` eine Trasse ergänzen; `RESORT_ZONES`/`FUTURE_CORRIDORS` markieren künftige Erschliessungsgebiete und Verbindungen zwischen den Bergen.
+- Neue Anlagen ab Phase 04: datengetrieben in `config/resort.ts` (siehe `docs/HANDOVER.md`, «Typische Erweiterung»). Stufenabhängige Wirtschaftswerte gehören in `levelStatics()`.
+- Personal (Phase 05): `EconomyModifiers` und die getrennten Kostenposten «Personal» und «Fuhrpark».
 - Neue Systeme erweitern `GameState` → Save-Version erhöhen, Migration ergänzen, `normalizeState()` erweitern.
 
 ## 11. Browser-Kompatibilität (Ziel: iOS/iPadOS 18)

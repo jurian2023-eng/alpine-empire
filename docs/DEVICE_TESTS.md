@@ -35,7 +35,28 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 4. Finanzen: alle fünf Reiter, Diagramme antippen, Preis ändern und übernehmen.
 5. Nach einigen Stunden Abwesenheit: Offline-Bericht und Verlauf gefüllt.
 
-## 2. Referenzstand 0.2.1-alpha
+## 2. Versionen 0.3.0-alpha und 0.4.0-alpha
+
+**Kein Test auf echter Hardware.** Weder 0.3.0-alpha (live seit 2026-12-11) noch 0.4.0-alpha (Branch) wurde auf einem echten iPhone, iPad, Mac oder Android-Gerät geprüft. Alle Aussagen zu Safari stammen aus Playwright-WebKit unter Linux; das ist nicht gleichbedeutend mit iOS-Safari.
+
+### Empfohlene Prüfpunkte für 0.4.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
+1. **Update von 0.3.0:** Hinweis «Neue Version verfügbar» erscheint. Nach «Speichern & aktualisieren» bleiben Kontostand, Stufen und Ticketpreis erhalten.
+2. **Menü «Bauen»:** vier Reiter lesbar, Gruppen-Filter, Karten vollständig, Knöpfe gut treffbar.
+3. **Bauplatz in der Welt antippen** (z. B. Restaurant neben der Talstation): Info-Fenster mit Kosten, Nutzen, Bauzeit; «Bauen».
+4. **Baustelle sichtbar:** Kran und Fortschritt; nach einigen Minuten Fertigstellungs-Hinweis.
+5. **Offline:** App schliessen, nach 20–30 Min. öffnen. Der Bericht nennt fertiggestellte Anlagen und laufende Projekte.
+6. **Bildrate und Wärme** im voll ausgebauten Gebiet (Qualität Mittel und Niedrig); Akkusparmodus.
+7. **2D-Ansicht im Hochformat:** Karte seitlich verschiebbar, Hotel-Bauplatz erreichbar.
+
+## 3. Referenzstand 0.3.0-alpha
+
+- Veröffentlichter Merge-Commit: `ae83f5e` (PR #4, Deploy-Lauf 48730189306, `version.json` = `0.3.0-alpha-0e583e2f5b`).
+- Echte Spielstände aus der Live-Version liegen als Testdaten in `tests/fixtures/`:
+  - `localstorage-save-0.3.0-alpha.json` – der vom Spiel gespeicherte Eintrag
+  - `export-0.3.0-alpha.json` – die Datei aus dem Export-Knopf
+- Erzeugt mit Playwright-Chromium gegen die Live-Seite. Der Spielstand enthält nur eine zufällige Sitzungs-ID, keine persönlichen Daten.
+
+## 4. Referenzstand 0.2.1-alpha
 
 - Veröffentlichter Commit: `965164f` (Deploy-Lauf 48607027581, `version.json` = `0.2.1-alpha-aa3754e84d`).
 - `main` mit Dokumentation: `e3eac1e`.

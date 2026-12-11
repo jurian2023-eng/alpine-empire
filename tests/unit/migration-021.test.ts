@@ -1,3 +1,4 @@
+import { UPGRADE_IDS, type UpgradeId } from '../../src/game/types';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ const fixture = (name: string) => readFileSync(resolve(__dirname, '../fixtures',
 const LOCAL = fixture('localstorage-save-0.2.1-alpha.json');
 const EXPORT = fixture('export-0.2.1-alpha.json');
 
-describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
+describe('migration of real 0.2.1-alpha saves (v2 → current)', () => {
   for (const [label, text] of [
     ['localStorage entry', LOCAL],
     ['export file', EXPORT],
@@ -39,7 +40,10 @@ describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
         expect(s.simTime).toBe(original.state.simTime);
         expect(s.lastTickAt).toBe(original.state.lastTickAt);
         expect(s.createdAt).toBe(original.state.createdAt);
-        expect(s.upgrades).toEqual(original.state.upgrades);
+        // every 0.2.1 level is kept; Phase 04 facilities start unbuilt
+        for (const [id, level] of Object.entries(original.state.upgrades)) expect(s.upgrades[id as UpgradeId], id).toBe(level);
+        for (const id of UPGRADE_IDS) if (!(id in original.state.upgrades)) expect(s.upgrades[id], id).toBe(0);
+        expect(s.construction.projects).toEqual([]);
         expect(s.stats).toEqual(original.state.stats);
         expect(s.tutorial).toEqual(original.state.tutorial);
         // new in v3: price at the reference price, empty history
@@ -60,7 +64,7 @@ describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
         expect(later.state.history.samples.length).toBe(32);
       });
 
-      it('is written back as v3, keeps the old save as backup and reloads identically', () => {
+      it('is written back in the current format, keeps the old save as backup and reloads identically', () => {
         const storage = new MemoryStorage();
         storage.setItem(SAVE_KEYS.main, text);
         const first = loadGame(storage, now);
