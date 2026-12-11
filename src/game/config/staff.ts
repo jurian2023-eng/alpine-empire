@@ -639,6 +639,12 @@ export const AUTOPILOT = {
   satisfactionPriceShare: 0.9,
   /** Candidates per decision checked with the full long-term forecast (after a quick ranking). */
   fullChecks: 4,
+  /**
+   * Idle capital: money that lies around earns nothing. When the money above
+   * the reserve is more than `ratio` times the price, the acceptable payback
+   * grows with it, up to `maxStretch` times the strategy's limit.
+   */
+  idleCapital: { ratio: 10, maxStretch: 8 },
   /** Bounded management log. */
   logSize: 40,
   /** Actions listed in one report at most. */

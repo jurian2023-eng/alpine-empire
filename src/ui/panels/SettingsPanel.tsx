@@ -110,7 +110,7 @@ export function SettingsPanel() {
         <dl className="facts">
           <div>
             <dt>Version</dt>
-            <dd>{__APP_VERSION__} · Phase 03</dd>
+            <dd>{__APP_VERSION__} · Phase 05</dd>
           </div>
           <div>
             <dt>Offline-Fortschritt</dt>

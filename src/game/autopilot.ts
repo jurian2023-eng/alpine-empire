@@ -256,15 +256,23 @@ interface Scored {
 }
 
 /** Strategy value of a change per hour (CHF-equivalent) and whether it is acceptable. */
-function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c: Candidate, levels: UpgradeLevels): Scored | null {
+/** How much longer a payback may be because the money would otherwise lie idle (1 … maxStretch). */
+export function idleStretch(available: number, cost: number): number {
+  const { ratio, maxStretch } = AUTOPILOT.idleCapital;
+  if (!(cost > 0) || !(available > 0)) return 1;
+  return Math.min(maxStretch, Math.max(1, available / (ratio * cost)));
+}
+
+function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c: Candidate, levels: UpgradeLevels, available: number): Scored | null {
   const s = AUTOPILOT.strategies[strategy];
   const dNet = after.netPerHour - before.netPerHour;
   const dVis = after.visitorsPerHour - before.visitorsPerHour;
   const dSat = after.satisfaction - before.satisfaction;
   const cost = totalCost(c);
   const effective = effectiveGain(strategy, before, after, c, levels);
+  const maxPayback = s.maxPaybackHours * idleStretch(available, cost);
   if (!(effective > 0.5) || !(cost > 0)) return null;
-  if (cost / effective > s.maxPaybackHours) return null;
+  if (cost / effective > maxPayback) return null;
   if (strategy === 'satisfaction') {
     // Guest experience weighs heavily; nothing that makes guests less happy
     // and nothing that makes the resort lose money.
@@ -278,7 +286,7 @@ function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c
     return dNet > 0.5 ? { candidate: c, score: effective / cost, reason: 'payback', value: cost / dNet } : { candidate: c, score: effective / cost, reason: 'growth', value: dVis };
   }
   // profit and balanced: the investment has to earn its money back by itself.
-  if (!(dNet > 0.5) || cost / dNet > s.maxPaybackHours) return null;
+  if (!(dNet > 0.5) || cost / dNet > maxPayback) return null;
   return { candidate: c, score: effective / cost, reason: 'payback', value: cost / dNet };
 }
 
@@ -312,13 +320,14 @@ function adopt(state: GameState, next: GameState): void {
 
 // The forecasts of a decision depend only on the planned and built levels,
 // the management's lasting structure, the price and the strategy, never on
-// money or time. Decisions every few minutes that find the resort unchanged
+// money or time (the money only enters the cheap acceptance rule). Decisions every few minutes that find the resort unchanged
 // (nothing affordable, nothing worth it) reuse them: the same numbers, no
 // second computation. One entry; any change of the key starts a new memo.
 interface MemoEntry {
   quick: number;
   after: { levels: UpgradeLevels; mods: EconomyModifiers };
-  judged?: { result: Scored | null };
+  /** Full long-term forecast after the candidate (computed on demand). */
+  full?: Economy;
 }
 interface DecisionMemo {
   key: string;
@@ -371,10 +380,9 @@ function memoEntry(memo: DecisionMemo, state: GameState, c: Candidate, levels: U
   return entry;
 }
 
-function judged(memo: DecisionMemo, entry: MemoEntry, c: Candidate, levels: UpgradeLevels, factor: number, strategy: AutopilotStrategyId): Scored | null {
-  if (!entry.judged) entry.judged = { result: judge(strategy, memo.before, steadyFor(entry.after.levels, factor, entry.after.mods), c, levels) };
-  const r = entry.judged.result;
-  return r && { ...r, candidate: c };
+function judged(memo: DecisionMemo, entry: MemoEntry, c: Candidate, levels: UpgradeLevels, factor: number, strategy: AutopilotStrategyId, available: number): Scored | null {
+  entry.full ??= steadyFor(entry.after.levels, factor, entry.after.mods);
+  return judge(strategy, memo.before, entry.full, c, levels, available);
 }
 
 /** One investment decision (mutable). Returns the log entry or null. */
@@ -399,7 +407,7 @@ export function decideInvestment(state: GameState, report: ManagementReport | nu
     .sort((a, b) => b.score - a.score || a.i - b.i);
   let best: Scored | null = null;
   for (const r of ranked.slice(0, AUTOPILOT.fullChecks)) {
-    const scored = judged(memo, r.entry, r.c, levels, factor, strategy);
+    const scored = judged(memo, r.entry, r.c, levels, factor, strategy, b.available);
     if (scored && (!best || scored.score > best.score + 1e-12)) best = scored;
   }
   if (!best) return null;

@@ -2836,8 +2836,11 @@ h3 {
   line-height: 1.25;
 }
 .mgmt-summary .fin-summary__value {
-  font-size: 15px;
+  font-size: clamp(13px, 3.5vw, 15px);
+  /* «CHF» may move to its own line in a narrow tile instead of overflowing */
+  white-space: normal;
   overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .mgmt-facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));

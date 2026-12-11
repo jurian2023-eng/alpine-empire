@@ -9,6 +9,7 @@ import {
   autopilotBudget,
   decideInvestment,
   decisionInterval,
+  idleStretch,
   normalizeAutopilot,
   permissionFor,
   runAutopilot,
@@ -219,6 +220,32 @@ describe('investments', () => {
     // after a few days the useful investments are done; the loop settles
     expect(actions).toBeLessThan(10);
     expect(st.money).toBeGreaterThan(p.money);
+  });
+
+  it('idle capital: a longer payback is accepted only when the money would otherwise lie idle (bounded)', () => {
+    const { ratio, maxStretch } = AUTOPILOT.idleCapital;
+    expect(idleStretch(0, 1000)).toBe(1);
+    expect(idleStretch(ratio * 1000, 1000)).toBe(1);
+    expect(idleStretch(4 * ratio * 1000, 1000)).toBeCloseTo(4);
+    expect(idleStretch(1e12, 1000)).toBe(maxStretch);
+    // A fully built resort whose last marketing level pays back in ≈ 80 h
+    // (the profit strategy alone accepts 36 h): only with plenty of idle
+    // money does the autopilot buy it.
+    const developed = (money: number) => {
+      const s = resort(money);
+      for (const id of UPGRADE_IDS) s.upgrades[id] = UPGRADES[id].maxLevel;
+      s.upgrades.marketing = UPGRADES.marketing.maxLevel - 1;
+      s.reputation = 95;
+      return pilot(s, { strategy: 'profit', dailyLimit: 1_000_000_000, permissions: { ...NONE, upgrade_existing: true } });
+    };
+    const poor = developed(40_000_000);
+    const rich = developed(400_000_000);
+    const a = offline(poor, 6);
+    const b = offline(rich, 6);
+    expect(a.state.upgrades.marketing).toBe(poor.upgrades.marketing);
+    expect(b.state.upgrades.marketing).toBe(UPGRADES.marketing.maxLevel);
+    // still never the reserve, never more than the share per investment
+    for (const e of investments(b.state.management.log)) expect(e.cost).toBeLessThanOrEqual(0.5 * rich.money);
   });
 });
 
