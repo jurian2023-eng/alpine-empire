@@ -1,4 +1,4 @@
-# Langzeit-Balancing (0.4.0-alpha)
+# Langzeit-Balancing (0.4.0-alpha, ergänzt um Phase 05 / 0.5.0-alpha)
 
 Alle Zahlen stammen aus echten Simulationsläufen mit dem Spielcode (Stand Commit `592684a`). Der Ablauf:
 - Online-Spiel läuft über `advance()`.
@@ -120,7 +120,7 @@ Unit-Tests sichern diese Bänder ab (`longterm.test.ts`):
 ## 5. Grenzen des aktuellen Inhalts – ehrlich
 
 - Phase 04 verlängert die Progression von 5–7 auf **13–17 Tage** bei regelmässigem Spielen. Ein Wochenspieler erreicht in 30 Tagen 96 von 156 Stufen.
-- **Nach dem Vollausbau gibt es weiterhin keine Verwendung für das Geld.** Das bleibt die wichtigste Design-Lücke. Vorschläge für die nächsten Phasen stehen in `docs/ROADMAP.md`: Personal und Manager über `EconomyModifiers` (Phase 05), Wetter (Phase 06), Expansion in neue Gebiete und Langzeitziele (Phase 07).
+- **Nach dem Vollausbau gibt es weiterhin keine Verwendung für das Geld.** Das bleibt die wichtigste Design-Lücke. Phase 05 ändert daran wenig (Abschnitt 6.4). Vorschläge: Wetter (Phase 06), Expansion in neue Gebiete und Langzeitziele (Phase 07).
 - Gebäude haben begrenzte Kapazitäten, Einnahmen wachsen also nicht unbegrenzt.
 - Einnahmen im Vollausbau (Ruf 98, gute Schneelage; brutto 1,88 Mio. CHF/Std.):
 
@@ -135,3 +135,126 @@ Unit-Tests sichern diese Bänder ab (`longterm.test.ts`):
 
   Die Gebäude ergänzen das Einkommen, sie ersetzen den Liftbetrieb nicht.
 - Meilensteine sind Ziele ohne Belohnung in Geld. Belohnungen würden das Balancing verändern und sind eine Entscheidung der Projektleitung.
+
+## 6. Langzeitsimulation Phase 05 – manuell gegen Alpine Autopilot
+
+Reproduzierbar mit (≈ 8,5 Min.):
+
+```
+LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts --silent=false --testTimeout=1800000
+```
+
+**Spieler** (`tests/support/autopilotPlayer.ts`, alles über den echten Spielcode):
+- **Manuell:** kauft bei jedem Besuch die beste Investition wie in Phase 04, ohne Personal und Manager.
+- **Autopilot:**
+  - spielt zuerst manuell;
+  - stellt jeden freigeschalteten Manager ein, sobald er das Doppelte des Preises besitzt, den CEO ab dem 1,5-Fachen;
+  - schaltet mit dem CEO den Autopilot ein: Strategie wie angegeben, offline erlaubt, alle Berechtigungen, Standardreserve (4 Std. Betriebskosten);
+  - kauft danach selbst nur noch, was kein Manager betreut.
+- **Besuche:** 10 Min. online alle 8 Std., täglich oder alle 3 Tage. Abwesenheiten laufen über einen Aufruf von `computeOfflineProgress()` mit 24-Std.-Grenze.
+- **«investiert»:** alle Käufe, Manager und Autopilot-Ausgaben. Der Wert eines Spielstands ist Kontostand + investiert.
+
+### 6.1 Ergebnisse (Auszug: 7, 14 und 60 Tage)
+
+| Spieler | Zeit | Stufen | Kontostand (Mio.) | investiert (Mio.) | davon Autopilot | Netto/h | Gäste/h | Zufr. | Ruf | Zusatzpersonal | Manager |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Manuell, alle 8 h | 7 Tage | 147 | 12.4 | 140.9 | 0.0 | 1'431'747 | 7'754 | 97.9 % | 98 | 0 | 0 |
+| Manuell, alle 8 h | 14 Tage | 156 | 30.6 | 378.0 | 0.0 | 1'552'222 | 8'144 | 98.3 % | 98 | 0 | 0 |
+| Manuell, alle 8 h | 60 Tage | 156 | 1'744.2 | 378.0 | 0.0 | 1'552'222 | 8'144 | 98.3 % | 98 | 0 | 0 |
+| Autopilot Ausgewogen, alle 8 h | 7 Tage | 125 | 109.1 | 35.2 | 34.0 | 1'393'888 | 7'704 | 98.2 % | 98 | 95 | 9 |
+| Autopilot Ausgewogen, alle 8 h | 14 Tage | 132 | 344.5 | 71.1 | 70.0 | 1'664'943 | 8'492 | 98.4 % | 98 | 104 | 9 |
+| Autopilot Ausgewogen, alle 8 h | 60 Tage | 137 | 2'216.3 | 101.0 | 99.8 | 1'753'212 | 8'877 | 98.5 % | 98 | 104 | 9 |
+| Autopilot Wachstum, alle 8 h | 7 Tage | 129 | 98.7 | 50.9 | 49.7 | 1'403'937 | 9'235 | 98.2 % | 98 | 97 | 9 |
+| Autopilot Wachstum, alle 8 h | 14 Tage | 134 | 321.0 | 77.3 | 76.1 | 1'516'692 | 9'359 | 98.4 % | 98 | 97 | 9 |
+| Autopilot Wachstum, alle 8 h | 60 Tage | 139 | 2'042.2 | 118.6 | 117.5 | 1'614'280 | 9'961 | 98.5 % | 98 | 104 | 9 |
+| Autopilot Nettogewinn, alle 8 h | 7 Tage | 129 | 90.6 | 58.6 | 57.5 | 1'607'359 | 8'492 | 98.2 % | 98 | 97 | 9 |
+| Autopilot Nettogewinn, alle 8 h | 14 Tage | 136 | 340.4 | 92.0 | 90.8 | 1'696'313 | 8'574 | 98.4 % | 98 | 108 | 9 |
+| Autopilot Nettogewinn, alle 8 h | 60 Tage | 139 | 2'230.8 | 113.5 | 112.3 | 1'763'220 | 8'922 | 98.6 % | 98 | 108 | 9 |
+| Autopilot Zufriedenheit, alle 8 h | 7 Tage | 129 | 87.5 | 58.9 | 57.7 | 1'606'260 | 8'491 | 98.3 % | 98 | 106 | 9 |
+| Autopilot Zufriedenheit, alle 8 h | 14 Tage | 137 | 333.0 | 96.3 | 95.2 | 1'697'807 | 8'579 | 98.5 % | 98 | 113 | 9 |
+| Autopilot Zufriedenheit, alle 8 h | 60 Tage | 140 | 2'213.1 | 128.7 | 127.5 | 1'763'620 | 8'925 | 98.6 % | 99 | 113 | 9 |
+| Manuell, täglich | 7 Tage | 127 | 49.4 | 63.8 | 0.0 | 1'133'903 | 6'599 | 97.2 % | 97 | 0 | 0 |
+| Manuell, täglich | 14 Tage | 153 | 64.9 | 287.6 | 0.0 | 1'537'698 | 8'069 | 98.3 % | 98 | 0 | 0 |
+| Manuell, täglich | 60 Tage | 156 | 1'688.0 | 378.0 | 0.0 | 1'552'222 | 8'144 | 98.3 % | 98 | 0 | 0 |
+| Autopilot Ausgewogen, täglich | 7 Tage | 115 | 87.1 | 27.9 | 26.6 | 1'136'181 | 6'683 | 97.6 % | 97 | 82 | 9 |
+| Autopilot Ausgewogen, täglich | 14 Tage | 132 | 308.0 | 71.1 | 69.7 | 1'665'132 | 8'492 | 98.4 % | 98 | 102 | 9 |
+| Autopilot Ausgewogen, täglich | 60 Tage | 137 | 2'179.3 | 101.1 | 99.8 | 1'753'545 | 8'877 | 98.5 % | 98 | 106 | 9 |
+| Autopilot Wachstum, täglich | 7 Tage | 128 | 72.4 | 43.7 | 42.3 | 1'346'256 | 9'233 | 98.1 % | 98 | 94 | 9 |
+| Autopilot Wachstum, täglich | 14 Tage | 134 | 283.8 | 77.3 | 76.0 | 1'516'725 | 9'359 | 98.4 % | 98 | 100 | 9 |
+| Autopilot Wachstum, täglich | 60 Tage | 139 | 2'003.7 | 118.0 | 116.7 | 1'613'761 | 9'960 | 98.5 % | 98 | 100 | 9 |
+| Autopilot Nettogewinn, täglich | 7 Tage | 116 | 89.5 | 27.8 | 26.5 | 1'159'400 | 6'728 | 97.5 % | 97 | 77 | 9 |
+| Autopilot Nettogewinn, täglich | 14 Tage | 136 | 304.5 | 91.2 | 89.8 | 1'696'441 | 8'574 | 98.4 % | 98 | 97 | 9 |
+| Autopilot Nettogewinn, täglich | 60 Tage | 139 | 2'194.8 | 112.6 | 111.3 | 1'763'085 | 8'921 | 98.6 % | 98 | 97 | 9 |
+| Autopilot Zufriedenheit, täglich | 7 Tage | 116 | 83.1 | 28.1 | 26.7 | 1'159'415 | 6'737 | 97.7 % | 98 | 94 | 9 |
+| Autopilot Zufriedenheit, täglich | 14 Tage | 137 | 292.6 | 95.9 | 94.6 | 1'697'774 | 8'579 | 98.5 % | 98 | 109 | 9 |
+| Autopilot Zufriedenheit, täglich | 60 Tage | 140 | 2'172.3 | 128.3 | 127.0 | 1'763'324 | 8'925 | 98.6 % | 99 | 109 | 9 |
+| Manuell, alle 3 Tage | 7 Tage | 72 | 11.2 | 6.8 | 0.0 | 472'719 | 3'304 | 95.6 % | 96 | 0 | 0 |
+| Manuell, alle 3 Tage | 14 Tage | 96 | 28.3 | 29.5 | 0.0 | 930'023 | 5'915 | 94.8 % | 95 | 0 | 0 |
+| Manuell, alle 3 Tage | 60 Tage | 156 | 198.8 | 378.0 | 0.0 | 1'552'222 | 8'144 | 98.3 % | 98 | 0 | 0 |
+| Autopilot Ausgewogen, alle 3 Tage | 7 Tage | 78 | 12.2 | 3.3 | 1.9 | 513'412 | 3'476 | 94.6 % | 95 | 26 | 9 |
+| Autopilot Ausgewogen, alle 3 Tage | 14 Tage | 113 | 37.6 | 22.3 | 21.0 | 1'167'080 | 6'904 | 97.6 % | 98 | 82 | 9 |
+| Autopilot Ausgewogen, alle 3 Tage | 60 Tage | 136 | 539.0 | 90.6 | 89.2 | 1'758'555 | 8'928 | 98.5 % | 98 | 106 | 9 |
+| Autopilot Wachstum, alle 3 Tage | 7 Tage | 78 | 11.7 | 3.4 | 2.1 | 478'768 | 3'835 | 94.7 % | 95 | 28 | 9 |
+| Autopilot Wachstum, alle 3 Tage | 14 Tage | 117 | 30.1 | 28.9 | 27.6 | 1'148'893 | 8'358 | 97.5 % | 97 | 86 | 9 |
+| Autopilot Wachstum, alle 3 Tage | 60 Tage | 134 | 507.3 | 77.3 | 76.0 | 1'533'064 | 9'473 | 98.5 % | 98 | 100 | 9 |
+| Autopilot Nettogewinn, alle 3 Tage | 7 Tage | 79 | 12.0 | 3.8 | 2.5 | 545'844 | 3'472 | 94.2 % | 94 | 24 | 9 |
+| Autopilot Nettogewinn, alle 3 Tage | 14 Tage | 115 | 37.9 | 23.7 | 22.4 | 1'168'716 | 6'899 | 97.5 % | 97 | 76 | 9 |
+| Autopilot Nettogewinn, alle 3 Tage | 60 Tage | 136 | 557.8 | 91.2 | 89.9 | 1'759'659 | 8'926 | 98.5 % | 98 | 97 | 9 |
+| Autopilot Zufriedenheit, alle 3 Tage | 7 Tage | 76 | 11.5 | 2.7 | 1.4 | 423'175 | 3'494 | 96.1 % | 96 | 27 | 9 |
+| Autopilot Zufriedenheit, alle 3 Tage | 14 Tage | 115 | 31.9 | 23.9 | 22.6 | 1'168'050 | 6'908 | 97.8 % | 98 | 91 | 9 |
+| Autopilot Zufriedenheit, alle 3 Tage | 60 Tage | 137 | 543.9 | 98.4 | 97.1 | 1'761'300 | 8'933 | 98.6 % | 99 | 111 | 9 |
+
+| Spieler | CEO nach | voll ausgebaut nach | Autopilot-Aktionen in 60 Tagen |
+|---|---|---|---|
+| Manuell, alle 8 h / täglich / alle 3 Tage | – | 13 Tage 16 Std. / 17 Tage / 51 Tage | 0 |
+| Autopilot, alle 8 h | 16 Std. | nicht in 60 Tagen (137–140 von 156 Stufen) | 188–209 |
+| Autopilot, täglich | 2 Tage | nicht in 60 Tagen (137–140 Stufen) | 182–209 |
+| Autopilot, alle 3 Tage | 6 Tage | nicht in 60 Tagen (134–137 Stufen) | 174–197 |
+
+**Wert nach 60 Tagen (Kontostand + investiert, Mio. CHF):**
+
+| Besuche | Manuell | Ausgewogen | Wachstum | Nettogewinn | Zufriedenheit |
+|---|---|---|---|---|---|
+| alle 8 h | 2'122 | 2'317 | 2'161 | 2'344 | 2'342 |
+| täglich | 2'066 | 2'280 | 2'122 | 2'307 | 2'301 |
+| alle 3 Tage | 577 | 630 | 585 | 649 | 642 |
+
+### 6.2 Manager-Kombinationen (Ausgewogen, täglich, 30 Tage)
+
+| Manager-Set | Stufen | Kontostand + investiert (Mio.) | Netto/h | Gäste/h | Zufr. | Löhne/h |
+|---|---|---|---|---|---|---|
+| alle Manager | 136 | 1'038.8 | 1'757'691 | 8'923 | 98.5 % | 4'917 |
+| Betrieb (Lift, Piste, Technik) | 145 | 949.0 | 1'551'297 | 8'154 | 98.5 % | 2'075 |
+| Gäste (Gastro, Hotel, Marketing) | 152 | 1'037.2 | 1'727'430 | 8'863 | 98.2 % | 2'412 |
+| Geld (Finanzen, Bau, Marketing) | 154 | 1'003.1 | 1'720'162 | 8'957 | 98.2 % | 1'750 |
+| alle Manager, ohne Autopilot | 156 | 988.0 | 1'620'371 | 8'390 | 98.4 % | 1'240 |
+
+Die drei Teil-Sets enthalten jeweils auch den CEO, damit der Autopilot läuft. «Alle Manager, ohne Autopilot» stellt alle 9 Manager ein, kauft aber selbst.
+
+### 6.3 Bewertung
+
+- **Der Autopilot hält mit und läuft nicht davon.** Nach 60 Tagen hat er −1 bis +14 % Netto pro Stunde und 1–12 % mehr Wert als ein manueller Spieler mit gleichem Besuchsrhythmus. Der Unit-Test prüft nach 7 und 14 Tagen (täglich, Ausgewogen) die Grenzen: mindestens 90 % und höchstens 150 % des manuellen Netto, mindestens 90 % und höchstens das Doppelte des Werts.
+- **Woher der Vorsprung kommt:** Zusatzpersonal und Manager (begrenzte Effekte), dazu der Verzicht auf Stufen, die sich nicht lohnen. Der Autopilot investiert in 60 Tagen nur 101–129 Mio. statt 378 Mio.
+- **Kein Vollausbau durch den Autopilot.** Er baut 134–140 von 156 Stufen; den Rest lehnt er ab, weil sich diese Stufen auch mit dem 20-fachen Amortisationsrahmen nicht rechnen (siehe 6.4). Das ist gewollt: Was sich nicht lohnt, wird nicht gekauft. Wer den Vollausbau will, kauft diese Stufen selbst; manuelle Käufe haben immer Vorrang.
+- **Seltene Besuche profitieren am meisten.** Wer nur alle 3 Tage kommt, hat mit Autopilot nach 14 Tagen 113–117 statt 96 Stufen und 1,15–1,17 statt 0,93 Mio. Netto/Std. Das entspricht dem Ziel «läuft von selbst».
+- **Erster Tag:** Bei 8-Std.-Besuchen liegt der Autopilot-Spieler nach 1 Tag hinter dem manuellen Spieler (57–60 statt 64 Stufen), weil er Geld für Manager ausgibt. Nach 7 Tagen holt er auf.
+- **Strategien:**
+  - «Wachstum» hat dauerhaft die meisten Gäste (≈ 9'960/Std. statt ≈ 8'900), aber ≈ 8 % weniger Netto.
+  - «Nettogewinn» und «Zufriedenheit» enden beim höchsten Netto, «Zufriedenheit» mit der höchsten Zufriedenheit (98,6 %, Ruf 99).
+  - Langfristig nähern sich die Strategien an, weil das Gebiet ausgebaut ist. Die Unterschiede zeigen sich im Mittelspiel (Unit-Test «each strategy reaches its own goal better than the others», 7 Tage).
+  - **Dominanz:** Keine Strategie ist in allen Kennzahlen vorne. «Nettogewinn» und «Zufriedenheit» liegen beim Wert innerhalb von ≈ 1 %; «Wachstum» tauscht Gewinn gegen Gäste.
+- **Manager-Kombinationen:** Kein Set dominiert. «Alle Manager» und «Gäste» liegen gleichauf (1'039 bzw. 1'037 Mio.), «Betrieb» liegt 9 % dahinter. Ohne Autopilot erreicht «alle Manager» den Vollausbau, endet aber 5 % tiefer.
+- **Korrekturen aus dieser Simulation** (in `docs/AUTOPILOT.md` beschrieben):
+  - Regel für ungenutztes Kapital: Der Autopilot sass vorher auf über 300 Mio.
+  - Zufriedenheits-Strategie: Sie blieb vorher bei 68–82 Stufen stehen.
+  - Gewinn-Strategie: Amortisation 36 → 120 Std., sonst hatte sie langfristig das tiefste Netto.
+
+### 6.4 Verwendung für Geld nach dem Vollausbau (Untersuchung)
+
+- Nach 60 Tagen besitzen alle Spieler 0,5–2,3 Mrd. CHF, die keine Verwendung mehr haben.
+- Personal und Manager ändern daran wenig: Die Löhne betragen im Endausbau ≈ 5'000 CHF/Std. bei ≈ 1,75 Mio. Netto/Std. (0,3 %). Zusätzliches Personal hat einen abnehmenden Nutzen; der Autopilot hört bei 97–113 Zusatzkräften auf, weil sich weitere nicht mehr lohnen.
+- Das ist eine bewusste Grenze: Ein unbegrenzter Geldfresser ohne echten Nutzen würde Spieler bestrafen.
+- **Empfehlung für spätere Phasen:**
+  - Expansion in ein zweites Gebiet mit eigenem Ausbau (Phase 07), finanziert aus dem Kapital des ersten.
+  - Wetter (Phase 06) mit Investitionen in Beschneiung und Lawinenschutz, deren Nutzen vom Wetter abhängt.
+  - Optional Prestige-Projekte (zum Beispiel ein Weltcup-Rennen) mit Ruf statt Geld als Ertrag. Das ist eine Entscheidung der Projektleitung.
