@@ -136,8 +136,21 @@ Stilisiertes Low-Poly-3D, prozedural erzeugt: Berglandschaft mit Fels/Schnee-Fä
 - **CEO-Bericht:** Nach einer Abwesenheit fasst er Einnahmen, Betriebskosten, Investitionen, neues Personal und die Gründe jeder Entscheidung zusammen.
 - **Details:** `docs/STAFF_MANAGEMENT.md` und `docs/AUTOPILOT.md`.
 
-## 11. Langfristige Systeme (🔜)
+## 11. Lebendige Welt: Wetter, Jahreszeiten und Ganzjahresbetrieb (✅ Phase 06, nicht veröffentlicht)
 
-Umgesetzt in Phase 04: weitere Sessellifte und Gondel, rote und schwarze Piste, Fahrzeuge, Gebäude, Meilensteine. Phase 05: Personal, Manager, Autopilot (Abschnitt 10).
+- **Grundgedanke:** Das Gebiet lebt im Jahreslauf. Das Wetter ist planbar (eine Prognose trifft immer ein), wirkt spürbar, aber gedeckelt, und verlangt keine Reaktion. Es gibt keine Pflichtaufgaben, keine Strafen und keine externe Wetter-API.
+- **Kalender:** Ein Spieljahr dauert 42 Tage Echtzeit. Winter von Dezember bis März, Frühling April–Mai, Sommer Juni–September, Herbst Oktober–November.
+- **Wetter:** 10 Arten (Sonne, leicht/stark bewölkt, leichter/starker Schneefall, Nebel, Wind, Schneesturm, Regen, Gewitter). Es wirkt auf Nachfrage, Liftbetrieb je Lifttyp, Pisten, Stimmung und Innenbereiche. Bei Sturm und Lawinengefahr gibt es automatische Sicherheitssperren, aber nie für das ganze Gebiet.
+- **Schnee 2.0:** Tal, Berg und Gipfel haben eigene Schneehöhen. Neuschnee, Setzung, Schmelze, Regen und Beschneiung je nach Temperatur.
+- **Sommer:** Wanderwege, Mountainbike-Strecken, Bike-Verleih, Aussichtsplattform, Sommerrodelbahn. Es kommen dieselben Gäste mit anderen Tätigkeiten. Ohne Sommerangebote droht kein Bankrott.
+- **Sicherheit:** Wetterstation (längere Prognose), Speichersee, Hochleistungs-Beschneiung, Windschutz, Lawinenverbauung, Rettungsstation.
+- **Veranstaltungen:** Skirennen, Weihnachtsmarkt, Bike-Rennen, Bergsommer-Fest, Wandertage. Sie sind freiwillig; der Autopilot plant sie nur mit Erlaubnis.
+- **Autopilot 2.0:** Neue Erlaubnisse für Sommer, Sicherheit und Veranstaltungen (standardmässig aus) und die Strategie «Vollständiger Gebietsausbau».
+- **Darstellung:** Jahreszeiten, Schneefall, Regen, Nebel und Sturm in 3D und 2D. Ein kompaktes Panel «Wetter und Saison» zeigt Prognose und Jahreslauf. Die Jahreszeiten-Optik ist abschaltbar.
+- **Details:** `docs/WEATHER_SYSTEM.md`, `docs/SEASONS.md`, `docs/SUMMER_OPERATIONS.md`.
 
-Offen: Pendelbahn, Verbindungsbahnen, Freeride, Snowpark, Nachtpisten, Wellness, Wetter, spielrelevante Tageszeit (optional), Saisonalität, Forschung, Errungenschaften mit Belohnungen, weitere Berge und Regionen, Zusammenschluss von Gebieten. Siehe `docs/ROADMAP.md`.
+## 12. Langfristige Systeme (🔜)
+
+Umgesetzt in Phase 04: weitere Sessellifte und Gondel, rote und schwarze Piste, Fahrzeuge, Gebäude, Meilensteine. Phase 05: Personal, Manager, Autopilot (Abschnitt 10). Phase 06: Wetter, Saisonalität, Sommerbetrieb, Veranstaltungen (Abschnitt 11).
+
+Offen: Pendelbahn, Verbindungsbahnen, Freeride, Snowpark, Nachtpisten, Wellness, spielrelevante Tageszeit (optional), Forschung, Errungenschaften mit Belohnungen, weitere Berge und Regionen, Zusammenschluss von Gebieten (Konzept: `docs/EXPANSION_ARCHITECTURE.md`). Siehe `docs/ROADMAP.md`.

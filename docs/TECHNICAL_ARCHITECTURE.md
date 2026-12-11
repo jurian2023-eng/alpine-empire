@@ -87,6 +87,18 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
   - Entscheidungs-Zwischenspeicher: Prognosen werden wiederverwendet, solange Ausbau, Personal, Preis und Strategie gleich bleiben. Die Annahmeregel mit dem aktuellen Geld läuft jedes Mal. Ergebnisse bitgleich mit und ohne Zwischenspeicher.
 - Details: `docs/STAFF_MANAGEMENT.md`, `docs/AUTOPILOT.md`.
 
+### Phase 06 – Kalender, Wetter, Schnee 2.0, Jahreswirtschaft
+- `world.ts` (rein) ist die lebende Welt. Konfiguration nur in `config/world.ts`.
+  - **Kalender:** `world.epoch` ist die Simulationszeit des 1. Dezember im Jahr 1. Ein Spieltag dauert 10'080 simulierte Sekunden, ein Jahr 360 Spieltage oder 42 Tage Echtzeit. `dayIndex()` rundet ganzzahlig, damit es auch nach Jahren keine Drift gibt.
+  - **Wetter:** `weatherOn(seed, day)` ist eine reine Funktion aus Seed und Tag (Hash, keine Zufallsquelle). Die Prognose liest **dasselbe** Wetter, also trifft sie immer ein.
+  - **Bedingungen des Tages:** `conditionsFor(world, day, upgrades, mods)` liefert Nachfrage-, Lift-, Pisten- und Stimmungsfaktoren. Sie werden einmal je Spieltag berechnet; `stepMutable` teilt jeden Schritt an der Tagesgrenze (`nextDayIn`).
+  - **Schnee:** drei Zonen (Tal, Berg, Gipfel), je mit Neuschnee, gesetzter Decke und Kunstschnee. Die Gleichungen werden pro Schritt exakt gelöst; ein langer Schritt ist gleich vielen kurzen (Unit-Test). `state.snowDepth` ist der gewichtete Mittelwert und bleibt für ältere Programmteile erhalten.
+- `computeEconomy(state, mods, cond)` nimmt die Tagesbedingungen als dritten Parameter. Die Wetterfaktoren wirken über eigene gedeckelte Kanäle und werden nicht mit den Manager-Kanälen multipliziert (`docs/WEATHER_SYSTEM.md`).
+- **Prognosen und Autopilot** rechnen mit dem **Jahresmittel** aus vier Saison-Stützpunkten (`computeSteadyEconomy`). Ein ganzes Jahr kostet also vier Auswertungen, und das Wetter des Tages verzerrt keine Investitionsentscheidung.
+- **Ruhige Schritte:** Ist der Ruf am Ziel und das Einkommen praktisch konstant (hochgerechnet < 0,2 % Änderung je Minute), darf `advance()` bis zu 60 Simulationssekunden auf einmal rechnen (`BALANCE.quietStep`). Tagesgrenzen, Fertigstellungen und Autopilot-Entscheidungen teilen den Schritt weiterhin exakt. Das macht die Offline-Berechnung ohne Autopilot ≈ 3–4-mal schneller (Testbericht P6.4). **Nicht bitgleich** mit 1-s-Schritten, anders als es `CLAUDE.md` für reine Optimierungen verlangt. Die ruhigen Schritte sind Teil des Phase-06-Simulationsmodells und für die 500-ms-Grenze nötig: Ohne sie braucht der Autopilot-Fall 578 ms. Gemessene Abweichung: Einnahmen ≤ 0,006 %, Ruf ≤ 0,001, Schnee 0. Bei Schwellenwerten kann der Autopilot eine Entscheidung eine Runde später treffen. `quiet-step.test.ts` sichert die Grenzen ab (Einnahmen < 0,01 %, gleiche Stufen); Details im Testbericht P6.4.
+- **Veranstaltungen** (`planEvent`, `finishEvents`): Kosten bei Planung, Wirkung nur in ihren Spieltagen, Ruf genau einmal am Ende.
+- **Offline-Bericht:** `report.world` sammelt Wettertage, Schneefall, Sperrtage und Anlässe in derselben chronologischen Simulation (`recordDay`).
+
 ## 4. Offline-Fortschritt & Doppel-Gutschrift-Schutz
 
 - Einziger Anker: `state.lastTickAt` (Wanduhr-Zeitstempel bis zu dem simuliert wurde).
@@ -101,7 +113,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 ```jsonc
 {
   "format": "alpine-empire-save",
-  "version": 5,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3, Phase 04: 3 → 4, Phase 05: 4 → 5)
+  "version": 6,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3, Phase 04: 3 → 4, Phase 05: 4 → 5, Phase 06: 5 → 6)
   "appVersion": "0.2.0",
   "savedAt": 1765360000000,
   "sessionId": "s-…",
@@ -117,6 +129,11 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - **Phase 03:** v2 → v3 ergänzt `pricing.ticketFactor = 1` und `history = null` (wird leer angelegt). `normalizeState()` klemmt den Preisfaktor und verwirft defekte Verlaufseinträge. Echte 0.2.1-alpha-Spielstände (lokal gespeichert und Export) liegen in `tests/fixtures/` und werden in Unit- und E2E-Tests migriert.
 - **Phase 04:** v3 → v4 ergänzt 21 neue Stufen (0), `construction.projects = []` und `milestones`. Bereits erfüllte Meilensteine werden still eingetragen, damit keine Flut von Meldungen kommt. `normalizeState()` verwirft defekte, doppelte und unmögliche Projekte. Echte 0.3.0-alpha-Spielstände (lokal und Export, aus der Live-Version) liegen in `tests/fixtures/` und werden in `migration-030.test.ts` und E2E geladen.
 - **Phase 05:** v4 → v5 ergänzt `management`. `normalizeState()` legt es neutral an: kein Zusatzpersonal, keine Manager, Wartungsplan «Standard», Zustand 90 %, Autopilot aus, Investitionsberechtigungen aus. Für bestehende Spieler entstehen dadurch keine neuen Kosten. Echte 0.4.0-alpha-Spielstände liegen in `tests/fixtures/` und werden in `migration-040.test.ts` und E2E geladen.
+- **Phase 06:** v5 → v6 ergänzt `world` (Seed, Kalender-Epoche, Schneezonen, Veranstaltungen), 11 neue Stufen (0), drei neue Autopilot-Erlaubnisse (aus) und die Einnahmenzeile «Veranstaltungen» im Verlauf.
+  - Der Kalender eines alten Spielstands beginnt am ersten ruhigen Tag ab dem 16. Dezember (`calendarStartDay`), wie bei einem neuen Spiel.
+  - Die Schneezonen werden aus der gespeicherten Schneehöhe verteilt.
+  - `normalizeState()` klemmt Schnee, Seed und Anlässe und verwirft unmögliche Anlässe.
+  - Echte 0.5.0-alpha-Spielstände (lokal und Export) liegen in `tests/fixtures/` und werden in `migration-050.test.ts` und E2E geladen.
 - **Speicher voll** (`QuotaExceededError`): Zuerst wird das Backup geopfert, damit der aktuelle Stand passt; gelingt auch das nicht, erscheint eine klare Meldung mit Export-Empfehlung, und der Fehler wird protokolliert. Nach dem ersten erfolgreichen Speichern wird `navigator.storage.persist()` angefragt (Schutz vor automatischer Löschung, sofern der Browser zustimmt).
 
 ## 6. Rendering (Phase 02 – «Alpine World»)
@@ -149,6 +166,17 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - **Dynamische Auflösung:** Der Auflösungsschritt findet vor dem Zeichnen statt. Vorher leerte die Grössenänderung die Zeichenfläche bis zum nächsten Bild (Flackern).
 - **Kein geometrisches LOD.** Die Last wird über Instancing, Zusammenführen, Qualitätsstufen und dynamische Auflösung begrenzt.
 - **2D-Ansicht im Hochformat:** Die Karte ist breiter als der Bildschirm und seitlich verschiebbar, zentriert auf das Tal.
+
+### Phase 06 – Jahreszeiten und Wetter
+- `season.ts`: Die Jahreszeiten ändern nur **Farben im Shader**. `seasonize(material, mode)` hängt einen kleinen Block an `onBeforeCompile` (Modi: Gelände, Objekt, Schnee, Baum, Boden). Alle Materialien teilen dieselben Uniforms (Schneegrenze, Wiese, Trockenheit, Herbstfärbung, Aper-Anteil).
+  - Keine zusätzliche Geometrie, keine Texturen, keine zusätzlichen Draw Calls je Material.
+  - `customProgramCacheKey` trennt die Modi: je Modus und Grundmaterial eine eigene Shader-Variante, die einmal kompiliert wird.
+- Die Schneegrenze folgt der **simulierten** Schneehöhe der drei Zonen (`WorldLook` aus `worldLook()`). Die Darstellung zeigt also, was die Wirtschaft rechnet.
+- Wetter: Schneefall oder Regen in einem Volumen vor der Kamera, Nebeldichte und Sturmhimmel nach Wetterart. Beschneiungsfahnen laufen nur, wenn die Schneekanonen laut Simulation laufen. Pistenfahrzeuge erscheinen nur bei offenen Pisten, Skifahrer im Anteil der Skigäste.
+- Einstellung «Jahreszeiten darstellen» (`seasonLook`: automatisch oder immer Winter): rein optisch, ohne Einfluss auf die Simulation.
+- 10 neue Bauplätze in `layout.ts` (Überschneidungstest erweitert) mit prozeduralen Modellen in `buildings.ts`.
+- Gemessen (Testbericht P6.4): Draw Calls im Vollausbau 0.5.0 373 → 0.6.0 430 (Hoch); die 29 zusätzlichen Draw Calls stammen von den 10 neuen Bauplätzen und Anlagen.
+- 2D-Ansicht: dieselbe Saisonlogik als Farbpalette (`seasonColors`) und dasselbe Wetter-Panel.
 
 ## 7. Responsive UI
 

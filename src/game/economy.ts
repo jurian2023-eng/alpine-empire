@@ -579,6 +579,8 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
 
   // Pistes open by snow and danger level (Phase 06): share of the piste capacity.
   let pisteAvail = 1;
+  // Share that has snow but is closed for safety (the status line names the cause).
+  let pisteSafetyClosed = 0;
   if (state.world) {
     const zs = state.world.snow;
     const zb = st.pisteZoneBase;
@@ -586,6 +588,8 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     if (total > 0) {
       pisteAvail =
         (zb[0] * zoneOpen(zs[0]) * cond.hazardOpen[0] + zb[1] * zoneOpen(zs[1]) * cond.hazardOpen[1] + zb[2] * zoneOpen(zs[2]) * cond.hazardOpen[2]) / total;
+      const bySnow = (zb[0] * zoneOpen(zs[0]) + zb[1] * zoneOpen(zs[1]) + zb[2] * zoneOpen(zs[2])) / total;
+      pisteSafetyClosed = Math.max(0, bySnow - pisteAvail);
     }
   }
   const skiRun = cond.skiOperation > 0 && pisteAvail > 0.05 ? 1 : 0;
@@ -989,6 +993,7 @@ export function computeEconomy(state: EconomyInput, mods: EconomyModifiers = NO_
     segments,
     summerVisitors,
     pisteAvailability: pisteAvail,
+    pisteSafetyClosed,
     liftAvailability,
   };
 }
@@ -1143,6 +1148,7 @@ const AVERAGED: (keyof Economy)[] = [
   'liftLoad',
   'pisteLoad',
   'pisteAvailability',
+  'pisteSafetyClosed',
   'liftAvailability',
 ];
 

@@ -520,6 +520,8 @@ export interface Economy {
   summerVisitors: number;
   /** Phase 06: share of the piste capacity open (snow and danger level), 0 … 1. */
   pisteAvailability: number;
+  /** Phase 06: share of the piste capacity closed for safety (danger level) although it has snow, 0 … 1. */
+  pisteSafetyClosed: number;
   /** Phase 06: share of the built lift capacity running (wind, storm, season), 0 … 1. */
   liftAvailability: number;
 }

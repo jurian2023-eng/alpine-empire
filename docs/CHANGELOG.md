@@ -2,6 +2,58 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.6.0-alpha] – 2026-12-11 – Phase 06: Living World, Wetter, Jahreszeiten & Ganzjahresbetrieb
+Entwickelt in Phase 06 auf `claude/alpine-empire-phase-06`. **Nicht veröffentlicht**: Pull Request nach `main` offen, kein Merge ohne Freigabe.
+
+### Hinzugefügt
+- **Kalender:** Ein Spieljahr dauert 42 Tage Echtzeit (360 Spieltage, 2 Std. 48 Min. je Spieltag), mit vier Jahreszeiten.
+  - Neue Spiele und bestehende Spielstände beginnen am ersten ruhigen Tag ab dem 16. Dezember, also in der Hauptsaison.
+  - Der Takt von Einnahmen, Bauzeiten und Echtzeit bleibt unverändert.
+- **Wetter:** 10 Wetterarten (Sonne, leicht und stark bewölkt, leichter und starker Schneefall, Nebel, Wind, Schneesturm, Regen, Gewitter).
+  - Deterministisch aus Seed und Spieltag, ohne Internet und ohne Wetter-API.
+  - Die Prognose ist das tatsächlich geplante Wetter: 3 Tage, mit Wetterstation bis 9 Tage.
+- **Wirkung des Wetters:**
+  - auf Nachfrage, Liftbetrieb je Lifttyp (Gondel windempfindlicher als Schlepplift), Pistenöffnung, Stimmung und Innenbereiche;
+  - gedeckelt und ohne Doppelzählung mit Manager-Effekten;
+  - automatische Wind- und Lawinensperren, nie das ganze Gebiet.
+- **Schnee 2.0:** Tal, Berg und Gipfel mit eigener Schneehöhe; Neuschnee, Setzung, Schmelze, Regen. Beschneiung nur von November bis März und nur bei Kälte. Exakte Lösung, unabhängig von der Schrittweite.
+- **Sommerbetrieb mit 5 Angeboten:** Wanderwege, Mountainbike-Strecken, Bike-Verleih & Werkstatt, Aussichtsplattform Gletscherblick, Sommerrodelbahn.
+  - Es kommen dieselben Gästegruppen mit anderen Tätigkeiten; niemand wird doppelt gezählt.
+  - Ohne Sommerinvestition droht kein Bankrott.
+- **6 Sicherheits- und Wetteranlagen** mit berechnetem Nutzen: Wetterstation, Speichersee, Hochleistungs-Beschneiung, Windschutz Bergbahnen, Lawinenverbauung, Rettungsstation.
+- **5 Veranstaltungen:** Skirennen, Weihnachtsmarkt, Mountainbike-Rennen, Bergsommer-Fest, Wandertage. Freiwillig, ohne Strafe; der Ruf wird genau einmal gutgeschrieben.
+- **Autopilot 2.0:**
+  - Neue Erlaubnisse «Sommerangebote», «Sicherheit» und «Veranstaltungen», standardmässig aus. Bestehende Erlaubnisse werden nicht erweitert.
+  - Fünfte Strategie «Vollständiger Gebietsausbau», die alle 194 Stufen erreicht.
+  - Der Finanzmanager erhöht die Reserve vor ruhigen Saisons.
+- **Darstellung:**
+  - Jahreszeiten in 3D: Schneegrenze aus der simulierten Schneehöhe, grüne und trockene Wiesen, Herbstfarben, aperne Pisten. Umgesetzt über Shader, ohne zusätzliche Geometrie.
+  - Wetter in 3D: Schneefall, Regen, Nebel, Sturmhimmel. Beschneiungsfahnen nur, wenn die Kanonen laufen.
+  - Dasselbe in der 2D-Ansicht.
+  - 10 neue Bauplätze mit prozeduralen Modellen.
+- **Bedienung:**
+  - Wetter-Chip und aufklappbares Panel «Wetter und Saison»: heute, Zonen, Prognose, Jahreslauf, Veranstaltungen. Smartphone-tauglich.
+  - Einstellung «Jahreszeiten darstellen».
+  - Bauen: neue Gruppen «Sommer» und «Sicherheit».
+  - Offline-Bericht: neuer Abschnitt «Wetter und Saison».
+- **Spielstand v6** mit Migration. Echte 0.5.0-alpha-Spielstände liegen als Testdaten bei.
+- **Dokumentation:** `docs/WEATHER_SYSTEM.md`, `docs/SEASONS.md`, `docs/SUMMER_OPERATIONS.md`, `docs/EXPANSION_ARCHITECTURE.md` (Konzept Phase 07, nicht umgesetzt).
+
+### Geändert
+- **Wirtschaft im Jahreslauf:** Das Jahresmittel liegt im Vollausbau bei 0,90 von 0.5.0 (mit Sommerangeboten). Ohne Sommerangebote sind es 0,67.
+  - Es gibt keine künstlichen Verteuerungen, Strafkosten, Steuern oder Pflichtaufgaben.
+  - Der Vollausbau dauert 4–5 Tage länger (17–22 statt 13–17 Tage).
+- **Prognosen** auf Karten und im Autopilot zeigen das Jahresmittel («Ø Jahr»), die Kopfzeile den aktuellen Tag.
+- **Offline-Berechnung:** In ruhigen Phasen rechnet sie in Schritten bis 60 s.
+  - Ohne Autopilot ist sie ≈ 3–4-mal schneller (Median 42–68 ms für 24 Std.).
+  - Mit Autopilot liegt die Spätphase bei 353–378 ms (vorher 340–355 ms).
+- Ausgewählte Unit-Tests wurden an den Jahreslauf angepasst (z. B. «zahlungsfähig» statt «immer Gewinn»), begründet im Testbericht P6.2.
+
+### Nicht enthalten / bewusst nicht umgesetzt
+- Keine externe Wetter-API, keine Online-Pflicht.
+- Keine Holding und kein zweites Gebiet (Phase 07).
+- Keine Messwerte echter Mobilgeräte.
+
 ## [0.5.0-alpha] – veröffentlicht am 2026-12-11 (Phase 05.1)
 - PR #6 per Squash gemergt (`589571d`), Deploy-Lauf 48822735575 erfolgreich; live `version.json` = `0.5.0-alpha-28147dd1b1`. Die Live-Dateien sind byte-identisch mit dem getesteten Build.
 - Sicherung des vorherigen Live-Stands 0.4.0 als Archiv (byte-identisch mit der Live-Seite).

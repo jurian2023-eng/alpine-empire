@@ -258,3 +258,77 @@ Die drei Teil-Sets enthalten jeweils auch den CEO, damit der Autopilot läuft. �
   - Expansion in ein zweites Gebiet mit eigenem Ausbau (Phase 07), finanziert aus dem Kapital des ersten.
   - Wetter (Phase 06) mit Investitionen in Beschneiung und Lawinenschutz, deren Nutzen vom Wetter abhängt.
   - Optional Prestige-Projekte (zum Beispiel ein Weltcup-Rennen) mit Ruf statt Geld als Ertrag. Das ist eine Entscheidung der Projektleitung.
+
+## 7. Phase 06 – Jahreslauf, Wetter und Sommer (0.6.0-alpha)
+
+Alle Zahlen stammen aus echten Läufen der Spielregeln (`tests/unit/longterm.test.ts` mit `BALANCE_REPORT=1`, `tests/unit/longterm-autopilot.test.ts` mit `LONGTERM_REPORT=1`, Stand `f86d1f6` + Berichtshorizont 126 Tage). Ein Spieljahr dauert 42 Tage Echtzeit. 30 Tage sind also etwa 8½ Spielmonate, 126 Tage sind 3 Spieljahre.
+
+### 7.1 Was sich an der Wirtschaft geändert hat
+
+- **Jahreslauf statt Dauerwinter:** Im Frühling, im Herbst und im Sommer gibt es weniger oder keinen Skibetrieb. Die Jahresmittel im Verhältnis zu 0.5.0 (gleicher Ausbau) liegen bei:
+  - 0,90 im Vollausbau mit Sommerangeboten;
+  - 0,67 im Vollausbau ohne Sommerangebote;
+  - 0,64 mit dem Inhalt von 0.5.0;
+  - 0,82 bzw. 0,62 im mittleren Gebiet mit bzw. ohne Sommer.
+  
+  Herleitung in `docs/SUMMER_OPERATIONS.md`.
+- **Das ist keine künstliche Bremse.** Es gibt keine höheren Preise, keine Strafkosten, keine Steuern und keine Pflichtaufgaben. Die Nebensaison kostet nur einen gedämpften Stillstandsbetrieb. Sommerangebote und Sicherheitsanlagen sind neue, freiwillige Investitionen mit einem berechneten Nutzen.
+- **Ausbaustufen:** 194 statt 156 (+38 aus 5 Sommerangeboten und 6 Sicherheitsanlagen; 10 Bauplätze, die Hochleistungs-Beschneiung ist ein Ausbau ohne Bauplatz). Im Vollausbau sind 439,0 Mio. CHF investiert (0.5.0: 378,0 Mio.).
+
+### 7.2 Spieler ohne Autopilot (30 Tage)
+
+| Strategie | 1 Tag | 7 Tage | 14 Tage | 30 Tage | komplett ausgebaut | 0.5.0 |
+|---|---|---|---|---|---|---|
+| Aktiv, immer online | 108, 581'984 | 173, 1'405'258 | 193, 794'942 | 194, 1'047'563 | **17 Tage 2 Std.** | 12 Tage 17 Std. |
+| Alle 8 Std. 10 Min. | 64, 367'006 | 164, 1'257'433 | 193, 794'941 | 194, 1'047'564 | **18 Tage 8 Std.** | 13 Tage 16 Std. |
+| Einmal täglich | 5, 18'356 | 126, 979'141 | 188, 782'611 | 194, 1'047'564 | **22 Tage** | 17 Tage |
+| Einmal pro Woche | 5 | 5 | 51, 179'368 | 103, 748'267 | nicht in 30 Tagen | nicht in 30 Tagen (96/156) |
+| Höchstpreis 150 % | 98 | 146 | 187 | 193 | 34 Tage 18 Std. | 18 Tage 19 Std. |
+| Tiefstpreis 70 % | 100 | 175 | 186 | 194 | 17 Tage 18 Std. | 13 Tage 5 Std. |
+| Kauft nie | 0, 10'934 | 0, 8'428 | 0, −576 | 0, 104 | – | – |
+
+Zelle = gekaufte Stufen, Netto in CHF/Std. zum Zeitpunkt. Das Netto schwankt mit der Saison: Nach 14 Tagen ist Frühling (Mai), nach 30 Tagen Hochsommer.
+
+- **Vollausbau 4–5 Tage später als in 0.5.0** (38 Stufen mehr, Jahresmittel tiefer). Die Bänder der Unit-Tests gelten weiter.
+- **Höchstpreis 150 %:** Im ersten Sommer fehlt dem teuren Gebiet der Ruf für die letzte Gondelstufe. Im zweiten Winter erholt er sich, und der Ausbau wird nach 34 Tagen 18 Std. fertig. Der Test läuft dafür 50 statt 30 Tage (siehe Testbericht).
+- **Kauft nie:** Der Spieler bleibt immer zahlungsfähig. Der tiefste Kontostand liegt bei 631 CHF, kurz nach dem Start. Im Frühling ist das Netto leicht negativ (−576 CHF/Std. bei 2,5 Mio. Guthaben), ein Bankrott ist ausgeschlossen. Der Unit-Test prüft das jetzt als «zahlungsfähig» statt «immer Gewinn» (siehe Testbericht P6.2).
+
+### 7.3 Autopilot und Strategien über 3 Spieljahre (126 Tage)
+
+Auszug (Besuche täglich; Werte: Stufen, Kontostand in Mio. CHF, investiert in Mio. CHF, Netto CHF/Std.):
+
+| Spieler | 7 Tage | 14 Tage | 30 Tage | 60 Tage | 90 Tage | 126 Tage | voll ausgebaut |
+|---|---|---|---|---|---|---|---|
+| Manuell | 126 · 31 · 61 | 188 · 68 · 220 | 194 · 281 · 439 | 194 · 1'168 | 194 · 2'060 | 194 · 3'044 · 1'575'713 | 22 Tage |
+| Ausgewogen | 135 · 73 · 30 | 151 · 248 · 63 | 164 · 661 · 110 | 165 · 1'659 | 165 · 2'643 | 165 · 3'743 · 1'780'689 | nie |
+| Wachstum | 143 · 58 · 45 | 157 · 216 · 99 | 163 · 652 · 130 | 166 · 1'585 | 166 · 2'557 | 166 · 3'659 · 1'620'896 | nie |
+| Nettogewinn | 136 · 73 · 34 | 157 · 235 · 101 | 163 · 679 · 127 | 167 · 1'659 | 167 · 2'668 | 167 · 3'793 · 1'797'876 | nie |
+| Zufriedenheit | 147 · 43 · 55 | 165 · 200 · 112 | 169 · 640 · 140 | 172 · 1'579 | 172 · 2'555 | 172 · 3'660 · 1'623'888 | nie |
+| **Vollständiger Gebietsausbau** | 176 · 10 · 100 | 192 · 95 · 275 | 194 · 436 · 448 | 194 · 1'505 | 194 · 2'567 | 194 · 3'750 · 1'885'302 | **22 Tage** |
+
+Weitere Besuchsrhythmen (vollständige Tabellen im Testlauf):
+- Alle 8 Std.: «Vollständiger Gebietsausbau» nach **20 Tagen**, manuell nach 18 Tagen 8 Std.
+- Alle 3 Tage: «Vollständiger Gebietsausbau» nach **63 Tagen**, manuell nach 66 Tagen; die vier anderen Strategien enden bei 164–171 Stufen.
+
+**Bewertung:**
+- **Fünfte Strategie erfüllt ihren Zweck.** Nur «Vollständiger Gebietsausbau» erreicht alle 194 Stufen, in jedem Besuchsrhythmus. Sie investiert 448 Mio. und hat nach 3 Jahren trotzdem das höchste Netto (1,89 Mio. CHF/Std.), weil auch die Sommer- und Sicherheitsanlagen laufen. Die Unit-Tests `autopilot-phase06.test.ts` prüfen Vollausbau, Reserve, Erlaubnisse und «baut mehr als Nettogewinn».
+- **Die vier Strategien aus 0.5.0 bauen weiterhin nicht alles.** Sie lassen 22–30 Stufen aus, die sich nach ihrer Amortisationsregel nicht rechnen. Das ist unverändert gewollt.
+- **Keine dominante Strategie unter den Autopilot-Strategien:** Nach 3 Jahren (täglich) liegt der Wert (Kontostand + investiert) bei 3'820 Mio. (Wachstum), 3'835 Mio. (Zufriedenheit), 3'861 Mio. (Ausgewogen), 3'956 Mio. (Nettogewinn) und 4'199 Mio. (Gebietsausbau), also innerhalb von ≈ 10 %.
+- **Autopilot gegen manuell:** Der manuelle Spieler ohne Manager kommt auf 3'483 Mio. Der Autopilot liegt 10–21 % darüber, vor allem durch Manager und Zusatzpersonal. Das bleibt unter der Grenze des Unit-Tests aus Phase 05 (höchstens doppelter Wert) und ist der gewollte Komfortvorteil.
+- **Seltene Besucher** (alle 3 Tage) haben mit Autopilot nach 14 Tagen 128–161 statt 103 Stufen.
+- **Manager-Kombinationen** (Ausgewogen, täglich, 30 Tage): Wert 726–771 Mio.; «alle Manager» vorne, «Betrieb» 6 % dahinter. Kein Set dominiert.
+
+### 7.4 Wann gehen die Ausgabemöglichkeiten aus? (Auftrag §18)
+
+| Spieler | letzte sinnvolle Investition | danach pro Spieljahr (42 Tage) |
+|---|---|---|
+| Manuell (aktiv, alle 8 Std., täglich) | Vollausbau nach 17–22 Tagen | + ≈ 1,2 Mrd. CHF ohne Verwendung |
+| Autopilot «Vollständiger Gebietsausbau» | nach 20–22 Tagen (alle 3 Tage: 63 Tage) | + ≈ 1,4 Mrd. CHF |
+| Autopilot, vier übrige Strategien | ab ≈ 30–60 Tagen (Stufenzahl bleibt stehen) | + ≈ 1,3 Mrd. CHF |
+
+Zuwachs gemessen zwischen Tag 60 und Tag 126 (täglich), umgerechnet auf 42 Tage.
+
+- Nach 3 Spieljahren besitzen alle Spieler, die täglich vorbeischauen, 3,0–3,8 Mrd. CHF.
+- Nach dem Vollausbau gibt der Autopilot nur noch Kleinbeträge aus (Ersatz, Schulung; 0,4–1,0 Mio. in 3 Jahren). Bei seltenen Besuchen sind es 102,9 Mio., weil der Ausbau dort spät fertig wird.
+- Veranstaltungen (12'000–45'000 CHF) und Personal (≈ 5'000 CHF/Std. Löhne) sind gegenüber ≈ 1,0–1,9 Mio. Netto/Std. bedeutungslos.
+- **Folgerung:** Der Überschuss bleibt das strukturelle Thema des Endspiels. Phase 06 senkt das Jahresmittel um rund 10 % (Nebensaison) und verschiebt den Vollausbau um 4–5 Tage. Das Grundproblem löst erst ein neues Ziel für das Kapital. Die vorgeschlagene Lösung ist die Holding mit weiteren Gebieten (Phase 07, `docs/EXPANSION_ARCHITECTURE.md`). Künstliche Verteuerungen oder Strafkosten wurden bewusst nicht eingebaut (Auftrag §3).

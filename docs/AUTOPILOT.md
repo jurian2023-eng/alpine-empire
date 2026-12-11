@@ -1,6 +1,6 @@
-# Alpine Autopilot (Phase 05)
+# Alpine Autopilot (Phase 05, erweitert in Phase 06)
 
-Stand 0.5.0-alpha. Regeln: `src/game/autopilot.ts` (rein), Werte: `AUTOPILOT` in `src/game/config/staff.ts`, Texte: `src/game/managementText.ts`, Oberfläche: Menü «Betrieb» › «Autopilot» und «Berichte».
+Stand 0.6.0-alpha (Phase-06-Ergänzungen im Abschnitt «Autopilot 2.0» am Ende). Regeln: `src/game/autopilot.ts` (rein), Werte: `AUTOPILOT` in `src/game/config/staff.ts`, Texte: `src/game/managementText.ts`, Oberfläche: Menü «Betrieb» › «Autopilot» und «Berichte».
 
 Der Autopilot ist eine **regelbasierte** Geschäftsführung, keine externe KI. Er nutzt dieselben Langzeitprognosen wie die Ausbau-Empfehlung (`steadyFor`, `estimateAt` in `analysis.ts`). Es gibt keine zweite Wirtschaft: jede Entscheidung führt dieselben reinen Aktionen aus wie ein Fingertipp des Spielers (`purchaseUpgrade`, `hireStaff`, `startTraining`).
 
@@ -125,3 +125,37 @@ Das Protokoll im Spiel zeigt die letzten 40 Entscheidungen mit Zeit, Strategie u
 ## Langzeitsimulation
 
 Siehe Abschnitt «Langzeitsimulation Phase 05» in `docs/BALANCING.md`.
+
+## Autopilot 2.0 (Phase 06)
+
+### Neue Erlaubnisse (alle standardmässig aus)
+
+| Erlaubnis | erlaubt | braucht |
+|---|---|---|
+| Sommerangebote | Wanderwege, Bike-Strecken, Bike-Verleih, Aussichtsplattform, Sommerrodelbahn | Leitung der betroffenen Abteilung, Bauleiter für neue Anlagen |
+| Sicherheit | Wetterstation, Speichersee, Hochleistungs-Beschneiung, Windschutz, Lawinenverbauung, Rettungsstation | wie oben |
+| Veranstaltungen | Anlässe aus `EVENTS` planen | Marketingleitung |
+
+- **Keine stille Erweiterung:** Ein Spielstand aus 0.5.0, in dem alle neun alten Erlaubnisse eingeschaltet waren, bekommt die drei neuen **ausgeschaltet**. Auch «Bestehendes verbessern» oder «Gebäude» öffnen keine Sommer- oder Sicherheitsanlage. Die Zuordnung erfolgt über die Gruppe der Anlage (`permissionFor()`).
+- Geprüft:
+  - Unit `autopilot-phase06.test.ts`: «an old save with every 0.5.0 permission switched on does not get the new ones», «with only the 0.5.0 permissions the autopilot never buys a Phase 06 facility or plans an event»;
+  - E2E `phase06.spec.ts` mit dem echten 0.5.0-Spielstand.
+
+### Fünfte Strategie «Vollständiger Gebietsausbau»
+
+- **Ziel:** jede erlaubte Stufe bauen, die günstigste zuerst. Die Amortisation entscheidet nicht; jede fehlende Stufe zählt mit `fullBuildLevelValue` (1 Mio. CHF/Std.) und dominiert so die Rangfolge.
+- **Grenzen bleiben:** Erlaubnisse, Reserve, Mindestguthaben, Höchstbetrag, Anteil und Tageslimit gelten unverändert. Ein Schritt wird abgelehnt, wenn das Gebiet danach im Jahresmittel Verlust machen würde.
+- **Preis und Wartung** wählt sie wie «Ausgewogen».
+- **Gemessen** (Unit-Tests):
+  - erreicht alle 194 Stufen innerhalb von 8 Offline-Tagen und bleibt im Plus;
+  - ohne «Sicherheit» bleiben die Sicherheitsanlagen ungebaut;
+  - mit wenig Geld wird die Reserve nicht unterschritten;
+  - baut mehr als «Nettogewinn».
+- Langzeit: Vollausbau nach 20 Tagen (Besuche alle 8 Std.), 22 Tagen (täglich) bzw. 63 Tagen (alle 3 Tage); siehe `docs/BALANCING.md` Abschnitt 7.
+
+### Jahreszeiten
+
+- **Ruhige Saison voraus:** Der Finanzmanager erkennt, wenn in den nächsten 20 Spieltagen wenig Nachfrage ist (Ski- und Sommerinteresse im Mittel unter 0,85; Spätfrühling, Oktober–November). Dann hebt er die Reserve um den Faktor 1,5 an (`quietSeasonAhead`).
+- **Langfristige Ziele:** Alle Strategien bewerten Investitionen mit dem Jahresmittel aus vier Saison-Stützpunkten (`steadyFor`), nicht mit dem Wetter des Tages. Ein Regentag löst also keine Fehlkäufe aus.
+- **Veranstaltungen:** nur mit Erlaubnis und Marketingleitung. Geplant wird nur der Anlass mit dem besten erwarteten Überschuss, wenn sein Nutzen die Kosten mindestens 1,2-fach deckt und das Budget reicht. Er wird höchstens einmal je Abklingzeit geplant (Regeln in `world.ts`), offline wie online.
+- **Protokoll und CEO-Bericht:** neue Gründe `full_build` und `event`. Der Offline-Bericht zeigt zusätzlich Wetter, Schnee, Sperrtage und Anlässe der Abwesenheit (Abschnitt «Wetter und Saison»).

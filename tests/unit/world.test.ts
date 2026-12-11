@@ -270,6 +270,21 @@ describe('wind, storms and safety closures', () => {
     expect(p.hazardOpen[1]).toBeGreaterThanOrEqual(c.hazardOpen[1]);
   });
 
+  it('the share closed for safety counts only pistes with snow (status line names the right cause)', () => {
+    const danger = findDay((d) => weatherOn(SEED, d).hazard >= 5, 0);
+    const calm = findDay((d) => weatherOn(SEED, d).hazard <= 2, 0);
+    // spring-like snow: valley bare, mountain and summit deep
+    const s = resort(MID);
+    s.world = { ...s.world, snow: [0, 140, 180] };
+    const atDanger = computeEconomy(s, NO_MODIFIERS, conditionsFor(s.world, danger, s.upgrades, MODS));
+    expect(atDanger.pisteSafetyClosed).toBeGreaterThan(0);
+    // part of the closed share is the bare valley – it is not blamed on the danger level
+    expect(atDanger.pisteSafetyClosed).toBeLessThan(1 - atDanger.pisteAvailability - 0.05);
+    const atCalm = computeEconomy(s, NO_MODIFIERS, conditionsFor(s.world, calm, s.upgrades, MODS));
+    expect(atCalm.pisteSafetyClosed).toBe(0);
+    expect(atCalm.pisteAvailability).toBeLessThan(1);
+  });
+
   it('the rescue station softens bad-weather losses and lifts the guests’ mood', () => {
     const bad = findDay((d) => ['rain', 'blizzard', 'heavy_snow'].includes(weatherOn(SEED, d).kind) && d % 360 < 110);
     const c = conditionsFor(createWorld(SEED, 0), bad, levels(MID), MODS);

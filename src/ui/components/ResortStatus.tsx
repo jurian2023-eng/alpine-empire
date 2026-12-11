@@ -2,7 +2,7 @@ import { gameController } from '../../app/gameController';
 import { useAppStore } from '../../app/store';
 import { SEASON_NAMES } from '../../game/config/world';
 import { formatNumber, formatPercent } from '../../game/format';
-import { calendarAt, effectiveSnow } from '../../game/world';
+import { calendarAt } from '../../game/world';
 import { Icon } from './Icon';
 
 const OPERATION = { winter: 'Winterbetrieb', spring: 'Frühlingsbetrieb', summer: 'Sommerbetrieb', autumn: 'Herbstbetrieb' } as const;
@@ -13,7 +13,6 @@ export function ResortStatus() {
   const firstUpgradeDone = useAppStore((s) => s.game.tutorial.firstUpgradeDone);
   const season = useAppStore((s) => calendarAt(s.game.world, s.game.simTime).season);
   const skiSeason = eco.pisteAvailability > 0;
-  const snowOk = useAppStore((s) => effectiveSnow(s.game.world.snow) >= 25);
   let text: string;
   let tone: 'warn' | 'ok' = 'ok';
   if (eco.bottleneck === 'lift') {
@@ -29,8 +28,9 @@ export function ResortStatus() {
   } else if (skiSeason && eco.liftAvailability < 0.9) {
     text = `Wind und Sturm: ${formatPercent(1 - eco.liftAvailability)} der Liftkapazität stehen aus Sicherheitsgründen still.`;
     tone = 'warn';
-  } else if (skiSeason && snowOk && eco.pisteAvailability < 0.6) {
-    text = `Lawinengefahr: ${formatPercent(1 - eco.pisteAvailability)} der Pisten sind vorsorglich gesperrt.`;
+  } else if (skiSeason && eco.pisteSafetyClosed >= 0.1) {
+    // Only the share closed for safety – pistes without snow are not blamed on the danger level.
+    text = `Lawinengefahr: ${formatPercent(eco.pisteSafetyClosed)} der Pisten sind vorsorglich gesperrt.`;
     tone = 'warn';
   } else if (eco.snowQuality < 0.45 || eco.pisteAvailability < 0.6) {
     text = 'Wenig Schnee – Schneekanonen sichern die Pistenqualität.';

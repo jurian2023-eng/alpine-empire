@@ -148,7 +148,7 @@ test.describe('saves from 0.5.0-alpha', () => {
     await page.goto('./');
     await continueGame(page);
     await dismissReport(page);
-    // the calendar starts in winter on 1 December (the 0.5.0 resort was a winter resort)
+    // the calendar starts in the main winter season (from 16 December; the 0.5.0 resort was a winter resort)
     await expect(page.getByTestId('weather-chip')).toContainText('Dez');
     await page.getByTestId('nav-settings').click();
     await page.getByTestId('save-now').click();

@@ -9,8 +9,8 @@ Orientierung gemäss Master Development Order V1.0. Anpassungen werden begründe
 | 03 | Wirtschaft und Besuchersimulation | ✅ abgeschlossen, **live als 0.3.0-alpha** (Phase 03.1) |
 | 04 | Infrastruktur, Fahrzeuge und Gebäude | ✅ abgeschlossen, **live als 0.4.0-alpha** (Phase 04.1) |
 | 05 | Personal und Automatisierung | ✅ abgeschlossen, **live als 0.5.0-alpha** (Phase 05.1) |
-| 06 | Dynamisches Wetter und Umwelt | geplant |
-| 07 | Expansion und Langzeitprogression | geplant |
+| 06 | Dynamisches Wetter und Umwelt | ✅ entwickelt als 0.6.0-alpha (PR offen, **nicht veröffentlicht**) |
+| 07 | Expansion und Langzeitprogression («Holding») | geplant (Konzept `docs/EXPANSION_ARCHITECTURE.md`) |
 | 08 | Premium Graphics, Sound und Polish | geplant |
 | 09 | Qualitätskontrolle, Balancing und Performance | geplant |
 | 10 | Release und Veröffentlichung | geplant |
@@ -61,7 +61,29 @@ Die Tageszeit bleibt rein optisch: keine Tageskurve der Nachfrage, weil dafür e
 - **Spielstand v5:** 0.2.1-, 0.3.0- und 0.4.0-Spielstände migriert. Für bestehende Spieler entstehen keine neuen Kosten.
 - **Langzeit:** manuell gegen Autopilot über 60 Tage, Check-in-Rhythmen und Manager-Kombinationen (`docs/BALANCING.md`).
 
-## Empfehlungen für Phase 06 und später
+## Phase 06 – Ergebnis (0.6.0-alpha, nicht veröffentlicht)
+- **Kalender:** Ein Spieljahr dauert 42 Tage Echtzeit (360 Spieltage, 4 Jahreszeiten). Neue Spiele und alte Spielstände beginnen in der Hauptsaison ab dem 16. Dezember.
+- **Wetter:** 10 Wetterarten, deterministisch aus Seed und Tag. Die Prognose zeigt 3 bis 9 Tage (Wetterstation) und trifft immer ein. Es gibt keine externe Wetter-API.
+- **Wirkung:** Nachfrage, Liftkapazität je Lifttyp, Pistenöffnung, Stimmung, Innenbereiche. Die Wirkung ist gedeckelt und nie doppelt gezählt. Automatische Wind- und Lawinensperren, nie das ganze Gebiet.
+- **Schnee 2.0:** 3 Höhenzonen, Neuschnee, Setzung, Schmelze, Regen, Beschneiung nach Temperatur und Saison.
+- **Sommerbetrieb:** 5 Sommerangebote, dieselben Gästegruppen mit anderen Tätigkeiten. Ohne Sommerinvestition gibt es keinen Bankrott.
+- **Sicherheit:** 6 Anlagen mit berechnetem Nutzen.
+- **Veranstaltungen:** 5 Arten, freiwillig, ohne Strafe.
+- **Autopilot 2.0:** 3 neue Erlaubnisse (aus) und die Strategie «Vollständiger Gebietsausbau», die alle 194 Stufen erreicht. Die Reserve wird vor ruhigen Saisons erhöht.
+- **Darstellung:**
+  - Jahreszeiten in 3D (Shader, ohne neue Draw Calls je Material) und in 2D;
+  - Schneefall, Regen, Nebel, Sturm;
+  - Wetter- und Saisonpanel;
+  - Jahreszeiten-Optik abschaltbar.
+- **Spielstand v6:** 0.2.1–0.5.0 migriert; echte 0.5.0-Spielstände als Testdaten.
+- **Langzeit:** 3 Spieljahre simuliert (`docs/BALANCING.md` Abschnitt 7). Vollausbau 4–5 Tage später als in 0.5.0.
+
+## Empfehlungen für Phase 07 und später
+- **Holding / weitere Gebiete (Phase 07):** Nach dem Vollausbau wachsen alle Spieler um ≈ 1,2–1,4 Mrd. CHF pro Spieljahr ohne Verwendung. Vorschlag in `docs/EXPANSION_ARCHITECTURE.md` (nur Konzept, nicht umgesetzt).
+- **Leistung des Autopiloten bei mehreren Gebieten:** Die Spätphase mit CEO Stufe 3 braucht im Container bereits 350–380 ms (Median) für 24 Std. offline. Mehrere Gebiete brauchen deshalb einen eigenen Rechenansatz (zum Beispiel Entscheidungen seltener oder nur für das aktive Gebiet), siehe Risiken in `docs/EXPANSION_ARCHITECTURE.md`.
+- **Echte Gerätemessungen** auf iPhone 12, iPad und Android: FPS, Akku, Offline-Fortschritt, Update-Pfad, Jahreszeiten-Shader.
+
+## Frühere Empfehlungen für Phase 06 (umgesetzt bzw. entschieden)
 - **Geld nach dem Vollausbau:** Personal und Manager geben dem Geld nur begrenzt eine Verwendung. Die eigentliche Lösung bleibt Expansion (Phase 07).
 - **Wetter (Phase 06):** Der Wartungsplan und die Abteilung Pistendienst sind die natürlichen Ansatzpunkte für Schneefall, Lawinengefahr und Beschneiung.
 - **Autopilot-Feinschliff:** zum Beispiel ein Investitionsplan mit Vorschau («nächste 3 Käufe») und ein Strategie-Wechsel nach Tageszeit. Nur nach Rückmeldung echter Spieler.
