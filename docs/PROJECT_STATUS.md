@@ -152,7 +152,7 @@ Legende:
 - **Bildraten auf Mobilgeräten** sind unbekannt. Im Container rendert SwiftShader in Software; diese Werte sind nicht aussagekräftig.
 - **Kein geometrisches LOD.** Die Last wird über Zusammenführen, Instancing, Qualitätsstufen und dynamische Auflösung begrenzt.
 - **Firefox** (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht; 3D-Tests werden übersprungen.
-- **Update von 0.3.0 auf 0.4.0:** Wird das Update auf dem Startbildschirm angetippt, bevor der Spieler «Weiterspielen» drückt, zeigt 0.4.0 den Offline-Bericht dieser Abwesenheit nicht an. Die Gutschrift selbst ist korrekt. Ursache ist der Code von 0.3.0, der nachträglich nicht änderbar ist; ab 0.4.0 bleibt der Bericht erhalten.
+- **Update von 0.3.0 auf 0.4.0:** Wird das Update auf dem Startbildschirm angetippt, bevor der Spieler «Weiterspielen» drückt, kann 0.4.0 den Offline-Bericht dieser Abwesenheit einmalig nicht anzeigen (zeitabhängig; 1 von 3 WebKit-Läufen). Die Gutschrift selbst ist korrekt. Ursache ist der Code von 0.3.0, der nachträglich nicht änderbar ist; ab 0.4.0 bleibt der Bericht erhalten.
 - Das Three.js-Chunk ist ≈ 600 kB gross (≈ 148 kB gzip) und wird erst nach dem Startbildschirm geladen.
 - Kein Sound (Phase 08).
 

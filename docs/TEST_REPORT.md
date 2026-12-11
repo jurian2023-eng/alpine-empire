@@ -20,7 +20,7 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | Offline-Benchmark | `npm run bench:offline` | ✅ Median ≈ 215 ms für 24 Std. (vorher ≈ 400 ms warm, ≈ 560 ms im Unit-Test) |
 | Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ 123 bestanden, 6 übersprungen (Live-Tests ohne `LIVE_URL`), 0 fehlgeschlagen, 10,8 Min. |
 | Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ 117 bestanden, 12 übersprungen, 0 fehlgeschlagen, 9,2 Min. |
-| Update-Pfade mit echtem Service Worker | Skripte, siehe P4.6 | ✅ 4 / 4 Pfade auf dem finalen Build (Chromium und WebKit) |
+| Update-Pfade mit echtem Service Worker | Skripte, siehe P4.6 | ✅ 5 / 5 Läufe auf dem finalen Build (Chromium und WebKit) |
 | GitHub-CI | Push | ⏳ 592684a und 5d01da5: Typecheck, Unit-Tests (inkl. 500-ms-Grenze) und Build ✅, Browser-Tests laufen |
 
 ## P4.2 Performance der Offline-Berechnung
@@ -134,10 +134,13 @@ Alle Läufe auf dem finalen Build `0.4.0-alpha-202c3749e7`. Für den Pfad 0.4 �
 |---|---|---|
 | 0.4 → 0.4′, Update vom Titelbildschirm, 20 Min. Abwesenheit | ✅ Bericht «20 Min.» wird nach dem Update erneut angezeigt; Geld 4'442 → 4'457 (keine zweite Gutschrift); nach erneutem Laden kein Bericht mehr | ✅ gleich; Geld 4'372 → 4'384 |
 | echtes 0.3.0 → 0.4.0 (Live-Build 0.3.0, 75 s echte Abwesenheit) | ✅ Spielstand v3 → v4, Liftstufe, Preis und Verlauf erhalten, Geld 188 → 533, alter Cache entfernt, keine Doppelgutschrift | ✅ Geld 186 → 451, sonst gleich |
+| echtes 0.3.0 → 0.4.0, 370 s echte Abwesenheit | – | ✅ Bericht «6 Min.», Geld 185 → 1'462, keine Doppelgutschrift |
 
-Der Wiederholungslauf WebKit 0.3.0 → 0.4.0 mit 370 s Abwesenheit läuft noch (siehe unten).
-
-**Bekannte Einschränkung (aus einem früheren Lauf, Build 3f6a30d7c4):** Bei 370 s Abwesenheit zeigte WebKit nach dem Update von 0.3.0 keinen Offline-Bericht. Das Geld wurde trotzdem korrekt gutgeschrieben (184 → 1'462). Ursache ist Code der Version 0.3.0: Sie speichert bereits auf dem Titelbildschirm, bevor neu geladen wird. Ab 0.4.0 sichert `installUpdate()` den ungelesenen Bericht.
+**Zeitweise Abweichung (nicht reproduziert):** Ein früherer Lauf mit 370 s Abwesenheit (WebKit, Build 3f6a30d7c4) zeigte nach dem Update von 0.3.0 keinen Offline-Bericht. Das Geld wurde trotzdem korrekt gutgeschrieben (184 → 1'462). Die Wiederholung auf dem finalen Build bestand.
+- Vermutete Ursache: Version 0.3.0 speichert bereits auf dem Titelbildschirm, bevor neu geladen wird; je nach Zeitpunkt ist die Abwesenheit danach schon verbucht.
+- Dieser Teil ist Code der Live-Version 0.3.0 und lässt sich nachträglich nicht ändern.
+- Ab 0.4.0 sichert `installUpdate()` den ungelesenen Bericht (siehe Pfad 0.4 → 0.4′).
+- Es kann keine Gutschrift verloren gehen oder doppelt erfolgen; im ungünstigen Fall fehlt einmalig nur die Anzeige.
 
 ## P4.7 Grafiklast und Bundle (gemessen)
 
@@ -196,7 +199,7 @@ Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 k
 - Firefox hat im Container kein WebGL 2; seine 3D-Tests werden übersprungen.
 - Keine FPS- oder Akkumessungen.
 - Kein geometrisches LOD.
-- Der echte Update-Pfad 0.3.0 → 0.4.0 zeigt den Offline-Bericht nicht, wenn das Update auf dem Startbildschirm angewendet wird. Die Ursache liegt in 0.3.0; die Gutschrift ist korrekt.
+- Beim echten Update 0.3.0 → 0.4.0 kann der Offline-Bericht dieser Abwesenheit einmalig fehlen, wenn das Update auf dem Startbildschirm angewendet wird (1 von 3 WebKit-Läufen, zeitabhängig). Die Ursache liegt in 0.3.0; die Gutschrift ist in allen Läufen korrekt.
 
 ## Phase 03.1 – Veröffentlichung und Live-Prüfung von 0.3.0-alpha (2026-12-11)
 
