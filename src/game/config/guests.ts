@@ -28,6 +28,8 @@ export interface SegmentDefinition {
   chairliftAttraction: number;
   /** Attraction gained per level of the blue piste. */
   bluePisteAttraction: number;
+  /** Attraction of each further piste by difficulty (level 1; +30 % per further level). */
+  pisteAttraction: { blue: number; red: number; black: number };
   /** How strongly marketing reaches this group (multiplies marketing effect). */
   marketingReach: number;
   /** Demand loss from poor snow: demand × (1 − snowSensitivity × (1 − quality)). */
@@ -55,12 +57,13 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
   beginners: {
     id: 'beginners',
     label: 'Anfänger',
-    needs: 'Gepflegte Übungspiste, kurze Wartezeiten, günstige Preise',
+    needs: 'Gepflegte Übungspiste, Skischule, Skiverleih, günstige Preise',
     share: 0.28,
     elasticity: 1.3,
     baseAttraction: 1.1,
     chairliftAttraction: 0.04,
     bluePisteAttraction: 0.05,
+    pisteAttraction: { blue: 0.05, red: 0, black: 0 },
     marketingReach: 1.0,
     snowSensitivity: 0.4,
     waitSensitivity: 1.2,
@@ -76,12 +79,13 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
   families: {
     id: 'families',
     label: 'Familien',
-    needs: 'Kiosk, leichte Pisten, Parkplätze, faire Preise',
+    needs: 'Restaurant, leichte Pisten, Parkplätze, faire Preise',
     share: 0.26,
     elasticity: 1.5,
     baseAttraction: 1.0,
     chairliftAttraction: 0.1,
     bluePisteAttraction: 0.12,
+    pisteAttraction: { blue: 0.12, red: 0.03, black: 0 },
     marketingReach: 1.1,
     snowSensitivity: 0.45,
     waitSensitivity: 1.3,
@@ -97,12 +101,13 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
   intermediate: {
     id: 'intermediate',
     label: 'Fortgeschrittene',
-    needs: 'Mehr Pisten, schnelle Lifte, guter Schnee',
+    needs: 'Mehr Pisten, rote Abfahrten, schnelle Lifte, guter Schnee',
     share: 0.22,
     elasticity: 1.0,
     baseAttraction: 0.85,
     chairliftAttraction: 0.16,
     bluePisteAttraction: 0.2,
+    pisteAttraction: { blue: 0.14, red: 0.35, black: 0.06 },
     marketingReach: 0.9,
     snowSensitivity: 0.5,
     waitSensitivity: 1.0,
@@ -118,14 +123,14 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
   experts: {
     id: 'experts',
     label: 'Erfahrene',
-    // Red/black pistes do not exist yet – experts stay a small group until
-    // later phases add demanding terrain.
-    needs: 'Anspruchsvolle Pisten (noch nicht vorhanden), Schneequalität',
+    // A small group until red and black pistes (Phase 04) offer demanding terrain.
+    needs: 'Rote und schwarze Pisten, Schneequalität, Windenraupe',
     share: 0.1,
     elasticity: 0.8,
     baseAttraction: 0.45,
     chairliftAttraction: 0.15,
     bluePisteAttraction: 0.05,
+    pisteAttraction: { blue: 0.03, red: 0.45, black: 0.6 },
     marketingReach: 0.6,
     snowSensitivity: 0.7,
     waitSensitivity: 1.1,
@@ -141,12 +146,13 @@ export const SEGMENTS: Record<SegmentId, SegmentDefinition> = {
   tourists: {
     id: 'tourists',
     label: 'Touristen',
-    needs: 'Bequeme Bahnen, Ruf und Werbung, Gastronomie – Preis zweitrangig',
+    needs: 'Gondelbahn, Hotel, Gastronomie, Ruf und Werbung – Preis zweitrangig',
     share: 0.14,
     elasticity: 0.5,
     baseAttraction: 0.8,
     chairliftAttraction: 0.2,
     bluePisteAttraction: 0.08,
+    pisteAttraction: { blue: 0.06, red: 0.06, black: 0.03 },
     marketingReach: 1.5,
     snowSensitivity: 0.35,
     waitSensitivity: 0.8,

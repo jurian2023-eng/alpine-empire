@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, SAVE_VERSION } from '../../src/game/state';
+import { emptyUpgrades, createInitialState, SAVE_VERSION } from '../../src/game/state';
 import { purchaseUpgrade } from '../../src/game/upgrades';
 import { MemoryStorage } from '../../src/game/save/storage';
 import {
@@ -163,19 +163,19 @@ describe('Phase 01 save compatibility (v1 → v3)', () => {
   };
 
   it('loads a Phase 01 save with all progress and the new facilities unbuilt', () => {
-    expect(SAVE_VERSION).toBe(3);
+    expect(SAVE_VERSION).toBe(4);
     const parsed = parseSave(envelopeText(), NOW);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.migratedFrom).toBe(1);
     const s = parsed.state;
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(4);
     expect(s.money).toBe(phase01State.money);
     expect(s.reputation).toBe(phase01State.reputation);
     expect(s.simTime).toBe(phase01State.simTime);
     expect(s.lastTickAt).toBe(phase01State.lastTickAt);
     expect(s.stats).toEqual(phase01State.stats);
-    expect(s.upgrades).toEqual({ ...phase01State.upgrades, chairlift: 0, blue_piste: 0 });
+    expect(s.upgrades).toEqual({ ...emptyUpgrades(), ...phase01State.upgrades, chairlift: 0, blue_piste: 0 });
   });
 
   it('a migrated save is written back as the current version and reloads unchanged', () => {

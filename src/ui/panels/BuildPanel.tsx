@@ -6,7 +6,7 @@ import { UPGRADES, UPGRADE_ORDER } from '../../game/config/upgrades';
 import { formatCHF, formatNumber, formatSignedCHF } from '../../game/format';
 import type { Bottleneck, GameState, UpgradeId } from '../../game/types';
 import { Icon } from '../components/Icon';
-import { BOTTLENECK_LABEL, bottleneckAdvice, bottleneckSentence, enablerSentence, forecastExplanation, paybackText } from '../explain';
+import { BOTTLENECK_LABEL, bottleneckAdvice, bottleneckSentence, enablerSentence, forecastExplanation, paybackText, requirementText } from '../explain';
 import { FACILITY_OF, PRIMARY } from '../metrics';
 
 function buildForecasts(game: GameState): UpgradeForecast[] {
@@ -86,7 +86,6 @@ const UpgradeCard = memo(function UpgradeCard({
   const maxed = info.status === 'max_level';
   const affordable = info.status === 'available';
   const progress = info.cost ? Math.max(0, Math.min(1, money / info.cost)) : 1;
-  const req = def.requires;
   const isNew = def.kind === 'facility' && info.level === 0;
   const facility = FACILITY_OF[f.id];
   const explanation = forecastExplanation(f);
@@ -122,9 +121,9 @@ const UpgradeCard = memo(function UpgradeCard({
         ))}
       </div>
 
-      {locked && req ? (
+      {locked ? (
         <p className="card__locked">
-          <Icon name="lock" size={14} /> Freischaltung: {UPGRADES[req.id].name} Stufe {req.level}
+          <Icon name="lock" size={14} /> Freischaltung: {requirementText(info)}
         </p>
       ) : null}
 

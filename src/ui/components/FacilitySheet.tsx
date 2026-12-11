@@ -4,8 +4,9 @@ import { useAppStore } from '../../app/store';
 import { UPGRADES } from '../../game/config/upgrades';
 import { facilityReport, type FacilityId } from '../../game/facilities';
 import { formatCHF, formatNumber, formatPercent, formatSignedCHF } from '../../game/format';
-import type { Economy } from '../../game/types';
+import type { Economy, LiftId, PisteId } from '../../game/types';
 import { previewUpgrade } from '../../game/upgrades';
+import { requirementText } from '../explain';
 import { PRIMARY } from '../metrics';
 import { Icon } from './Icon';
 
@@ -24,7 +25,27 @@ const ICONS: Record<FacilityId, string> = {
   kiosk: 'kiosk',
   marketing: 'marketing',
   parking: 'parking',
+  larch_lift: 'chairlift',
+  larch_piste: 'piste',
+  express_lift: 'chairlift',
+  red_piste: 'piste',
+  gondola: 'gondola',
+  black_piste: 'piste',
+  restaurant: 'restaurant',
+  mountain_hut: 'restaurant',
+  panorama_restaurant: 'restaurant',
+  guesthouse: 'hotel',
+  hotel: 'hotel',
+  rental: 'rental',
+  ski_school: 'school',
+  souvenir_shop: 'shop',
+  workshop: 'workshop',
+  vehicle_hall: 'garage',
+  parking_garage: 'parking',
 };
+
+const LIFT_OF: Partial<Record<FacilityId, LiftId>> = { larch_lift: 'larch', express_lift: 'express', gondola: 'gondola' };
+const PISTE_OF: Partial<Record<FacilityId, PisteId>> = { larch_piste: 'larch_blue', red_piste: 'red', black_piste: 'black' };
 
 /** What the facility "does" for the resort – one headline figure. */
 function capacityLine(id: FacilityId, eco: Economy, built: boolean): { label: string; value: string } {
@@ -50,8 +71,29 @@ function capacityLine(id: FacilityId, eco: Economy, built: boolean): { label: st
     case 'marketing':
       return { label: 'Nachfrage', value: `${formatNumber(eco.demand)} /Std` };
     case 'parking':
+    case 'parking_garage':
       return { label: 'Belegung', value: `${formatNumber(eco.carGuestsPerHour)} von ${formatNumber(eco.parkingCapacity)} Autogästen/Std` };
+    case 'workshop':
+      return { label: 'Wartung & Strom', value: built ? `${formatCHF(eco.costs.find((c) => c.id === 'maintenance')!.perHour)} /Std Wartung` : 'noch nicht gebaut' };
+    case 'vehicle_hall':
+      return { label: 'Fahrzeuge', value: `${formatNumber(eco.fleet.vehicles)} von ${formatNumber(eco.fleet.slots)} Plätzen` };
   }
+  const liftId = LIFT_OF[id];
+  if (liftId) {
+    const l = eco.lifts.find((x) => x.id === liftId);
+    if (!l) return { label: 'Förderleistung', value: 'noch nicht gebaut' };
+    return l.connected
+      ? { label: 'Befördert', value: `${formatNumber(l.usage)} von ${formatNumber(l.capacity)} P./Std` }
+      : { label: 'Förderleistung', value: `${formatNumber(l.builtCapacity)} P./Std – wartet auf Piste` };
+  }
+  const pisteId = PISTE_OF[id];
+  if (pisteId) {
+    const p = eco.pisteList.find((x) => x.id === pisteId);
+    return { label: 'Pistenkapazität', value: p ? `${formatNumber(p.capacity)} Gäste/Std` : 'noch nicht gebaut' };
+  }
+  const b = eco.buildings.find((x) => x.id === id);
+  if (!b) return { label: 'Kapazität', value: 'noch nicht gebaut' };
+  return { label: 'Gäste / Std', value: `${formatNumber(b.served)} von ${formatNumber(b.capacity)} (Nachfrage ${formatNumber(b.demand)})` };
 }
 
 /** Bottom sheet with details for a tapped facility – linked to the build menu. */
@@ -127,9 +169,9 @@ function Sheet({ id }: { id: FacilityId }) {
       ) : null}
       {shared ? <p className="sheet__note">Piste und Pistenfahrzeuge werden gemeinsam über die Pistenpräparation ausgebaut.</p> : null}
 
-      {info && def && info.status === 'locked' && def.requires ? (
+      {info && def && info.status === 'locked' && info.unmet.length > 0 ? (
         <p className="card__locked">
-          <Icon name="lock" size={14} /> Freischaltung: {UPGRADES[def.requires.id].name} Stufe {def.requires.level}
+          <Icon name="lock" size={14} /> Freischaltung: {requirementText(info)}
         </p>
       ) : null}
 

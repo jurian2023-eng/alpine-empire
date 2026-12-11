@@ -8,6 +8,24 @@ export interface Metric {
   value: (eco: Economy) => number;
 }
 
+const LIFTS_METRIC: Metric = {
+  label: 'Förderleistung gesamt',
+  value: (e) => e.liftCapacity,
+  format: (e) => `${formatNumber(e.liftCapacity)} P./Std`,
+};
+const DEMAND: Metric = { label: 'Nachfrage', value: (e) => e.demand, format: (e) => `${formatNumber(e.demand)} /Std` };
+const SPEND: Metric = {
+  label: 'Umsatz pro Gast',
+  value: (e) => e.revenuePerVisitor,
+  format: (e) => formatCHF(e.revenuePerVisitor),
+};
+const COSTS: Metric = { label: 'Betriebskosten', value: (e) => -e.costsPerHour, format: (e) => `${formatCHF(e.costsPerHour)} /Std` };
+const GROOMING: Metric = {
+  label: 'Präparation',
+  value: (e) => e.grooming.coverage,
+  format: (e) => formatPercent(e.grooming.coverage),
+};
+
 /** The headline metric each upgrade improves – shown as "before → after". */
 export const PRIMARY: Record<UpgradeId, Metric> = {
   lift_capacity: { label: 'Förderleistung', value: (e) => e.liftCapacity, format: (e) => `${formatNumber(e.liftCapacity)} P./Std` },
@@ -19,6 +37,31 @@ export const PRIMARY: Record<UpgradeId, Metric> = {
   parking: { label: 'Parkplatz (Autogäste)', value: (e) => e.parkingCapacity, format: (e) => `${formatNumber(e.parkingCapacity)} /Std` },
   chairlift: { label: 'Förderleistung gesamt', value: (e) => e.liftCapacity, format: (e) => `${formatNumber(e.liftCapacity)} P./Std` },
   blue_piste: { label: 'Nachfrage', value: (e) => e.demand, format: (e) => `${formatNumber(e.demand)} /Std` },
+  larch_lift: LIFTS_METRIC,
+  larch_piste: DEMAND,
+  express_lift: LIFTS_METRIC,
+  red_piste: DEMAND,
+  gondola: LIFTS_METRIC,
+  black_piste: DEMAND,
+  restaurant: SPEND,
+  mountain_hut: SPEND,
+  panorama_restaurant: SPEND,
+  guesthouse: SPEND,
+  hotel: SPEND,
+  rental: SPEND,
+  ski_school: SPEND,
+  souvenir_shop: SPEND,
+  workshop: COSTS,
+  vehicle_hall: {
+    label: 'Fahrzeugplätze',
+    value: (e) => e.fleet.slots,
+    format: (e) => `${formatNumber(e.fleet.vehicles)} von ${formatNumber(e.fleet.slots)}`,
+  },
+  parking_garage: { label: 'Parkplatz (Autogäste)', value: (e) => e.parkingCapacity, format: (e) => `${formatNumber(e.parkingCapacity)} /Std` },
+  groomer_compact: GROOMING,
+  groomer_winch: GROOMING,
+  snowmobile: { label: 'Zufriedenheit', value: (e) => e.satisfaction, format: (e) => formatPercent(e.satisfaction) },
+  service_vehicle: COSTS,
 };
 
 /** Upgrades whose effect is visible at a facility in the world. */
@@ -32,4 +75,25 @@ export const FACILITY_OF: Partial<Record<UpgradeId, FacilityId>> = {
   kiosk: 'kiosk',
   marketing: 'marketing',
   parking: 'parking',
+  larch_lift: 'larch_lift',
+  larch_piste: 'larch_piste',
+  express_lift: 'express_lift',
+  red_piste: 'red_piste',
+  gondola: 'gondola',
+  black_piste: 'black_piste',
+  restaurant: 'restaurant',
+  mountain_hut: 'mountain_hut',
+  panorama_restaurant: 'panorama_restaurant',
+  guesthouse: 'guesthouse',
+  hotel: 'hotel',
+  rental: 'rental',
+  ski_school: 'ski_school',
+  souvenir_shop: 'souvenir_shop',
+  workshop: 'workshop',
+  vehicle_hall: 'vehicle_hall',
+  parking_garage: 'parking_garage',
+  groomer_compact: 'grooming',
+  groomer_winch: 'grooming',
+  snowmobile: 'grooming',
+  service_vehicle: 'workshop',
 };

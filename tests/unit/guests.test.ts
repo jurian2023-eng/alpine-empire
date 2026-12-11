@@ -169,7 +169,7 @@ describe('revenue and costs', () => {
 
   it('every cost category exists and totals match', () => {
     const eco = computeEconomy(resort(MID, { reputation: 70 }));
-    expect(eco.costs.map((c) => c.id)).toEqual(['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods']);
+    expect(eco.costs.map((c) => c.id)).toEqual(['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods', 'buildings', 'vehicles']);
     expect(eco.costs.reduce((s, c) => s + c.perHour, 0)).toBeCloseTo(eco.costsPerHour, 6);
     expect(eco.revenue.reduce((s, r) => s + r.perHour, 0)).toBeCloseTo(eco.grossPerHour, 6);
     expect(eco.netPerHour).toBeCloseTo(eco.grossPerHour - eco.costsPerHour, 6);

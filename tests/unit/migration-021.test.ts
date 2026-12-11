@@ -1,3 +1,4 @@
+import { UPGRADE_IDS, type UpgradeId } from '../../src/game/types';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +40,10 @@ describe('migration of real 0.2.1-alpha saves (v2 → v3)', () => {
         expect(s.simTime).toBe(original.state.simTime);
         expect(s.lastTickAt).toBe(original.state.lastTickAt);
         expect(s.createdAt).toBe(original.state.createdAt);
-        expect(s.upgrades).toEqual(original.state.upgrades);
+        // every 0.2.1 level is kept; Phase 04 facilities start unbuilt
+        for (const [id, level] of Object.entries(original.state.upgrades)) expect(s.upgrades[id as UpgradeId], id).toBe(level);
+        for (const id of UPGRADE_IDS) if (!(id in original.state.upgrades)) expect(s.upgrades[id], id).toBe(0);
+        expect(s.construction.projects).toEqual([]);
         expect(s.stats).toEqual(original.state.stats);
         expect(s.tutorial).toEqual(original.state.tutorial);
         // new in v3: price at the reference price, empty history

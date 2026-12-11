@@ -1,9 +1,10 @@
 import { BALANCE } from './config/balance';
 import { UPGRADES, UPGRADE_ORDER } from './config/upgrades';
 import { clampPriceFactor, computeSteadyEconomy } from './economy';
+import { plannedLevels } from './construction';
 import { cloneState } from './state';
 import type { Bottleneck, Economy, GameState, UpgradeId, UpgradeLevels } from './types';
-import { getUpgradeInfo, upgradeCost, type UpgradeInfo } from './upgrades';
+import { getUpgradeInfo, isUnlocked, upgradeCost, type UpgradeInfo } from './upgrades';
 
 /**
  * Investment analysis. Every number is derived from the same pure economy
@@ -12,7 +13,7 @@ import { getUpgradeInfo, upgradeCost, type UpgradeInfo } from './upgrades';
  */
 
 /** What an upgrade mainly changes – decides how a forecast is explained. */
-export type UpgradeRole = 'lift' | 'parking' | 'demand' | 'quality' | 'price' | 'spend' | 'offer';
+export type UpgradeRole = 'lift' | 'parking' | 'demand' | 'quality' | 'price' | 'spend' | 'offer' | 'cost';
 
 export const UPGRADE_ROLE: Record<UpgradeId, UpgradeRole> = {
   lift_capacity: 'lift',
@@ -24,7 +25,31 @@ export const UPGRADE_ROLE: Record<UpgradeId, UpgradeRole> = {
   snowmaking: 'quality',
   ticket_office: 'price',
   kiosk: 'spend',
+  larch_lift: 'offer',
+  larch_piste: 'offer',
+  express_lift: 'offer',
+  red_piste: 'offer',
+  gondola: 'offer',
+  black_piste: 'offer',
+  restaurant: 'spend',
+  mountain_hut: 'spend',
+  panorama_restaurant: 'spend',
+  guesthouse: 'spend',
+  hotel: 'spend',
+  rental: 'spend',
+  ski_school: 'spend',
+  souvenir_shop: 'spend',
+  workshop: 'cost',
+  vehicle_hall: 'quality',
+  parking_garage: 'parking',
+  groomer_compact: 'quality',
+  groomer_winch: 'quality',
+  snowmobile: 'quality',
+  service_vehicle: 'cost',
 };
+
+/** Upgrades that change capacity or demand – candidates that can make another one pay off. */
+const ENABLER_ROLES: UpgradeRole[] = ['lift', 'parking', 'demand', 'offer'];
 
 export type ForecastReason =
   /** More net income – pays back after paybackHours. */
@@ -38,7 +63,9 @@ export type ForecastReason =
   /** Effect exists, but the extra operating costs are higher. */
   | 'costs_exceed'
   /** Already at the highest level. */
-  | 'max_level';
+  | 'max_level'
+  /** A lift that transports guests only once its piste (the enabler) exists. */
+  | 'needs_partner';
 
 export interface UpgradeForecast {
   id: UpgradeId;
@@ -67,7 +94,7 @@ export interface UpgradeForecast {
 // Steady economies depend only on levels and price (not on money, time or
 // current reputation), so they are cached across renders and simulations.
 const cache = new Map<string, Economy>();
-const CACHE_LIMIT = 400;
+const CACHE_LIMIT = 2000;
 
 function keyOf(upgrades: UpgradeLevels, factor: number): string {
   let key = clampPriceFactor(factor).toFixed(2);
@@ -99,8 +126,24 @@ const withLevel = (upgrades: UpgradeLevels, id: UpgradeId, delta = 1): UpgradeLe
 /** Primary capacity number of an economy for "capacity gain" displays. */
 function capacityOf(eco: Economy, id: UpgradeId): number {
   if (id === 'parking') return eco.parkingCapacity;
-  if (id === 'blue_piste') return eco.pisteCapacity;
+  if (UPGRADES[id].group === 'piste') return eco.pisteCapacity;
+  const building = eco.buildings.find((b) => b.id === id);
+  if (building) return building.capacity;
   return eco.liftCapacity;
+}
+
+/**
+ * Levels a forecast starts from: built levels plus running projects – the
+ * player sees the effect of a purchase on top of what is already ordered.
+ */
+export function baseLevels(state: GameState): UpgradeLevels {
+  return plannedLevels(state);
+}
+
+/** A partner (lift → piste) that has to follow before this one earns anything. */
+export function missingPartner(levels: UpgradeLevels, id: UpgradeId): UpgradeId | null {
+  const partner = UPGRADES[id].partner;
+  return partner && levels[partner] === 0 ? partner : null;
 }
 
 function netGain(upgrades: UpgradeLevels, id: UpgradeId, factor: number): number {
@@ -110,16 +153,17 @@ function netGain(upgrades: UpgradeLevels, id: UpgradeId, factor: number): number
 /** An upgrade that makes `id` profitable once bought first (or null). */
 export function findEnabler(state: GameState, id: UpgradeId): UpgradeId | null {
   const factor = state.pricing.ticketFactor;
+  const levels = baseLevels(state);
+  const partner = missingPartner(levels, id);
+  if (partner) return partner;
   let best: UpgradeId | null = null;
   let bestGain = 0;
   for (const other of UPGRADE_ORDER) {
-    if (other === id) continue;
+    if (other === id || !ENABLER_ROLES.includes(UPGRADE_ROLE[other])) continue;
     const def = UPGRADES[other];
-    if (state.upgrades[other] >= def.maxLevel) continue;
-    // Requirements of `other` must be met (or be `id` itself).
-    const req = def.requires;
-    if (req && state.upgrades[req.id] < req.level) continue;
-    const withOther = withLevel(state.upgrades, other);
+    if (levels[other] >= def.maxLevel) continue;
+    if (!isUnlocked(state, other)) continue;
+    const withOther = withLevel(levels, other);
     const gain = netGain(withOther, id, factor);
     if (gain > bestGain + 1) {
       bestGain = gain;
@@ -132,8 +176,9 @@ export function findEnabler(state: GameState, id: UpgradeId): UpgradeId | null {
 export function forecastUpgrade(state: GameState, id: UpgradeId): UpgradeForecast {
   const info = getUpgradeInfo(state, id);
   const factor = state.pricing.ticketFactor;
-  const before = steadyFor(state.upgrades, factor);
-  const after = steadyFor(withLevel(state.upgrades, id), factor);
+  const levels = baseLevels(state);
+  const before = steadyFor(levels, factor);
+  const after = steadyFor(withLevel(levels, id), factor);
   const deltaNet = after.netPerHour - before.netPerHour;
   const deltaVisitors = after.visitorsPerHour - before.visitorsPerHour;
   const deltaDemand = after.demand - before.demand;
@@ -142,6 +187,7 @@ export function forecastUpgrade(state: GameState, id: UpgradeId): UpgradeForecas
   let reason: ForecastReason;
   if (info.status === 'max_level') reason = 'max_level';
   else if (deltaNet > 0.5) reason = 'pays_off';
+  else if (missingPartner(levels, id)) reason = 'needs_partner';
   else {
     const role = UPGRADE_ROLE[id];
     if ((role === 'lift' || role === 'parking') && before.bottleneck === 'demand') reason = 'demand_limited';
@@ -183,12 +229,18 @@ export function recommendUpgrade(state: GameState, unlockBonus = 400): UpgradeId
   let best: UpgradeId | null = null;
   let bestScore = -Infinity;
   const factor = state.pricing.ticketFactor;
-  const base = steadyFor(state.upgrades, factor).netPerHour;
+  const levels = baseLevels(state);
+  const base = steadyFor(levels, factor).netPerHour;
   for (const id of UPGRADE_ORDER) {
     const info = getUpgradeInfo(state, id);
-    if (info.status === 'locked' || info.status === 'max_level' || info.cost === null) continue;
-    const gain = steadyFor(withLevel(state.upgrades, id), factor).netPerHour - base + (state.upgrades[id] === 0 ? unlockBonus : 0);
-    const score = gain / info.cost;
+    if (info.status === 'locked' || info.status === 'max_level' || info.status === 'in_construction') continue;
+    if (info.status === 'no_slot' || info.status === 'queue_full' || info.cost === null) continue;
+    // A lift without its piste earns nothing: judge lift + piste together.
+    const partner = missingPartner(levels, id);
+    const target = partner ? withLevel(withLevel(levels, id), partner) : withLevel(levels, id);
+    const cost = info.cost + (partner ? upgradeCost(partner, 0) : 0);
+    const gain = steadyFor(target, factor).netPerHour - base + (levels[id] === 0 ? unlockBonus : 0);
+    const score = gain / cost;
     if (gain > 0 && score > bestScore) {
       bestScore = score;
       best = id;
@@ -222,7 +274,9 @@ export function investedIn(id: UpgradeId, level: number): number {
 }
 
 export function investmentOverview(state: GameState): InvestmentOverview {
-  const lines = UPGRADE_ORDER.map((id) => ({ id, level: state.upgrades[id], invested: investedIn(id, state.upgrades[id]) }));
+  // Ordered projects are paid already: they count as invested.
+  const levels = baseLevels(state);
+  const lines = UPGRADE_ORDER.map((id) => ({ id, level: levels[id], invested: investedIn(id, levels[id]) }));
   return {
     lines,
     total: lines.reduce((s, l) => s + l.invested, 0),

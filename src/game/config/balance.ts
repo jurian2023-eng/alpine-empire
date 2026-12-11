@@ -143,6 +143,18 @@ export const BALANCE = {
     costGrowth: 2.2,
   },
 
+  /** Construction projects (construction.ts). */
+  construction: {
+    /** Projects built at the same time; further orders wait ("geplant"). */
+    crews: 2,
+    /** The workshop adds a crew from this level on. */
+    workshopCrewLevel: 2,
+    /** Default growth of the build time per level. */
+    buildGrowth: 1.4,
+    /** Upper bound of queued projects. */
+    maxProjects: 8,
+  },
+
   /** Bounded finance history (see history.ts). */
   history: {
     sampleSeconds: 15 * 60,

@@ -1,8 +1,9 @@
 import { BALANCE } from './config/balance';
 import { UPGRADES } from './config/upgrades';
-import { computeEconomy, computeSteadyEconomy } from './economy';
+import { buildSeconds, plannedLevel, plannedLevels, projectFor } from './construction';
+import { computeEconomy, computeSteadyEconomy, fleetOf } from './economy';
 import { cloneState } from './state';
-import type { Economy, GameState, UpgradeId } from './types';
+import type { ConstructionProject, Economy, GameState, UpgradeId } from './types';
 
 /**
  * Price of the next level. Early levels follow the upgrade's own growth; from
@@ -16,48 +17,109 @@ export function upgradeCost(id: UpgradeId, currentLevel: number): number {
   return Math.round(def.baseCost * Math.pow(def.costGrowth, currentLevel) * Math.pow(late.costGrowth, lateLevels));
 }
 
-export type UpgradeStatus = 'available' | 'insufficient_funds' | 'locked' | 'max_level';
+export type UpgradeStatus =
+  | 'available'
+  | 'insufficient_funds'
+  | 'locked'
+  | 'max_level'
+  /** A project for the next level is running or waiting for a crew. */
+  | 'in_construction'
+  /** Vehicles: every parking slot is taken – the vehicle hall needs expanding. */
+  | 'no_slot'
+  /** Too many projects queued. */
+  | 'queue_full';
+
+export type UnmetRequirement =
+  | { kind: 'level'; id: UpgradeId; level: number; have: number }
+  | { kind: 'reputation'; value: number; have: number }
+  | { kind: 'visitors'; value: number; have: number };
 
 export interface UpgradeInfo {
   id: UpgradeId;
+  /** Built level. */
   level: number;
   maxLevel: number;
   cost: number | null;
   status: UpgradeStatus;
   missingMoney: number;
+  /** Build or delivery time of the next level (s); 0 = instant upgrade. */
+  buildSeconds: number;
+  project: ConstructionProject | null;
+  unmet: UnmetRequirement[];
+}
+
+/**
+ * Requirements that are not met yet. Facilities under construction count as
+ * built here, so a piste can be planned while its lift is still being built.
+ */
+export function unmetRequirements(state: GameState, id: UpgradeId): UnmetRequirement[] {
+  const def = UPGRADES[id];
+  const out: UnmetRequirement[] = [];
+  for (const req of def.requires ?? []) {
+    const have = plannedLevel(state, req.id);
+    if (have < req.level) out.push({ kind: 'level', id: req.id, level: req.level, have });
+  }
+  if (def.unlock?.reputation !== undefined && state.reputation < def.unlock.reputation) {
+    out.push({ kind: 'reputation', value: def.unlock.reputation, have: state.reputation });
+  }
+  if (def.unlock?.visitors !== undefined && state.stats.totalVisitors < def.unlock.visitors) {
+    out.push({ kind: 'visitors', value: def.unlock.visitors, have: state.stats.totalVisitors });
+  }
+  return out;
 }
 
 export function isUnlocked(state: GameState, id: UpgradeId): boolean {
-  const req = UPGRADES[id].requires;
-  return !req || state.upgrades[req.id] >= req.level;
+  return unmetRequirements(state, id).length === 0;
+}
+
+/** Vehicles already delivered or on order. */
+function plannedVehicles(state: GameState): number {
+  return fleetOf(plannedLevels(state)).vehicles;
 }
 
 export function getUpgradeInfo(state: GameState, id: UpgradeId): UpgradeInfo {
   const def = UPGRADES[id];
   const level = state.upgrades[id];
+  const project = projectFor(state, id) ?? null;
+  const base = { id, level, maxLevel: def.maxLevel, missingMoney: 0, project, unmet: [] as UnmetRequirement[] };
+  if (project) {
+    return { ...base, cost: project.cost, status: 'in_construction', buildSeconds: project.duration };
+  }
   if (level >= def.maxLevel) {
-    return { id, level, maxLevel: def.maxLevel, cost: null, status: 'max_level', missingMoney: 0 };
+    return { ...base, cost: null, status: 'max_level', buildSeconds: 0 };
   }
   const cost = upgradeCost(id, level);
-  if (!isUnlocked(state, id)) {
-    return { id, level, maxLevel: def.maxLevel, cost, status: 'locked', missingMoney: 0 };
+  const seconds = buildSeconds(id, level);
+  const unmet = unmetRequirements(state, id);
+  if (unmet.length > 0) {
+    return { ...base, cost, status: 'locked', buildSeconds: seconds, unmet };
+  }
+  if (def.kind === 'vehicle' && plannedVehicles(state) >= fleetOf(state.upgrades).slots) {
+    return { ...base, cost, status: 'no_slot', buildSeconds: seconds };
+  }
+  if (def.kind !== 'upgrade' && state.construction.projects.length >= BALANCE.construction.maxProjects) {
+    return { ...base, cost, status: 'queue_full', buildSeconds: seconds };
   }
   const missing = Math.max(0, cost - state.money);
   return {
-    id,
-    level,
-    maxLevel: def.maxLevel,
+    ...base,
     cost,
     status: missing > 0 ? 'insufficient_funds' : 'available',
     missingMoney: missing,
+    buildSeconds: seconds,
   };
 }
 
 export type PurchaseResult =
-  | { ok: true; state: GameState; cost: number }
+  | { ok: true; state: GameState; cost: number; construction: boolean }
   | { ok: false; reason: Exclude<UpgradeStatus, 'available'> | 'unknown_upgrade' };
 
-/** Buy one level of an upgrade. Never mutates the input state. */
+/**
+ * Buy one level. Upgrades take effect immediately; facilities and vehicles
+ * are paid now and become a construction project (construction.ts) that
+ * raises the level when it is finished. Never mutates the input state; a
+ * second order for the same facility is refused while one is running.
+ */
 export function purchaseUpgrade(state: GameState, id: UpgradeId): PurchaseResult {
   if (!(id in UPGRADES)) return { ok: false, reason: 'unknown_upgrade' };
   const info = getUpgradeInfo(state, id);
@@ -66,10 +128,15 @@ export function purchaseUpgrade(state: GameState, id: UpgradeId): PurchaseResult
   }
   const next = cloneState(state);
   next.money -= info.cost;
-  next.upgrades[id] += 1;
   next.stats.upgradesBought += 1;
   next.tutorial.firstUpgradeDone = true;
-  return { ok: true, state: next, cost: info.cost };
+  const seconds = buildSeconds(id, state.upgrades[id]);
+  if (seconds > 0) {
+    next.construction.projects.push({ id, toLevel: state.upgrades[id] + 1, cost: info.cost, duration: seconds, progress: 0 });
+    return { ok: true, state: next, cost: info.cost, construction: true };
+  }
+  next.upgrades[id] += 1;
+  return { ok: true, state: next, cost: info.cost, construction: false };
 }
 
 export interface UpgradePreview {

@@ -64,7 +64,13 @@ describe('upgrades', () => {
   it('every upgrade has a visible economic effect', () => {
     const s = { ...createInitialState(NOW), money: 1e9 };
     // unlock everything one level so previews are meaningful
-    const unlocked = { ...s, upgrades: { ...s.upgrades, lift_capacity: 3, piste_grooming: 1, marketing: 1, chairlift: 1 } };
+    // pistes of the new lifts exist, so a new lift is connected once built
+    const unlocked = {
+      ...s,
+      upgrades: { ...s.upgrades, lift_capacity: 3, piste_grooming: 1, marketing: 1, chairlift: 1, blue_piste: 1, kiosk: 1, larch_piste: 1, red_piste: 1, black_piste: 1, gondola: 1 },
+    };
+    const rev = (e: ReturnType<typeof previewUpgrade>['after'], id: string) => e.revenue.find((r) => r.id === id)!.perHour;
+    const cost = (e: ReturnType<typeof previewUpgrade>['after'], id: string) => e.costs.find((c) => c.id === id)!.perHour;
     const effects: Record<UpgradeId, (p: ReturnType<typeof previewUpgrade>) => boolean> = {
       lift_capacity: (p) => p.after.liftCapacity > p.before.liftCapacity,
       piste_grooming: (p) => p.after.satisfaction > p.before.satisfaction,
@@ -75,6 +81,27 @@ describe('upgrades', () => {
       parking: (p) => p.after.parkingCapacity > p.before.parkingCapacity,
       chairlift: (p) => p.after.liftCapacity > p.before.liftCapacity,
       blue_piste: (p) => p.after.demand > p.before.demand && p.after.ticketPrice > p.before.ticketPrice,
+      larch_lift: (p) => p.after.liftCapacity > p.before.liftCapacity,
+      express_lift: (p) => p.after.liftCapacity > p.before.liftCapacity,
+      gondola: (p) => p.after.liftCapacity > p.before.liftCapacity,
+      larch_piste: (p) => p.after.demand > p.before.demand && p.after.ticketPrice > p.before.ticketPrice,
+      red_piste: (p) => p.after.demand > p.before.demand && p.after.ticketPrice > p.before.ticketPrice,
+      black_piste: (p) => p.after.demand > p.before.demand && p.after.ticketPrice > p.before.ticketPrice,
+      restaurant: (p) => rev(p.after, 'gastronomy') > rev(p.before, 'gastronomy'),
+      mountain_hut: (p) => rev(p.after, 'gastronomy') > rev(p.before, 'gastronomy'),
+      panorama_restaurant: (p) => rev(p.after, 'gastronomy') > rev(p.before, 'gastronomy'),
+      guesthouse: (p) => rev(p.after, 'lodging') > rev(p.before, 'lodging'),
+      hotel: (p) => rev(p.after, 'lodging') > rev(p.before, 'lodging'),
+      rental: (p) => rev(p.after, 'services') > rev(p.before, 'services'),
+      ski_school: (p) => rev(p.after, 'services') > rev(p.before, 'services'),
+      souvenir_shop: (p) => rev(p.after, 'services') > rev(p.before, 'services'),
+      workshop: (p) => cost(p.after, 'maintenance') < cost(p.before, 'maintenance'),
+      vehicle_hall: (p) => p.after.fleet.slots > p.before.fleet.slots,
+      parking_garage: (p) => p.after.parkingCapacity > p.before.parkingCapacity,
+      groomer_compact: (p) => p.after.grooming.power > p.before.grooming.power,
+      groomer_winch: (p) => p.after.grooming.power > p.before.grooming.power,
+      snowmobile: (p) => p.after.satisfaction > p.before.satisfaction,
+      service_vehicle: (p) => cost(p.after, 'maintenance') < cost(p.before, 'maintenance'),
     };
     for (const id of UPGRADE_IDS) {
       expect(effects[id](previewUpgrade(unlocked, id)), id).toBe(true);

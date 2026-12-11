@@ -1,4 +1,5 @@
 import { BALANCE } from './config/balance';
+import { advanceConstructionOnly } from './construction';
 import { advance, emptyReport } from './simulation';
 import { cloneState } from './state';
 import type { GameState, ProgressReport } from './types';
@@ -28,7 +29,8 @@ export interface OfflineOptions {
  * Guarantees:
  *  - Never relies on background timers – only on stored timestamps.
  *  - Invalid or future timestamps yield zero progress (no penalty, no bonus).
- *  - Long absences are capped (default 24 h).
+ *  - Long absences are capped (default 24 h). Construction continues for the
+ *    whole absence (it is real time), income only for the credited part.
  *  - The returned state has lastTickAt = now, so applying the result and
  *    calculating again for the same `now` yields zero additional progress
  *    (protection against double credits on reload).
@@ -63,6 +65,10 @@ export function computeOfflineProgress(state: GameState, now: number, options: O
 
   const step = Math.max(BALANCE.simStep, creditedSeconds / maxSteps);
   const { state: next, report } = advance(state, creditedSeconds, step);
+  // Beyond the credited time the crews keep working (real time passed), but
+  // the resort earns nothing for it: completions there bring no income yet.
+  const uncredited = elapsedSeconds - creditedSeconds;
+  if (uncredited > 0 && next.construction.projects.length > 0) advanceConstructionOnly(next, uncredited, report, creditedSeconds);
   next.lastTickAt = now;
   next.stats.offlineSeconds += creditedSeconds;
 

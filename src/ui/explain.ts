@@ -2,6 +2,7 @@ import type { UpgradeForecast } from '../game/analysis';
 import { UPGRADES } from '../game/config/upgrades';
 import { formatCHF, formatDuration, formatNumber } from '../game/format';
 import type { Bottleneck, Economy } from '../game/types';
+import type { UpgradeInfo } from '../game/upgrades';
 
 /**
  * Plain-language explanations. Every sentence is built from the same numbers
@@ -52,6 +53,8 @@ export function forecastExplanation(f: UpgradeForecast): string | null {
       return `Mehr Gäste möchten kommen, aber der Parkplatz ist voll (${n(b.parkingCapacity)} Autogäste/Std).`;
     case 'costs_exceed':
       return `Die Wirkung ist kleiner als die zusätzlichen Betriebskosten von ${formatCHF(f.deltaCosts)}/Std.`;
+    case 'needs_partner':
+      return `Die Bahn befördert erst Gäste, wenn an ihrer Bergstation eine Piste beginnt. Bis dahin entstehen nur Betriebskosten (${formatCHF(f.deltaCosts)}/Std).`;
   }
 }
 
@@ -69,4 +72,15 @@ export function paybackText(hours: number | null): string {
   if (hours === null) return 'nicht absehbar';
   if (hours < 1 / 60) return 'sofort';
   return formatDuration(hours * 3600);
+}
+
+/** Unmet unlock conditions in one line ("Sesselbahn Stufe 1 · Ruf 70 % (jetzt 62 %)"). */
+export function requirementText(info: UpgradeInfo): string {
+  return info.unmet
+    .map((u) => {
+      if (u.kind === 'level') return `${UPGRADES[u.id].name}${u.level > 1 ? ` Stufe ${u.level}` : ''}`;
+      if (u.kind === 'reputation') return `Ruf ${u.value} % (jetzt ${Math.floor(u.have)} %)`;
+      return `${formatNumber(u.value)} Gäste insgesamt (jetzt ${formatNumber(Math.floor(u.have))})`;
+    })
+    .join(' · ');
 }

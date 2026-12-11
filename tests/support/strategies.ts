@@ -66,7 +66,8 @@ function cheapestAvailable(state: GameState): UpgradeId | null {
   let bestCost = Infinity;
   for (const id of Object.keys(state.upgrades) as UpgradeId[]) {
     const info = getUpgradeInfo(state, id);
-    if (info.status === 'locked' || info.status === 'max_level' || info.cost === null) continue;
+    // only levels that can be bought at all (not locked, maxed, under construction or without a free slot)
+    if ((info.status !== 'available' && info.status !== 'insufficient_funds') || info.cost === null) continue;
     if (info.cost < bestCost) {
       bestCost = info.cost;
       best = id;

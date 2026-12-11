@@ -16,6 +16,30 @@ export const UPGRADE_IDS = [
   'parking',
   'chairlift',
   'blue_piste',
+  // Phase 04 – new lifts and pistes
+  'larch_lift',
+  'larch_piste',
+  'express_lift',
+  'red_piste',
+  'gondola',
+  'black_piste',
+  // Phase 04 – buildings
+  'restaurant',
+  'mountain_hut',
+  'panorama_restaurant',
+  'guesthouse',
+  'hotel',
+  'rental',
+  'ski_school',
+  'souvenir_shop',
+  'workshop',
+  'vehicle_hall',
+  'parking_garage',
+  // Phase 04 – fleet (level = number of vehicles)
+  'groomer_compact',
+  'groomer_winch',
+  'snowmobile',
+  'service_vehicle',
 ] as const;
 
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -37,6 +61,28 @@ export interface GameStats {
 export interface TutorialState {
   introSeen: boolean;
   firstUpgradeDone: boolean;
+}
+
+/**
+ * A construction project (or vehicle delivery). The money is paid when the
+ * project is ordered; the level is raised exactly once, when `progress`
+ * reaches `duration`. Progress is simulated time, so it continues offline.
+ * The first `crews` projects in the list are under construction, the others
+ * wait for a free crew ("geplant").
+ */
+export interface ConstructionProject {
+  id: UpgradeId;
+  /** Level the facility will have when the project is finished. */
+  toLevel: number;
+  cost: number;
+  /** Seconds of work needed. */
+  duration: number;
+  /** Seconds of work done. */
+  progress: number;
+}
+
+export interface ConstructionState {
+  projects: ConstructionProject[];
 }
 
 export interface GameState {
@@ -62,6 +108,9 @@ export interface GameState {
   stats: GameStats;
   history: HistoryState;
   tutorial: TutorialState;
+  construction: ConstructionState;
+  /** Reached milestones: id → simTime (s) when reached. */
+  milestones: Record<string, number>;
 }
 
 export interface PricingState {
@@ -116,19 +165,76 @@ export interface HistoryState {
 
 export type Bottleneck = 'lift' | 'parking' | 'demand';
 
-export type LiftId = 'tbar' | 'chairlift';
+export type LiftId = 'tbar' | 'chairlift' | 'larch' | 'express' | 'gondola';
+export type PisteId = 'beginner' | 'blue' | 'larch_blue' | 'red' | 'black';
+export type Difficulty = 'beginner' | 'blue' | 'red' | 'black';
 
 /** Uphill capacity of one lift (visitors per hour it can serve). */
 export interface LiftCapacity {
   id: LiftId;
   label: string;
+  /** Effective capacity – 0 while no piste is connected. */
   capacity: number;
+  /** Capacity of the installation itself. */
+  builtCapacity: number;
+  /** false: built, but no open piste starts at its top station yet. */
+  connected: boolean;
+  /** Share of the transported guests riding this lift (allocation, not counted twice). */
+  usage: number;
 }
 
-export const COST_IDS = ['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods'] as const;
+export interface PisteEconomy {
+  id: PisteId;
+  label: string;
+  difficulty: Difficulty;
+  level: number;
+  capacity: number;
+  /** Is a lift running that brings skiers to its start? */
+  served: boolean;
+}
+
+export type BuildingId =
+  | 'restaurant'
+  | 'mountain_hut'
+  | 'panorama_restaurant'
+  | 'guesthouse'
+  | 'hotel'
+  | 'rental'
+  | 'ski_school'
+  | 'souvenir_shop';
+
+/** Result of one guest-facing building (restaurant, hotel, rental …). */
+export interface BuildingEconomy {
+  id: BuildingId;
+  label: string;
+  level: number;
+  /** Guests per hour who would like to use it. */
+  demand: number;
+  /** Guests per hour it can serve. */
+  capacity: number;
+  /** Guests per hour actually served (≤ demand, ≤ capacity). */
+  served: number;
+  revenuePerHour: number;
+}
+
+export interface GroomingEconomy {
+  /** Grooming power of the fleet (1 = the original snow groomer). */
+  power: number;
+  /** Grooming need of the open pistes. */
+  need: number;
+  /** min(1, power / need) – how well the pistes are prepared each night. */
+  coverage: number;
+}
+
+export interface FleetEconomy {
+  vehicles: number;
+  slots: number;
+}
+
+export const COST_IDS = ['staff', 'energy', 'maintenance', 'snowmaking', 'grooming', 'marketing', 'goods', 'buildings', 'vehicles'] as const;
 export type CostId = (typeof COST_IDS)[number];
 
-export const REVENUE_IDS = ['tickets', 'kiosk', 'parking'] as const;
+export const REVENUE_IDS = ['tickets', 'kiosk', 'parking', 'gastronomy', 'lodging', 'services'] as const;
 export type RevenueId = (typeof REVENUE_IDS)[number];
 
 export interface CostItem {
@@ -182,6 +288,12 @@ export interface Economy {
   lifts: LiftCapacity[];
   /** Number of open pistes. */
   pistes: number;
+  pisteList: PisteEconomy[];
+  buildings: BuildingEconomy[];
+  grooming: GroomingEconomy;
+  fleet: FleetEconomy;
+  /** Share of the guests riding a mountain lift (chairlifts, gondola). */
+  mountainShare: number;
   /** Comfortable piste capacity (guests/h); above it pistes get crowded. */
   pisteCapacity: number;
   /** visitors / pisteCapacity (> 1 = crowded). */
@@ -245,4 +357,8 @@ export interface ProgressReport {
   net: number;
   revenueBy: Record<RevenueId, number>;
   costsBy: Record<CostId, number>;
+  /** Projects finished in this span (offset in seconds from its start). */
+  completed: { id: UpgradeId; level: number; at: number }[];
+  /** Milestones reached in this span. */
+  milestones: string[];
 }

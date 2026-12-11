@@ -13,6 +13,10 @@ import {
   type HistorySample,
   type HistoryState,
 } from '../types';
+import { buildSeconds } from '../construction';
+import { metMilestones } from '../milestones';
+import { MILESTONES } from '../config/milestones';
+import type { ConstructionProject, UpgradeId, UpgradeLevels } from '../types';
 import { migrateRawState, SaveVersionError } from './migrations';
 import type { KeyValueStorage } from './storage';
 
@@ -113,6 +117,42 @@ export function normalizeHistory(raw: unknown): HistoryState {
 }
 
 /**
+ * Construction projects: unknown ids, duplicates and impossible levels are
+ * dropped (the level can only ever move one step per project).
+ */
+export function normalizeProjects(raw: unknown, upgrades: UpgradeLevels): ConstructionProject[] {
+  const list = Array.isArray(obj(raw).projects) ? (obj(raw).projects as unknown[]) : [];
+  const seen = new Set<UpgradeId>();
+  const out: ConstructionProject[] = [];
+  for (const item of list) {
+    const p = obj(item);
+    const id = p.id as UpgradeId;
+    if (typeof id !== 'string' || !(UPGRADE_IDS as readonly string[]).includes(id) || seen.has(id)) continue;
+    const def = UPGRADES[id];
+    if (def.kind === 'upgrade') continue;
+    const toLevel = upgrades[id] + 1;
+    if (toLevel > def.maxLevel || p.toLevel !== toLevel) continue;
+    const fallback = buildSeconds(id, upgrades[id]);
+    const duration = num(p.duration, fallback, 1, 30 * 24 * 3600);
+    seen.add(id);
+    out.push({ id, toLevel, cost: num(p.cost, 0, 0, 1e15), duration, progress: num(p.progress, 0, 0, duration) });
+    if (out.length >= BALANCE.construction.maxProjects + 8) break;
+  }
+  return out;
+}
+
+function normalizeMilestones(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const m of MILESTONES) {
+    const v = r[m.id];
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[m.id] = v;
+  }
+  return out;
+}
+
+/**
  * Turns arbitrary (migrated) JSON into a valid GameState. Missing or broken
  * fields fall back to defaults; unknown upgrade ids are dropped; levels are
  * clamped to the valid range. This makes adding fields in later versions safe.
@@ -134,7 +174,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
     throw new Error('Spielstand enthält keinen gültigen Kontostand.');
   }
 
-  return {
+  const state: GameState = {
     version: SAVE_VERSION,
     createdAt: num(r.createdAt, now, 0),
     // lastTickAt may be invalid – offline.ts handles that case explicitly.
@@ -158,7 +198,12 @@ export function normalizeState(raw: unknown, now: number): GameState {
       introSeen: bool(tutRaw.introSeen, false),
       firstUpgradeDone: bool(tutRaw.firstUpgradeDone, false),
     },
+    construction: { projects: normalizeProjects(r.construction, upgrades) },
+    milestones: {},
   };
+  // Older saves: milestones already met are recorded without a notice.
+  state.milestones = normalizeMilestones(r.milestones) ?? metMilestones(state);
+  return state;
 }
 
 export function serializeSave(state: GameState, meta: { appVersion: string; sessionId: string; savedAt: number }): string {

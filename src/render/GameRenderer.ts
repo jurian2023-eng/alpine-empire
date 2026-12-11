@@ -80,6 +80,8 @@ function facilityAnchor(id: FacilityId): THREE.Vector2 {
       return new THREE.Vector2(SPOTS.flags.x + 6, SPOTS.flags.y);
     case 'parking':
       return new THREE.Vector2(SPOTS.parking.x, SPOTS.parking.y + 6);
+    default:
+      return SPOTS.talstation;
   }
 }
 
@@ -93,6 +95,27 @@ const UPGRADE_FACILITY: Record<UpgradeId, FacilityId> = {
   parking: 'parking',
   chairlift: 'chairlift',
   blue_piste: 'blue_piste',
+  larch_lift: 'larch_lift',
+  larch_piste: 'larch_piste',
+  express_lift: 'express_lift',
+  red_piste: 'red_piste',
+  gondola: 'gondola',
+  black_piste: 'black_piste',
+  restaurant: 'restaurant',
+  mountain_hut: 'mountain_hut',
+  panorama_restaurant: 'panorama_restaurant',
+  guesthouse: 'guesthouse',
+  hotel: 'hotel',
+  rental: 'rental',
+  ski_school: 'ski_school',
+  souvenir_shop: 'souvenir_shop',
+  workshop: 'workshop',
+  vehicle_hall: 'vehicle_hall',
+  parking_garage: 'parking_garage',
+  groomer_compact: 'grooming',
+  groomer_winch: 'grooming',
+  snowmobile: 'grooming',
+  service_vehicle: 'workshop',
 };
 
 /**

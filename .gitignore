@@ -163,3 +163,4 @@ playwright-report
 *.tsbuildinfo
 .vite
 .tmp/
+tests/tmp/

@@ -11,6 +11,9 @@ import { SAVE_VERSION } from '../state';
  *  3 – Phase 03 (0.3.0-alpha): ticket pricing and bounded finance history.
  *      Existing resorts keep every level, money and statistic; the price
  *      starts at the reference price (factor 1) and the history starts empty.
+ *  4 – Phase 04 (0.4.0-alpha): construction projects, new facilities and
+ *      vehicles (all start unbuilt, levels are filled in by normalizeState),
+ *      milestones. Milestones the resort already met are recorded silently.
  */
 type RawState = Record<string, unknown>;
 
@@ -39,6 +42,12 @@ export const MIGRATIONS: Record<number, (raw: RawState) => RawState> = {
     pricing: { ticketFactor: 1 },
     history: null, // normalizeState() creates an empty history
     version: 3,
+  }),
+  3: (raw) => ({
+    ...raw,
+    construction: { projects: [] },
+    milestones: null, // normalizeState() records the milestones already met
+    version: 4,
   }),
 };
 

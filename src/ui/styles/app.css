@@ -1696,7 +1696,8 @@ h3 {
   border: 1px solid rgba(214, 174, 91, 0.55);
   color: var(--c-snow);
   font-size: 13px;
-  z-index: 6;
+  /* above the title screen (10): the update can be installed before continuing */
+  z-index: 12;
   white-space: nowrap;
   max-width: calc(100% - 16px);
 }
