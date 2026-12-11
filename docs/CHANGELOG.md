@@ -46,7 +46,8 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwi
   - Migration 4 → 5 legt den Management-Block mit neutralen Standardwerten an.
   - Ein Spielstand ohne Management rechnet bitgleich wie 0.4.0 (Vergleich aller Offline-Szenarien).
 - **Offline-Bericht:** bei Autopilot-Investitionen heisst die Netto-Zeile «Betriebsergebnis».
-- `npm test`: Die beiden Zeittests (Offline-Berechnung, Autopilot) laufen nach den übrigen Tests in einem eigenen Durchlauf, eine Datei nach der anderen. Der Phase-01-Test «computes 24 hours quickly» ist dafür unverändert nach `offline-timing.test.ts` umgezogen. Die Grenzwerte bleiben 500 ms.
+- `npm test`: Die Dateien mit den Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) laufen nach den übrigen Tests in einem eigenen Durchlauf, eine Datei nach der anderen. Testcode und Grenzwerte (500 ms) sind unverändert.
+- Simulation: Der unveränderliche Teil des Managements (Modifikatoren, Wartungsbonus) wird nur noch einmal je Abschnitt zwischen zwei Ereignissen berechnet statt jede simulierte Sekunde zweimal. Ergebnisse byte-identisch; Offline-Berechnung mit Autopilot rund 15 % schneller.
 - `npm run bench:offline` misst zusätzlich fünf Autopilot-Szenarien und hat eine eigene Zeitgrenze für die Messläufe.
 - Strategien nach der Langzeitsimulation korrigiert: Regel für ungenutztes Kapital (bis 20-fache Amortisationsdauer), «Nettogewinn» mit 120 Std. Amortisation, «Zufriedenheit» mit höchstens 5 Prozentpunkten Rückgang pro Schritt (Details in `docs/AUTOPILOT.md`).
 - Angeheftete Reiterleisten in den Menüs haben einen deckenden Hintergrund.

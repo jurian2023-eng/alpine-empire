@@ -12,16 +12,17 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 
 | Prüfung | Befehl | Ergebnis |
 |---|---|---|
-| TypeScript (strict) + Production-Build | `npm run build` | ✅ 0 Fehler, `version.json` = `0.5.0-alpha-595f357e37` |
-| Unit-Tests | `npm test` | ✅ **265 bestanden** (29 Dateien), 5 bewusst übersprungen: Benchmarks (`BENCH`), Szenario-Export (`DUMP_FILE`), Langzeitmatrix (`LONGTERM_REPORT`, 2 Tests). Davon 2 Zeittests im isolierten zweiten Durchlauf |
+| TypeScript (strict) + Production-Build | `npm run build` | ✅ 0 Fehler, `version.json` = `0.5.0-alpha-28147dd1b1` |
+| Unit-Tests | `npm test` | ✅ **265 bestanden** (28 Dateien), 5 bewusst übersprungen: Benchmarks (`BENCH`), Szenario-Export (`DUMP_FILE`), Langzeitmatrix (`LONGTERM_REPORT`, 2 Tests). Davon die Dateien mit den 2 Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) im isolierten zweiten Durchlauf |
 | Balancing (erste 10 Std.) | `npm run balance` | ✅ 8 / 8, unverändert gegenüber 0.4.0 |
 | Langzeit 60 Tage, manuell gegen Autopilot | `LONGTERM_REPORT=1 npx vitest run tests/unit/longterm-autopilot.test.ts …` | ✅ 6 / 6 in 506 s, Tabellen in `docs/BALANCING.md` Abschnitt 6 |
 | Bitgleichheit ohne Management | `DUMP_FILE` (0.4.0 gegen 0.5.0) | ✅ identisch (alle Szenarien, 10 Min. bis 30 Std.) |
+| Bitgleichheit der Optimierung `0e90068` mit Management | 27 Szenarien (Autopilot: 3 Ausbaustände × CEO 1/3 × 4 Strategien; Wartungspläne mit abweichendem Zustand), je 30 Std. offline + 3 Std. online, vorher gegen nachher | ✅ byte-identisch |
 | Migration 0.2.1 / 0.3.0 / 0.4.0 → v5 | `migration-021/030/040.test.ts`, E2E | ✅ mit echten Live-Spielständen |
 | Offline-Benchmark inkl. Autopilot | `npm run bench:offline` | ✅ Tabellen in P5.4 |
 | Browser-Tests Chromium (desktop, iphone, ipad) | `npm run test:e2e` | ✅ CHROMIUM2 |
 | Browser-Tests WebKit/Firefox | `PW_EXTRA=1 … --workers 1` | ✅ EXTRA2 |
-| Echte Update-Pfade mit Service Worker | Skripte, siehe P5.6 | ✅ 4 / 4 (0.4.0 → 0.5.0 und 0.3.0 → 0.4.0, je Chromium und WebKit) |
+| Echte Update-Pfade mit Service Worker | Skripte, siehe P5.6 | ✅ 6 / 6 (0.4.0 → 0.5.0 auf zwei Builds und 0.3.0 → 0.4.0, je Chromium und WebKit) |
 | GitHub-CI | Push | CIRESULT |
 
 ## P5.2 Neue Unit-Tests
@@ -33,7 +34,6 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 | `migration-040.test.ts` | 5 | echte 0.4.0-Spielstände (lokal und Export) → v5, neutrales Management, keine neuen Kosten |
 | `longterm-autopilot.test.ts` | 4 (+2 Bericht) | 14 Tage täglich: Autopilot innerhalb von 90–150 % des manuellen Netto, Wert höchstens doppelt, CEO nach 1–5 Tagen, nie Verlust |
 | `autopilot-perf.test.ts` | 1 (+1 Benchmark) | 24 Std. offline, Vollausbau, CEO Stufe 3, alle Berechtigungen: Median aus 3 Läufen < 500 ms |
-| `offline-timing.test.ts` | 1 | der unveränderte Phase-01-Zeittest «computes 24 hours quickly» (< 500 ms), siehe P5.5 |
 
 ## P5.3 Neue Browser-Tests (`tests/e2e/phase05.spec.ts`, je Profil)
 
@@ -54,30 +54,39 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
 
 | Szenario | Aktionen | erster (kalt) | Median | min | p90 | max |
 |---|---|---|---|---|---|---|
-| Vollausbau, Manager Stufe 1 | 49 | 444 | 309 | 262 | 350 | 444 |
-| Vollausbau, Manager Stufe 3 | 52 | 340 | 335 | 307 | 344 | 345 |
-| Spätphase, Manager Stufe 1 | 53 | 527 | 382 | 331 | 396 | 527 |
-| Spätphase, Manager Stufe 3 | 83 | 529 | 411 | 327 | 426 | 529 |
-| Spätphase, Stufe 3, Wachstum | 84 | 476 | 415 | 323 | 429 | 476 |
+| Vollausbau, Manager Stufe 1 | 49 | 332 | 264 | 213 | 292 | 332 |
+| Vollausbau, Manager Stufe 3 | 52 | 281 | 280 | 221 | 291 | 296 |
+| Spätphase, Manager Stufe 1 | 53 | 383 | 315 | 251 | 332 | 383 |
+| Spätphase, Manager Stufe 3 | 83 | 447 | 340 | 267 | 365 | 447 |
+| Spätphase, Stufe 3, Wachstum | 84 | 434 | 355 | 323 | 385 | 434 |
+
+Vor der Optimierung `0e90068` (gleicher Container, früherer Lauf) lagen die Mediane bei 309 / 335 / 382 / 411 / 415 ms und die kalten Läufe bis 529 ms. Die Zahl der Aktionen ist gleich geblieben.
 
 **Offline-Berechnung 24 Std. ohne Autopilot** (gleicher Lauf):
 
 | Szenario | erster (kalt) | Median | min | p90 | max |
 |---|---|---|---|---|---|
-| Start | 444 | 231 | 183 | 276 | 444 |
-| Mittelstand mit Projekten, Preis 120 % | 241 | 230 | 190 | 254 | 284 |
-| Spätphase mit Projekten, Preis 80 % | 254 | 239 | 194 | 254 | 264 |
+| Start | 433 | 224 | 178 | 242 | 433 |
+| Mittelstand mit Projekten, Preis 120 % | 222 | 217 | 209 | 222 | 238 |
+| Spätphase mit Projekten, Preis 80 % | 236 | 228 | 177 | 244 | 250 |
 
-**Vergleich Phase 04 gegen Phase 05** (gleiche Maschine, abwechselnd, frischer Prozess, 24 Std. ab neuem Spiel):
-- Kalter Einzellauf wie im Unit-Test: Phase 04 314–428 ms, Phase 05 418–429 ms (je 4 Läufe).
-- Warme Läufe: Phase 04 160–205 ms, Phase 05 180–235 ms.
-- Phase 05 ist ohne Management also etwas langsamer. Ursache sind die zusätzlichen Prüfungen je Simulationssekunde (Management-Status, Wartung, Weiterbildung, Entscheidungszeitpunkt). Die Ergebnisse sind bitgleich.
-- Unter dem Profiler sind beide gleich schnell (Phase 04: 4,40 s, Phase 05: 4,25 s für 20 Läufe). Der Unterschied liegt also in der Grössenordnung der Messstreuung dieses Containers.
+**Optimierung `0e90068`:** Wirtschaft und Wartung prüften bisher in jeder simulierten Sekunde je einmal den ganzen Management-Zustand (über 60 Werte). Der unveränderliche Teil wird jetzt nur noch einmal je Abschnitt zwischen zwei Ereignissen berechnet (Bauabschluss, Ende einer Weiterbildung, Autopilot-Entscheidung). Jede neue Berechnung beginnt leer, Änderungen des Spielers werden also immer übernommen. Ergebnisse byte-identisch (siehe P5.1).
+
+**Vergleich Phase 04 gegen Phase 05** (gleiche Maschine, abwechselnd, frischer Prozess, 24 Std. ab neuem Spiel, 3 Durchgänge à 8 Läufe, ms):
+
+| Stand | kalter erster Lauf | warmer Median |
+|---|---|---|
+| Phase 04 (`f371665`) | 340–395 | 184–202 |
+| Phase 05 vor `0e90068` | 419–429 | 237–254 |
+| Phase 05 mit `0e90068` | 367–448 | 177–222 |
+
+- Ohne Vitest (reines Node, 20 Läufe) sind Phase 04 und Phase 05 nach der Optimierung gleich schnell: warm je ≈ 170–190 ms.
+- Vollausbau, CEO Stufe 3, Autopilot (Median von 8 Läufen, zwei Durchgänge): vorher 359–369 ms, nachher 287–290 ms.
 
 **Bewertung:**
 - Die Unit-Grenze von 500 ms besteht für den Vollausbau mit Autopilot und für die Berechnung ohne Autopilot.
-- Die Spätphase mit Autopilot liegt im Median bei 382–415 ms; der kalte erste Lauf erreichte 527–529 ms. Das ist in diesem Container über 500 ms; die Grenze des Unit-Tests gilt für den Vollausbau und wurde nicht angehoben.
-- Dieser Container ist langsamer als bei der Phase-04-Messung (dort Median ≈ 215 ms ohne Autopilot).
+- Die Spätphase mit Autopilot liegt im Median bei 315–355 ms; der kalte erste Lauf erreichte bis 447 ms. Die Grenze des Unit-Tests gilt für den Vollausbau und wurde nicht angehoben.
+- Die Messwerte schwanken in diesem Container deutlich (kalte Läufe ±60 ms zwischen Durchgängen).
 - Auf echten Mobilgeräten wurde nichts gemessen.
 - Optimierung der Autopilot-Entscheidung (Phase 05): Zwischenspeicher für Prognosen, bitgleich geprüft an 24 Szenarien; Vollausbau mit CEO Stufe 3 von ≈ 421–496 auf ≈ 334 ms.
 
@@ -87,7 +96,11 @@ Alle Ergebnisse stammen aus echten Läufen. Was nicht ausgeführt wurde, ist gek
   - an den Zeittests `offline.test.ts` «computes 24 hours quickly» (590–623 ms) und `autopilot-perf.test.ts` (970–1'115 ms), die neben den neuen Langzeit- und Autopilot-Simulationen liefen;
   - einmal an Phase-02/03/04-Browser-Tests (`bc3ec87`): Sie erwarteten die Spielstand-Version 4, gespeichert wurde 5. Die Tests prüfen seither die aktuelle Version (`CURRENT_SAVE_VERSION`);
   - einmal am Layout-Test des Management-Menüs auf dem Desktop (`cc87e3c`): zwei Knöpfe «100'000» waren mit den Schriften des CI-Runners abgeschnitten. Behoben in `5932f38` (früherer Umbruch der Auswahlknöpfe).
-- **Massnahme ohne Anheben einer Grenze:** `npm test` führt die beiden Zeittests nach allen anderen Tests in einem eigenen Durchlauf aus, eine Datei nach der anderen. Der Phase-01-Test wurde dafür unverändert nach `offline-timing.test.ts` verschoben. Die Grenzen bleiben 500 ms.
+- **Massnahmen ohne Anheben einer Grenze:**
+  - `npm test` führt die Dateien mit den Zeittests (`offline.test.ts`, `autopilot-perf.test.ts`) nach allen anderen Tests in einem eigenen Durchlauf aus, eine Datei nach der anderen. So misst der Test die Berechnung und nicht die Last der parallel laufenden Langzeit-Simulationen.
+  - Ein Zwischenstand hatte den Phase-01-Test in eine eigene Datei verschoben. Dort fehlte ihm das Aufwärmen durch die vorangehenden Tests derselben Datei; in der CI scheiterte er damit zweimal knapp (517 ms bei `89767ae`, 593 ms bei `5f43f5b`; bei `d7ec85c` und `4bede8b` bestand er). Er steht seit `0e90068` wieder unverändert an seinem Platz in `offline.test.ts`; die Datei ist identisch mit 0.4.0.
+  - Die Optimierung `0e90068` senkt die Rechenzeit mit Management um rund 15 % (P5.4). In der CI lag `autopilot-perf.test.ts` vorher bei 533 ms.
+  - Die Grenzen bleiben 500 ms; der Testcode ist unverändert.
 - Ergebnis: CIRESULT
 
 ## P5.6 Echte Update-Pfade mit Service Worker
@@ -97,13 +110,14 @@ Skripte in `.tmp/` (nicht im Repository). Zwei Stände werden nacheinander unter
 | Pfad | Chromium | WebKit |
 |---|---|---|
 | Live 0.4.0 (`202c3749e7`) → 0.5.0 (`e802aa57e3`) | ✅ 13 / 13 Prüfungen: Hinweis erscheint, Update auf dem Startbildschirm bedienbar, ungelesener Bericht bleibt erhalten, v4 → v5, Management neutral (kein Personal, keine Manager, Plan Standard, Autopilot aus), Stufen, Preis, Verlauf, Bau und Meilensteine erhalten, Geld 193 → 527, alter Cache entfernt, kein zweiter Bericht, keine Doppelgutschrift | ✅ 13 / 13, Geld 185 → 448 |
+| Live 0.4.0 (`202c3749e7`) → finaler 0.5.0-Build (`28147dd1b1`) | ✅ 13 / 13, Geld 193 → 531 | ✅ 13 / 13, Geld 188 → 453 |
 | Gesicherter Live-Stand 0.3.0 → Live 0.4.0 (`202c3749e7`) | ✅ v3 → v4, Geld 192 → 538, alter Cache entfernt, keine Doppelgutschrift. Der Bericht wurde hier noch von 0.3.0 angezeigt (Hinweis vom Titelbild verdeckt, bekannte Einschränkung von 0.3.0) | ✅ Bericht nach dem Update angezeigt, Geld 185 → 447 |
 
-Zwischen 0.5.0-Build `e802aa57e3` und dem finalen Build `595f357e37` änderte sich nur CSS (Reiterleiste, Kopfzeile).
+Zwischen `e802aa57e3` und dem finalen Build `28147dd1b1` änderten sich CSS (Reiterleiste, Kopfzeile) und die Optimierung `0e90068` (byte-identische Ergebnisse). Der Update-Pfad 0.4.0 → 0.5.0 wurde auf dem finalen Build wiederholt.
 
 ## P5.7 Visuelle Prüfung
 
-13 Bilder in `docs/screenshots/phase-05/` (Build `595f357e37`, Chromium mit SwiftShader):
+13 Bilder in `docs/screenshots/phase-05/` (Build `595f357e37`, Chromium mit SwiftShader; der finale Build unterscheidet sich davon nur in der Simulationsberechnung mit gleichen Ergebnissen, nicht in der Darstellung):
 
 | Bild | Inhalt |
 |---|---|
@@ -132,7 +146,7 @@ Zwischen 0.5.0-Build `e802aa57e3` und dem finalen Build `595f357e37` änderte si
 - Playwright-WebKit unter Linux ist nicht gleichbedeutend mit iOS-Safari.
 - Firefox hat im Container kein WebGL 2 und keinen Service Worker; die betroffenen Tests werden dort übersprungen.
 - Die Langzeitmatrix (8,5 Min.) läuft nicht in der CI, sondern nur mit `LONGTERM_REPORT=1`. Die CI prüft die 14-Tage-Variante.
-- Spätphase mit Autopilot: kalter Lauf bis 529 ms im Container (P5.4).
+- Spätphase mit Autopilot: kalter Lauf bis 447 ms im Container (P5.4); Mobilgeräte sind langsamer und wurden nicht gemessen.
 
 # Phase 04 (0.4.0-alpha)
 

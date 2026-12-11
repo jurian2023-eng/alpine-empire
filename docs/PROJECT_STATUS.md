@@ -33,7 +33,7 @@ Legende:
 | Finanzsicherheit | nichts Sinnvolles → nichts kaufen; nie das ganze Geld | ✅ | Unit «stops buying when nothing pays off», Anteil ≤ 75 % |
 | Finanzsicherheit | manuelle Entscheidungen haben Vorrang | ✅ | manueller Preis und Wartungsplan bleiben 24 Std. unangetastet (Unit) |
 | Offline-Autopilot | nur mit Erlaubnis, 24-Std.-Grenze, chronologisch, deterministisch, keine Doppelausführung | ✅ | Unit «decides only with money earned up to the decision», «two short absences … as one long», «a reload does not repeat a decision»; E2E «offline without the offline permission» |
-| Offline-Autopilot | performant | ✅ / ⚠️ | Unit-Grenze 500 ms besteht (Vollausbau, CEO Stufe 3). Spätphase im Container: Median 382–415 ms, kalter Lauf bis 529 ms (siehe Testbericht P5.4) |
+| Offline-Autopilot | performant | ✅ / ⚠️ | Unit-Grenze 500 ms besteht (Vollausbau, CEO Stufe 3). Spätphase im Container: Median 315–355 ms, kalter Lauf bis 447 ms (siehe Testbericht P5.4) |
 | CEO-Bericht | Dauer, Brutto, Betriebskosten, Investitionen, Saldo, Personal, Projekte, Ausbauten, Gäste/Ruf, Gründe; Betrieb getrennt von Investitionen | ✅ | E2E «the CEO report separates operating result and investments» |
 | CEO-Bericht | begrenztes Protokoll im Spiel | ✅ | 40 Einträge, Reiter «Berichte» |
 | Wartung | einfach, keine drastischen Ausfälle, technischer Leiter verbessert sie, keine Doppelzählung | ✅ | Unit; `docs/STAFF_MANAGEMENT.md` |
@@ -197,7 +197,7 @@ Legende:
 - **Echte Hardware:** Nur 0.2.1-alpha wurde auf einem iPhone 12 (iOS 18.7.8) grundsätzlich bestätigt. 0.3.0, 0.4.0 und 0.5.0 sind auf keinem echten Gerät geprüft; iPad, Mac und Android ebenfalls nicht.
 - **Langzeitmotivation:** Der Vollausbau dauert 13–17 Tage. Danach gibt es weiterhin keine Verwendung für das Geld; Personal und Manager ändern daran wenig (`docs/BALANCING.md`, Abschnitt 6.4).
 - **Autopilot und Vollausbau:** Der Autopilot baut 134–140 von 156 Stufen. Den Rest lehnt er ab, weil er sich nicht rechnet; wer den Vollausbau will, kauft selbst.
-- **Rechenzeit Offline-Autopilot:** In der Spätphase mit allen Managern bis 529 ms im kalten Lauf (Container); die Unit-Grenze von 500 ms gilt für den Vollausbau und besteht. Auf echten Geräten nicht gemessen.
+- **Rechenzeit Offline-Autopilot:** In der Spätphase mit allen Managern bis 447 ms im kalten Lauf (Container); die Unit-Grenze von 500 ms gilt für den Vollausbau und besteht. Mobilgeräte sind langsamer und wurden nicht gemessen.
 - **Bildraten auf Mobilgeräten** sind unbekannt. Im Container rendert SwiftShader in Software; diese Werte sind nicht aussagekräftig.
 - **Kein geometrisches LOD.** Die Last wird über Zusammenführen, Instancing, Qualitätsstufen und dynamische Auflösung begrenzt.
 - **Firefox** (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht; 3D-Tests werden übersprungen.
