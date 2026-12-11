@@ -38,7 +38,7 @@ Dieses Dokument ermöglicht die nahtlose Fortsetzung in einer neuen Claude-Sitzu
 | Zusammenführen statischer Modelle (Vertex-Farben) | `src/render/merge.ts`, `materials.ts` (`vertexColorMat`) |
 | Personal, Abteilungen, Manager, Weiterbildung, Wartung (Phase 05) | `src/game/config/staff.ts`, `src/game/management.ts`, Texte `managementText.ts` |
 | Alpine Autopilot, CEO-Bericht | `src/game/autopilot.ts` (Konfiguration `AUTOPILOT` in `config/staff.ts`) |
-| Menü «Management» | `src/ui/panels/ManagementPanel.tsx`; CEO-Bericht in `src/ui/components/Screens.tsx` |
+| Menü «Betrieb» (Management) | `src/ui/panels/ManagementPanel.tsx`; CEO-Bericht in `src/ui/components/Screens.tsx` |
 | Sichtbares Personal in 3D | `src/render/staff.ts` (`StaffCrowd`, Instancing) |
 | Wirtschaftsformeln | `src/game/economy.ts` (Cache der stufenabhängigen Werte: `levelStatics()`) |
 | Zeitschritt / Offline | `src/game/simulation.ts`, `src/game/offline.ts` |

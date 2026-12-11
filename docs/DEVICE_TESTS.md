@@ -49,8 +49,8 @@ Durchgeführt von der Projektleitung über die öffentliche Adresse https://juri
 7. **2D-Ansicht im Hochformat:** Karte seitlich verschiebbar, Hotel-Bauplatz erreichbar.
 
 ### Empfohlene Prüfpunkte für 0.5.0-alpha auf dem iPhone 12 (nach Freigabe und Veröffentlichung)
-1. **Update von 0.4.0:** Kontostand, Stufen, laufende Bauprojekte und ein ungelesener Offline-Bericht bleiben erhalten. Im Menü «Management» ist nichts eingestellt; der Autopilot ist aus.
-2. **Menü «Management»:** sechs Bereiche lesbar und per Daumen erreichbar; keine abgeschnittenen Zahlen in den Kacheln (Hoch- und Querformat).
+1. **Update von 0.4.0:** Kontostand, Stufen, laufende Bauprojekte und ein ungelesener Offline-Bericht bleiben erhalten. Im Menü «Betrieb» (Management) ist nichts eingestellt; der Autopilot ist aus.
+2. **Menü «Betrieb» (Management):** sechs Bereiche lesbar und per Daumen erreichbar; keine abgeschnittenen Zahlen in den Kacheln (Hoch- und Querformat).
 3. **Personal einstellen und entlassen**, einen Manager einstellen, eine Weiterbildung starten.
 4. **Autopilot:** CEO einstellen, eine Berechtigung einschalten, Autopilot einschalten. Nach 30 Min. stehen Entscheidungen im Protokoll.
 5. **Offline mit Autopilot:** «auch offline entscheiden» einschalten, App mehrere Stunden schliessen. Danach erscheint der CEO-Bericht mit Betriebsergebnis, Investitionen und Gründen.

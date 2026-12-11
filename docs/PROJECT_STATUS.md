@@ -1,8 +1,8 @@
 # Projektstatus – ALPINE EMPIRE
 
-**Stand:** 2026-12-11 · **Version:** 0.4.0-alpha (Branch `claude/alpine-empire-phase-04`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 04 erreicht. Phase 05 startet erst nach ausdrücklicher Freigabe.
+**Stand:** 2026-12-11 · **Version:** 0.5.0-alpha (Branch `claude/alpine-empire-phase-05`, **nicht veröffentlicht**) · **Kontrollpunkt:** PHASE 05 erreicht. Phase 06 startet erst nach ausdrücklicher Freigabe.
 
-**Live (unverändert):** 0.3.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (`version.json` = `0.3.0-alpha-0e583e2f5b`, Deploy-Lauf 48730189306 vom 2026-12-11).
+**Live:** 0.4.0-alpha unter https://jurian2023-eng.github.io/alpine-empire/ (Phase 04.1: Merge `f3716656`, Deploy-Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7`).
 
 Legende:
 - ✅ implementiert und automatisiert getestet
@@ -10,6 +10,53 @@ Legende:
 - ⚠️ implementiert, aber nicht auf echter Hardware nachgewiesen
 - ◐ teilweise umgesetzt (Begründung in der Zeile)
 - 🔜 geplant
+
+## Phase 05 – Personal, Management & Alpine Autopilot
+
+| Bereich | Anforderung | Status | Nachweis |
+|---|---|---|---|
+| Release 0.4.0 | PR #5 prüfen, sichern, mergen, veröffentlichen, live prüfen | ✅ | Abschnitt «Phase 04.1» unten und im Testbericht |
+| Grundsatz | läuft von selbst; keine Pflichtaufgaben, kein Dauerklicken, keine Strafe für Abwesenheit, keine bezahlte KI | ✅ | Grundbesetzung immer aktiv; Wartung mit Untergrenze 0,90; Autopilot regelbasiert (`docs/AUTOPILOT.md`) |
+| Personal | 12 Gruppen mit Anzahl, Lohn, Qualifikation, Leistung, Abteilung, Nutzen | ✅ | `config/staff.ts`, Unit `management.test.ts`, E2E «hiring and dismissing extra staff» |
+| Personal | aggregiert, keine Einzelagenten, keine Schichtplanung, keine Doppelkosten | ✅ | Grundbesetzung in den bisherigen Kosten; nur Zusätzliches kostet. Bitgleich mit 0.4.0 ohne Management (DUMP-Vergleich, `migration-040.test.ts`) |
+| Personal | Zusatzpersonal mit belegbarem Nutzen | ✅ | Prognose «+1 Person» je Karte; abnehmender Nutzen (Unit) |
+| Abteilungen | 8 Abteilungen | ✅ | Reiter «Abteilungen» |
+| Manager | 8 Abteilungsleitungen + CEO mit Kosten, Lohn, Stufen, Bedingungen, Wirkungen, Befugnissen | ✅ | `docs/STAFF_MANAGEMENT.md`; E2E «a manager is hired once its condition is met» |
+| Manager | Effekte begrenzt, multiplizieren sich nicht hoch | ✅ | 17 Kanäle, erst summiert, dann gedeckelt (Unit) |
+| Weiterbildung | technisch, Management, Sicherheit, Effizienz; Geld + Zeit; läuft automatisch und offline | ✅ | 8 Programme × 3 Stufen + Manager-Seminare (Unit, E2E) |
+| Autopilot | regelbasiert, im Menü schaltbar, nur über Manager und Berechtigungen | ✅ | `autopilot.test.ts` (26 Tests) |
+| Autopilot | Strategien Wachstum, Nettogewinn, Zufriedenheit, Ausgewogen | ✅ | Unit «each strategy reaches its own goal better than the others» |
+| Autopilot | nutzt vorhandene Prognosen, keine zweite Wirtschaft | ✅ | `estimateAt`/`steadyFor`, Aktionen über `purchaseUpgrade`/`hireStaff`/`startTraining` |
+| Berechtigungen | 9 Berechtigungen; Investitionen standardmässig aus; Grundbetrieb läuft immer; nie umgangen, online wie offline | ✅ | Unit «never uses a permission that is switched off – online or offline», «buys nothing without permissions» |
+| Finanzsicherheit | Reserve, Mindestguthaben, Höchstbetrag, Tageslimit; laufende Kosten und geplante Projekte | ✅ | Unit «never spends the reserve …», «buys nothing when the money is below the reserve» |
+| Finanzsicherheit | keine Doppelkäufe, keine Schleifen, begrenzte Entscheidungsfrequenz | ✅ | Unit «never orders the same project twice …», Entscheidungen alle 30/20/15 Min. |
+| Finanzsicherheit | nichts Sinnvolles → nichts kaufen; nie das ganze Geld | ✅ | Unit «stops buying when nothing pays off», Anteil ≤ 75 % |
+| Finanzsicherheit | manuelle Entscheidungen haben Vorrang | ✅ | manueller Preis und Wartungsplan bleiben 24 Std. unangetastet (Unit) |
+| Offline-Autopilot | nur mit Erlaubnis, 24-Std.-Grenze, chronologisch, deterministisch, keine Doppelausführung | ✅ | Unit «decides only with money earned up to the decision», «two short absences … as one long», «a reload does not repeat a decision»; E2E «offline without the offline permission» |
+| Offline-Autopilot | performant | ✅ / ⚠️ | Unit-Grenze 500 ms besteht (Vollausbau, CEO Stufe 3). Spätphase im Container: Median 382–415 ms, kalter Lauf bis 529 ms (siehe Testbericht P5.4) |
+| CEO-Bericht | Dauer, Brutto, Betriebskosten, Investitionen, Saldo, Personal, Projekte, Ausbauten, Gäste/Ruf, Gründe; Betrieb getrennt von Investitionen | ✅ | E2E «the CEO report separates operating result and investments» |
+| CEO-Bericht | begrenztes Protokoll im Spiel | ✅ | 40 Einträge, Reiter «Berichte» |
+| Wartung | einfach, keine drastischen Ausfälle, technischer Leiter verbessert sie, keine Doppelzählung | ✅ | Unit; `docs/STAFF_MANAGEMENT.md` |
+| 3D | sichtbares Personal, effizient | ☑️ | 2 Draw Calls (Instancing); Screenshots `phase-05`. 2D-Ansicht ohne Figuren |
+| UI | Personalübersicht, Abteilungen, Manager, Weiterbildungen, Autopilot, Geschäftsberichte; smartphonetauglich | ✅ | Menü «Betrieb»; E2E «six navigation tabs and all management sections fit without clipping» (iPhone, iPad, Desktop) |
+| Langzeit | manuell, ausgewogen, Wachstum, Gewinn; Besuche alle 8 Std., täglich, selten; 1 bis 60 Tage; dominante Strategien; Manager-Kombinationen; Geld nach Vollausbau | ✅ | `docs/BALANCING.md` Abschnitt 6; Unit `longterm-autopilot.test.ts` |
+| Spielstände | 0.2.1, 0.3.0, 0.4.0 → v5; keine neuen Kosten; Autopilot aus | ✅ | `migration-021/030/040.test.ts`, E2E; echter Update-Pfad 0.4.0 → 0.5.0 (Testbericht P5.6) |
+| Tests | Chromium, WebKit, Firefox, Produktions-Build, GitHub-CI | ✅ | `docs/TEST_REPORT.md` |
+| Geräte | echte Geräte | ⚠️ | nicht geprüft; eigener Abnahmepunkt des Auftraggebers |
+| Git | eigener Branch, PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR offen, nicht gemergt |
+
+## Phase 04.1 – Veröffentlichung 0.4.0-alpha
+
+| Schritt | Status |
+|---|---|
+| PR #5 und CI geprüft (Commit `1dee3e3`, CI grün) | ✅ |
+| Sicherung des Live-Stands 0.3.0 (Archiv, byte-identisch mit Neubau von `ae83f5e`) | ✅ |
+| Merge nach `main` | ✅ `f3716656` |
+| Deploy-Workflow | ✅ Lauf 48780872279, `version.json` = `0.4.0-alpha-202c3749e7` |
+| Live-Tests Chromium | ✅ 123 bestanden, 6 übersprungen |
+| Live-Tests WebKit/Firefox | ✅ 118 bestanden, 11 übersprungen |
+| Echter Update-Pfad 0.3.0 → 0.4.0 (Live-Dateien) | ✅ Chromium und WebKit (Testbericht P5.6) |
+| Bekannte Einschränkung dokumentiert | ✅ Offline-Bericht kann beim ersten Update von 0.3.0 fehlen; keine Einnahme geht verloren oder wird doppelt gutgeschrieben |
 
 ## Phase 04 – Infrastruktur, Bauen & Resort-Ausbau
 
@@ -44,7 +91,7 @@ Legende:
 | QA | Regression Chromium, WebKit, Firefox | ✅ | `docs/TEST_REPORT.md` |
 | QA | echte Geräte | ⚠️ | 0.4.0 nicht auf echter Hardware geprüft |
 | Screenshots | Dorf, Sesselbahn + Gondel, rote + schwarze Piste, Hotel + Restaurant, Fahrzeughalle, Baustelle, ausgebautes Gebiet, iPhone hoch, iPad quer, Bau-UI | ✅ | `docs/screenshots/phase-04/` (18 Bilder) |
-| Git | PR nach `main`, kein Merge, keine Veröffentlichung | ✅ | PR #5 offen, nicht gemergt; CI grün |
+| Git | PR nach `main`, kein Merge vor Freigabe | ✅ | PR #5 nach Freigabe in Phase 04.1 gemergt und veröffentlicht |
 
 ## Phase 03.1 – Veröffentlichung 0.3.0-alpha
 
@@ -147,8 +194,10 @@ Legende:
 | Visuelle QA | Vorher-/Nachher-Screenshots, Collage | ✅ | `docs/screenshots/phase-02/` |
 
 ## Bekannte Einschränkungen
-- **Echte Hardware:** Nur 0.2.1-alpha wurde auf einem iPhone 12 (iOS 18.7.8) grundsätzlich bestätigt. 0.3.0 und 0.4.0 sind auf keinem echten Gerät geprüft; iPad, Mac und Android ebenfalls nicht.
-- **Langzeitmotivation:** Der Vollausbau dauert 13–17 Tage. Danach gibt es keine Verwendung für das Geld (siehe `docs/BALANCING.md`).
+- **Echte Hardware:** Nur 0.2.1-alpha wurde auf einem iPhone 12 (iOS 18.7.8) grundsätzlich bestätigt. 0.3.0, 0.4.0 und 0.5.0 sind auf keinem echten Gerät geprüft; iPad, Mac und Android ebenfalls nicht.
+- **Langzeitmotivation:** Der Vollausbau dauert 13–17 Tage. Danach gibt es weiterhin keine Verwendung für das Geld; Personal und Manager ändern daran wenig (`docs/BALANCING.md`, Abschnitt 6.4).
+- **Autopilot und Vollausbau:** Der Autopilot baut 134–140 von 156 Stufen. Den Rest lehnt er ab, weil er sich nicht rechnet; wer den Vollausbau will, kauft selbst.
+- **Rechenzeit Offline-Autopilot:** In der Spätphase mit allen Managern bis 529 ms im kalten Lauf (Container); die Unit-Grenze von 500 ms gilt für den Vollausbau und besteht. Auf echten Geräten nicht gemessen.
 - **Bildraten auf Mobilgeräten** sind unbekannt. Im Container rendert SwiftShader in Software; diese Werte sind nicht aussagekräftig.
 - **Kein geometrisches LOD.** Die Last wird über Zusammenführen, Instancing, Qualitätsstufen und dynamische Auflösung begrenzt.
 - **Firefox** (Linux, headless) hat im Container kein WebGL 2. Dort läuft automatisch die 2D-Ansicht; 3D-Tests werden übersprungen.
@@ -156,5 +205,5 @@ Legende:
 - Das Three.js-Chunk ist ≈ 600 kB gross (≈ 148 kB gzip) und wird erst nach dem Startbildschirm geladen.
 - Kein Sound (Phase 08).
 
-## Bewusst nicht enthalten (Abgrenzung Phase 04)
-Personalverwaltung, Forschung, Wetter, mehrere Regionen, umfangreicher Sound, Grafik-Überarbeitung, Monetarisierung, Multiplayer, Online-Speicher. Die Tageszeit bleibt rein optisch.
+## Bewusst nicht enthalten (Abgrenzung Phase 05)
+Forschung, Wetter, mehrere Regionen, umfangreicher Sound, Grafik-Überarbeitung, Monetarisierung, Multiplayer, Online-Speicher. Die Tageszeit bleibt rein optisch.

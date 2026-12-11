@@ -57,7 +57,7 @@ Die Tageszeit bleibt rein optisch: keine Tageskurve der Nachfrage, weil dafür e
   - offline chronologisch, nur mit eigener Erlaubnis
 - **Berichte:** CEO-Bericht nach der Abwesenheit, begrenztes Protokoll (40 Einträge).
 - **Wartung:** Anlagenzustand mit 3 Plänen; der technische Leiter verbessert ihn. Keine drastischen Ausfälle durch Abwesenheit.
-- **Sichtbares Personal** in 3D (Instancing) und Menü «Management» mit 6 Bereichen.
+- **Sichtbares Personal** in 3D (Instancing) und Menü «Betrieb» (Management) mit 6 Bereichen.
 - **Spielstand v5:** 0.2.1-, 0.3.0- und 0.4.0-Spielstände migriert. Für bestehende Spieler entstehen keine neuen Kosten.
 - **Langzeit:** manuell gegen Autopilot über 60 Tage, Check-in-Rhythmen und Manager-Kombinationen (`docs/BALANCING.md`).
 
