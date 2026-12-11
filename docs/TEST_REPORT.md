@@ -201,6 +201,26 @@ Vor dem Startbildschirm werden `index`, `react` und CSS geladen: 0.3.0 ≈ 111 k
 - Kein geometrisches LOD.
 - Beim echten Update 0.3.0 → 0.4.0 kann der Offline-Bericht dieser Abwesenheit einmalig fehlen, wenn das Update auf dem Startbildschirm angewendet wird (1 von 3 WebKit-Läufen, zeitabhängig). Die Ursache liegt in 0.3.0; die Gutschrift ist in allen Läufen korrekt.
 
+## Phase 04.1 – Veröffentlichung und Live-Prüfung von 0.4.0-alpha (2026-12-11)
+
+| Prüfung | Ergebnis |
+|---|---|
+| PR #5 vor dem Merge | CI grün (Typecheck, 203 Unit-Tests, Build, 123 Browser-Tests); Commit `1dee3e3` wie freigegeben |
+| Sicherung des Live-Stands 0.3.0 | alle Dateien der Live-Seite als Archiv (lokal im Container). Byte-identisch mit einem Neubau von `ae83f5e`. Das Pages-Artefakt liess sich nicht laden (Download-Host gesperrt); ein Git-Tag war nicht möglich (Tag-API gesperrt) |
+| Merge PR #5 → `main` | `f3716656` |
+| Deploy-Workflow | Lauf 48780872279 erfolgreich; live `version.json` = `0.4.0-alpha-202c3749e7`. Die Live-Dateien sind byte-identisch mit dem getesteten Build |
+| `LIVE_URL=… npx playwright test` (Chromium desktop, iphone, ipad) | ✅ 123 bestanden, 6 übersprungen (Phase-02-Tests, die den lokalen Server brauchen), 0 fehlgeschlagen, 8,9 Min. |
+| `PW_EXTRA=1 LIVE_URL=…` (WebKit iPhone/iPad, Firefox) | ✅ 118 bestanden, 11 übersprungen, 0 fehlgeschlagen, 10,5 Min. |
+| Live-Regression im Einzelnen | Migration 0.3 → 0.4 (echte Spielstände), Bauen während der Abwesenheit, Service Worker, Offline-Bericht, Offline-Start mit gekapptem Netz (`live.spec.ts`), Zugriff ohne Anmeldung (frischer Browser-Kontext ohne Cookies und ohne Login: alle Ressourcen laden, das Spiel startet; `live.spec.ts` «loads every resource …») |
+| Echter Update-Pfad 0.3.0 → 0.4.0 | gesicherter Live-Stand 0.3.0 und Live-Stand 0.4.0 nacheinander unter derselben Adresse, echter Service Worker: siehe P5.6 |
+| Testdaten | echte 0.4.0-Spielstände aus der Live-Version → `tests/fixtures/*-0.4.0-alpha.json` |
+
+**Bekannte Einschränkung (dokumentiert in CHANGELOG und Projektstatus):**
+- Wird das Update von 0.3.0 auf dem Startbildschirm angewendet, kann der Offline-Bericht dieser einen Abwesenheit fehlen.
+- Ursache ist Code der Version 0.3.0, der nachträglich nicht änderbar ist.
+- Einnahmen gehen nicht verloren und werden nicht doppelt gutgeschrieben; die Gutschrift hängt am gespeicherten `lastTickAt`.
+- Ab 0.4.0 bleibt ein ungelesener Bericht über ein Update erhalten (geprüft im Pfad 0.4.0 → 0.5.0).
+
 ## Phase 03.1 – Veröffentlichung und Live-Prüfung von 0.3.0-alpha (2026-12-11)
 
 | Prüfung | Ergebnis |

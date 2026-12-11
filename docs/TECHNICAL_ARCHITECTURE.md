@@ -74,6 +74,18 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
   - Ausgegeben werden Kopien, damit Aufrufer den Cache nicht verändern können.
   - Ergebnis: 24 Std. offline im Median ≈ 215 ms statt ≈ 560 ms, mit bitgleichen Ergebnissen (`offline-perf.test.ts`).
 
+### Phase 05 – Personal, Management, Autopilot
+- `management.ts` (rein) verwaltet Zusatzpersonal, Manager, Weiterbildungen und Wartung. Konfiguration nur in `config/staff.ts`.
+  - Alle Effekte laufen über `EconomyModifiers` (17 Kanäle). Sie werden je Kanal summiert und danach begrenzt, damit sie sich nicht vervielfachen.
+  - Ohne Management (kein Zusatzpersonal, keine Manager, keine Weiterbildung, Plan «Standard») liefert `economyModifiers()` `NO_MODIFIERS`. Die Wirtschaft rechnet dann **bitgleich** wie 0.4.0.
+  - Die Modifikatoren werden in einem Ein-Eintrag-Cache gehalten (Schlüssel: Stufen, Personal, Manager, Programme, Plan, Zustand). `probeModifiers()` rechnet hypothetische Varianten ohne Cache.
+- `autopilot.ts` (rein) trifft Entscheidungen über dieselben Aktionen wie der Spieler (`purchaseUpgrade`, `hireStaff`, `startTraining`) und dieselben Prognosen (`estimateAt`, `steadyFor`).
+  - Zeitplan: `nextDecisionAt` und `nextOperationsAt` im Spielstand, feste Raster über `nextSlot()`. Ein Neuladen führt deshalb nichts doppelt aus.
+  - `stepMutable()` teilt jeden Schritt an der nächsten Entscheidung, Fertigstellung und Weiterbildung. Offline läuft der Autopilot deshalb chronologisch und mit genau dem Geld, das zu diesem Zeitpunkt vorhanden war.
+  - Offline entscheidet er nur mit der Berechtigung «auch offline entscheiden» und nur innerhalb der 24-Std.-Grenze. Jenseits davon laufen nur Bau und Weiterbildungen weiter.
+  - Entscheidungs-Zwischenspeicher: Prognosen werden wiederverwendet, solange Ausbau, Personal, Preis und Strategie gleich bleiben. Die Annahmeregel mit dem aktuellen Geld läuft jedes Mal. Ergebnisse bitgleich mit und ohne Zwischenspeicher.
+- Details: `docs/STAFF_MANAGEMENT.md`, `docs/AUTOPILOT.md`.
+
 ## 4. Offline-Fortschritt & Doppel-Gutschrift-Schutz
 
 - Einziger Anker: `state.lastTickAt` (Wanduhr-Zeitstempel bis zu dem simuliert wurde).
@@ -88,7 +100,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 ```jsonc
 {
   "format": "alpine-empire-save",
-  "version": 4,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3, Phase 04: 3 → 4)
+  "version": 5,               // Schema-Version → save/migrations.ts (Phase 02: 1 → 2, Phase 03: 2 → 3, Phase 04: 3 → 4, Phase 05: 4 → 5)
   "appVersion": "0.2.0",
   "savedAt": 1765360000000,
   "sessionId": "s-…",
@@ -103,6 +115,7 @@ Keine Laufzeit-Abhängigkeiten ausser `react`, `react-dom`, `three`, `zustand` (
 - Migrationen: `MIGRATIONS[n]` hebt Rohdaten von Version n auf n+1. **Phase 02:** v1 → v2 ergänzt `chairlift = 0` und `blue_piste = 0`. Ein Phase-01-Spielstand lädt mit allen Werten; beim nächsten Speichern wird er als v2 geschrieben, der v1-Stand bleibt als Backup (Unit-Test mit echtem Phase-01-Envelope, E2E-Test).
 - **Phase 03:** v2 → v3 ergänzt `pricing.ticketFactor = 1` und `history = null` (wird leer angelegt). `normalizeState()` klemmt den Preisfaktor und verwirft defekte Verlaufseinträge. Echte 0.2.1-alpha-Spielstände (lokal gespeichert und Export) liegen in `tests/fixtures/` und werden in Unit- und E2E-Tests migriert.
 - **Phase 04:** v3 → v4 ergänzt 21 neue Stufen (0), `construction.projects = []` und `milestones`. Bereits erfüllte Meilensteine werden still eingetragen, damit keine Flut von Meldungen kommt. `normalizeState()` verwirft defekte, doppelte und unmögliche Projekte. Echte 0.3.0-alpha-Spielstände (lokal und Export, aus der Live-Version) liegen in `tests/fixtures/` und werden in `migration-030.test.ts` und E2E geladen.
+- **Phase 05:** v4 → v5 ergänzt `management`. `normalizeState()` legt es neutral an: kein Zusatzpersonal, keine Manager, Wartungsplan «Standard», Zustand 90 %, Autopilot aus, Investitionsberechtigungen aus. Für bestehende Spieler entstehen dadurch keine neuen Kosten. Echte 0.4.0-alpha-Spielstände liegen in `tests/fixtures/` und werden in `migration-040.test.ts` und E2E geladen.
 - **Speicher voll** (`QuotaExceededError`): Zuerst wird das Backup geopfert, damit der aktuelle Stand passt; gelingt auch das nicht, erscheint eine klare Meldung mit Export-Empfehlung, und der Fehler wird protokolliert. Nach dem ersten erfolgreichen Speichern wird `navigator.storage.persist()` angefragt (Schutz vor automatischer Löschung, sofern der Browser zustimmt).
 
 ## 6. Rendering (Phase 02 – «Alpine World»)
@@ -162,8 +175,9 @@ src/
   app/        gameController.ts, store.ts, settings.ts, pwa.ts, diagnostics.ts
   game/       types.ts, state.ts, economy.ts, simulation.ts, offline.ts,
               upgrades.ts, facilities.ts, format.ts, analysis.ts, history.ts,
-              progression.ts, operations.ts,
-              config/{balance,upgrades,guests,progression}.ts,
+              progression.ts, operations.ts, construction.ts, milestones.ts,
+              management.ts, managementText.ts, autopilot.ts,
+              config/{balance,upgrades,guests,progression,resort,staff}.ts,
               save/{saveSystem,migrations,storage}.ts
   shared/     timeOfDay.ts
   render/     GameRenderer.ts, camera.ts, daylight.ts, heightfield.ts, layout.ts,
@@ -174,10 +188,12 @@ src/
 pwa/          sw.template.js
 tests/
   unit/       economy, simulation, upgrades, facilities, offline, save, format, balance, robustness,
-              guests, analysis, history, progression, migration-021, offline-periods, longterm
-  fixtures/   echte 0.2.1-alpha-Spielstände
-  support/    strategies.ts (Langzeit-Strategien)
-  e2e/        game.spec.ts (Phase-01-Regression), phase02.spec.ts, phase03.spec.ts, live.spec.ts, helpers.ts
+              guests, analysis, history, progression, migration-021/030/040, offline-periods, longterm,
+              construction, phase04, layout, merge, offline-perf, management, autopilot,
+              autopilot-perf, longterm-autopilot
+  fixtures/   echte 0.2.1-, 0.3.0- und 0.4.0-alpha-Spielstände
+  support/    strategies.ts (Langzeit-Strategien), autopilotPlayer.ts (Spieler mit Autopilot)
+  e2e/        game.spec.ts (Phase-01-Regression), phase02–05.spec.ts, live.spec.ts, helpers.ts
 scripts/      serve-dist.mjs, capture-screenshots.mjs, capture-ui-phase03.mjs
 public/       icon.svg, icon-192/512.png, icon-maskable-512.png, apple-touch-icon.png, manifest.webmanifest
 docs/         Projektdokumentation
@@ -188,7 +204,8 @@ docs/         Projektdokumentation
 - Neue Ausbauten/Anlagen: `config/upgrades.ts` (`kind: 'upgrade' | 'facility'`) + Wirkung in `economy.ts` + `PRIMARY` in `ui/metrics.ts` + Anlage in `game/facilities.ts` + Darstellung in `GameRenderer.sync()` und `FallbackView.tsx`.
 - Neue Lifte (z. B. Gondelbahn): `LiftRig` implementieren (Carrier-Geometrie, Stationen) und in `layout.ts` eine Trasse ergänzen; `RESORT_ZONES`/`FUTURE_CORRIDORS` markieren künftige Erschliessungsgebiete und Verbindungen zwischen den Bergen.
 - Neue Anlagen ab Phase 04: datengetrieben in `config/resort.ts` (siehe `docs/HANDOVER.md`, «Typische Erweiterung»). Stufenabhängige Wirtschaftswerte gehören in `levelStatics()`.
-- Personal (Phase 05): `EconomyModifiers` und die getrennten Kostenposten «Personal» und «Fuhrpark».
+- Personal (Phase 05): neue Gruppe, neuer Manager oder neues Programm in `config/staff.ts`; neuer Effekt nur als Kanal in `EconomyModifiers` mit Obergrenze.
+- Autopilot: neue Strategie in `AUTOPILOT.strategies`; neue Entscheidungsart als Kandidat in `autopilot.ts` mit eigener Berechtigung.
 - Neue Systeme erweitern `GameState` → Save-Version erhöhen, Migration ergänzen, `normalizeState()` erweitern.
 
 ## 11. Browser-Kompatibilität (Ziel: iOS/iPadOS 18)

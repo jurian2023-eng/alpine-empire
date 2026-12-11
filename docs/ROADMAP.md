@@ -7,8 +7,8 @@ Orientierung gemäss Master Development Order V1.0. Anpassungen werden begründe
 | 01 | Foundation und spielbarer Vertical Slice | ✅ abgeschlossen |
 | 02 | Alpine World und lebendige 3D-Spielwelt | ✅ abgeschlossen (0.2.1-alpha) |
 | 03 | Wirtschaft und Besuchersimulation | ✅ abgeschlossen, **live als 0.3.0-alpha** (Phase 03.1) |
-| 04 | Infrastruktur, Fahrzeuge und Gebäude | ✅ umgesetzt (0.4.0-alpha, Kontrollpunkt, nicht veröffentlicht) |
-| 05 | Personal und Automatisierung | geplant |
+| 04 | Infrastruktur, Fahrzeuge und Gebäude | ✅ abgeschlossen, **live als 0.4.0-alpha** (Phase 04.1) |
+| 05 | Personal und Automatisierung | ✅ umgesetzt (0.5.0-alpha, Kontrollpunkt, **nicht veröffentlicht**) |
 | 06 | Dynamisches Wetter und Umwelt | geplant |
 | 07 | Expansion und Langzeitprogression | geplant |
 | 08 | Premium Graphics, Sound und Polish | geplant |
@@ -47,7 +47,27 @@ Die Tageszeit bleibt rein optisch: keine Tageskurve der Nachfrage, weil dafür e
   - Draw Calls im Vollausbau 932 → 369 durch das Zusammenführen statischer Modelle.
   - Offline-Berechnung für 24 Std. im Median ≈ 215 ms statt ≈ 560 ms, mit bitgleichen Ergebnissen.
 
-## Empfehlungen für Phase 05 und später
+## Phase 05 – Ergebnis
+- **Personal:** 12 Gruppen in 8 Abteilungen. Grundbesetzung ist in den Betriebskosten enthalten; Zusatzpersonal hat einen messbaren, abnehmenden Nutzen.
+- **Manager:** 8 Abteilungsleitungen plus CEO, je 3 Stufen, mit Freischaltbedingungen und begrenzten Effekten über `EconomyModifiers`.
+- **Weiterbildungen:** 8 Programme mit je 3 Stufen (Technik, Management, Sicherheit, Effizienz) plus Manager-Seminare. Sie kosten Geld und Zeit und laufen offline weiter.
+- **Alpine Autopilot:**
+  - regelbasiert, mit 4 Strategien und 9 Berechtigungen (Investitionen standardmässig aus)
+  - Reserve, Mindestbestand, Einzel- und Tageslimit
+  - offline chronologisch, nur mit eigener Erlaubnis
+- **Berichte:** CEO-Bericht nach der Abwesenheit, begrenztes Protokoll (40 Einträge).
+- **Wartung:** Anlagenzustand mit 3 Plänen; der technische Leiter verbessert ihn. Keine drastischen Ausfälle durch Abwesenheit.
+- **Sichtbares Personal** in 3D (Instancing) und Menü «Management» mit 6 Bereichen.
+- **Spielstand v5:** 0.2.1-, 0.3.0- und 0.4.0-Spielstände migriert. Für bestehende Spieler entstehen keine neuen Kosten.
+- **Langzeit:** manuell gegen Autopilot über 60 Tage, Check-in-Rhythmen und Manager-Kombinationen (`docs/BALANCING.md`).
+
+## Empfehlungen für Phase 06 und später
+- **Geld nach dem Vollausbau:** Personal und Manager geben dem Geld nur begrenzt eine Verwendung. Die eigentliche Lösung bleibt Expansion (Phase 07).
+- **Wetter (Phase 06):** Der Wartungsplan und die Abteilung Pistendienst sind die natürlichen Ansatzpunkte für Schneefall, Lawinengefahr und Beschneiung.
+- **Autopilot-Feinschliff:** zum Beispiel ein Investitionsplan mit Vorschau («nächste 3 Käufe») und ein Strategie-Wechsel nach Tageszeit. Nur nach Rückmeldung echter Spieler.
+- **Echte Gerätemessungen** auf iPhone 12, iPad und Android: FPS, Akku, Offline-Fortschritt, Update-Pfad.
+
+## Frühere Empfehlungen für Phase 05 (umgesetzt bzw. entschieden)
 - **Verwendung für Geld nach dem Vollausbau** bleibt die wichtigste Lücke:
   - Personal und Manager, die über `EconomyModifiers` Kosten senken oder Kapazität erhöhen (Phase 05)
   - Expansion in ein zweites Tal oder Gebiet (Phase 07)

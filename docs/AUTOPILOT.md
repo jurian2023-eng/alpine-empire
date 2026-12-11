@@ -36,7 +36,7 @@ Der Autopilot ist eine **regelbasierte** Geschäftsführung, keine externe KI. E
 | Strategie | Ziel | längste Amortisation | Gewichte |
 |---|---|---|---|
 | Wachstum maximieren | Gäste | 96 Std | +40 CHF je Gast/Std, Bonus für neue Anlagen; Netto darf höchstens 1 % sinken |
-| Nettogewinn maximieren | Netto | 36 Std | nur Netto |
+| Nettogewinn maximieren | Netto | 120 Std | nur Netto |
 | Zufriedenheit maximieren | Zufriedenheit | 120 Std | Zufriedenheit × 1,5 × Brutto; ein Schritt darf höchstens 5 Prozentpunkte Zufriedenheit kosten, nie Verlust |
 | Ausgewogen (Standard) | Mischung | 60 Std | Netto + 10 CHF je Gast/Std + 0,3 × Zufriedenheit × Brutto |
 
@@ -68,8 +68,8 @@ Der Autopilot ist eine **regelbasierte** Geschäftsführung, keine externe KI. E
 5. Ausführung über die normale Aktion. Ins Protokoll kommen Grund und Kennzahl, zum Beispiel «Amortisation in 14 Std.».
 
 **Ungenutztes Kapital:**
-- Liegt das Geld über der Reserve bei mehr als dem 10-Fachen des Preises, darf sich eine Investition entsprechend länger amortisieren, **höchstens 20-mal** so lang wie die Strategiegrenze. Für «Nettogewinn» sind das 30 Tage.
-- Grund: Ohne diese Regel sass der Autopilot in der Langzeitsimulation auf über 300 Mio. CHF und baute weniger aus als ein manueller Spieler. Mit einer Obergrenze von 8 hatte «Nettogewinn» nach 30 Tagen weniger Netto als die anderen Strategien.
+- Liegt das Geld über der Reserve bei mehr als dem 10-Fachen des Preises, darf sich eine Investition entsprechend länger amortisieren, **höchstens 20-mal** so lang wie die Strategiegrenze (Ausgewogen: 50 Tage).
+- Grund: Ohne diese Regel sass der Autopilot in der Langzeitsimulation auf über 300 Mio. CHF und baute weniger aus als ein manueller Spieler. Mit einer Obergrenze von 8 und 36 Std. Amortisation hatte «Nettogewinn» nach 30 Tagen weniger Netto als die anderen Strategien. Deshalb gilt für «Nettogewinn» jetzt 120 Std.: Wer nur auf Gewinn achtet, baut auch Stufen mit langer, aber positiver Rendite.
 - Ohne Kapitalüberschuss gilt die Strategiegrenze unverändert.
 - Unit-Test: «idle capital …».
 

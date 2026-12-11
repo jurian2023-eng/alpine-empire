@@ -126,8 +126,18 @@ Automatisches Speichern alle 10 s, nach jedem Kauf, beim Verlassen/Verstecken de
 
 Stilisiertes Low-Poly-3D, prozedural erzeugt: Berglandschaft mit Fels/Schnee-Färbung, Fichtenwälder, Chalet-Talstation mit warm beleuchteten Fenstern, Schlepplift mit Masten, Seil und umlaufenden Bügeln, Bergstation mit Hütte, Pistenmarkierungen, Gäste mit farbigen Jacken, Pistenraupe, Schneekanonen mit Partikeln, Schneefall, Fahnen, Parkplatz mit Autos, Hintergrund-Gipfelkranz und Himmel. Phase 02: glaubwürdiges Schweizer Bergpanorama (Gletscherhorn, Arvenhorn, Schwarzgrat) mit Graten und Felswänden, Taldorf Arvenalp mit Kirche und Chalets, Zufahrtsstrasse, 4er-Sesselbahn, blaue Piste, Tag-Nacht-Zyklus (rein optisch, Einnahmen laufen weiter). UI-Farben: dunkles Alpenblau, Eisblau, Schneeweiss, dezentes Gold. Eigenes SVG-Icon-Set und Wappen-Logo.
 
-## 10. Langfristige Systeme (🔜)
+## 10. Personal, Management und Autopilot (✅ Phase 05)
 
-Umgesetzt in Phase 04: weitere Sessellifte und Gondel, rote und schwarze Piste, Fahrzeuge, Gebäude, Meilensteine.
+- **Grundgedanke:** Das Skigebiet läuft von selbst weiter. Es gibt keine täglichen Pflichtaufgaben und keine Strafen für Abwesenheit.
+- **Personal:** 12 Gruppen (zum Beispiel Liftpersonal, Pistenpatrouille, Köche, Skilehrer) in 8 Abteilungen. Die Grundbesetzung ist immer da und bereits in den Betriebskosten enthalten. Zusatzpersonal kostet Lohn und bringt einen sichtbaren, abnehmenden Nutzen.
+- **Manager:** 8 Abteilungsleitungen und ein CEO, je 3 Stufen. Jeder Manager verbessert seine Abteilung und darf bestimmte Entscheidungen übernehmen.
+- **Weiterbildungen** verbessern Qualifikation und Leistung und laufen auch offline weiter.
+- **Alpine Autopilot:** Der CEO führt das Skigebiet nach einer Strategie (Wachstum, Nettogewinn, Zufriedenheit, Ausgewogen). Er handelt nur über freigeschaltete Manager und erlaubte Bereiche. Das Budget ist begrenzt durch Reserve, Mindestbestand und Ausgabenlimits.
+- **CEO-Bericht:** Nach einer Abwesenheit fasst er Einnahmen, Betriebskosten, Investitionen, neues Personal und die Gründe jeder Entscheidung zusammen.
+- **Details:** `docs/STAFF_MANAGEMENT.md` und `docs/AUTOPILOT.md`.
 
-Offen: Pendelbahn, Verbindungsbahnen, Freeride, Snowpark, Nachtpisten, Wellness, Personal, Wetter, spielrelevante Tageszeit (optional), Saisonalität, Forschung, Errungenschaften mit Belohnungen, weitere Berge und Regionen, Zusammenschluss von Gebieten. Siehe `docs/ROADMAP.md`.
+## 11. Langfristige Systeme (🔜)
+
+Umgesetzt in Phase 04: weitere Sessellifte und Gondel, rote und schwarze Piste, Fahrzeuge, Gebäude, Meilensteine. Phase 05: Personal, Manager, Autopilot (Abschnitt 10).
+
+Offen: Pendelbahn, Verbindungsbahnen, Freeride, Snowpark, Nachtpisten, Wellness, Wetter, spielrelevante Tageszeit (optional), Saisonalität, Forschung, Errungenschaften mit Belohnungen, weitere Berge und Regionen, Zusammenschluss von Gebieten. Siehe `docs/ROADMAP.md`.
