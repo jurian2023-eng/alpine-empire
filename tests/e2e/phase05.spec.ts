@@ -221,6 +221,9 @@ test.describe('mobile management menu', () => {
       expect(overflow).toBeLessThanOrEqual(1);
       const cut = await page.locator('.mgmt-facts dd, .fin-summary__value, .segmented button').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
       expect(cut).toBe(0);
+      // summary figures stay on at most two lines (no letter-by-letter wrapping)
+      const tall = await page.locator('.mgmt-summary .fin-summary__value').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 2.6 * parseFloat(getComputedStyle(e).fontSize)).length);
+      expect(tall).toBe(0);
     }
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);

@@ -629,12 +629,18 @@ export const AUTOPILOT = {
   /** Strategy thresholds: longest acceptable payback (h) and weights. */
   strategies: {
     growth: { name: 'Wachstum maximieren', maxPaybackHours: 96, visitorWeight: 40, satisfactionWeight: 0, unlockBonus: 400 },
-    profit: { name: 'Nettogewinn maximieren', maxPaybackHours: 36, visitorWeight: 0, satisfactionWeight: 0, unlockBonus: 0 },
-    satisfaction: { name: 'Zufriedenheit maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 3, unlockBonus: 0 },
+    profit: { name: 'Nettogewinn maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 0, unlockBonus: 0 },
+    satisfaction: { name: 'Zufriedenheit maximieren', maxPaybackHours: 120, visitorWeight: 0, satisfactionWeight: 1.5, unlockBonus: 0 },
     balanced: { name: 'Ausgewogen', maxPaybackHours: 60, visitorWeight: 10, satisfactionWeight: 0.3, unlockBonus: 200 },
   } satisfies Record<AutopilotStrategyId, { name: string; maxPaybackHours: number; visitorWeight: number; satisfactionWeight: number; unlockBonus: number }>,
   /** Satisfaction strategy: changes within ± this count as neutral for the guests. */
   satisfactionTolerance: 0.0005,
+  /**
+   * Satisfaction strategy: one step may cost at most this much forecast
+   * satisfaction (a new lift first brings crowds; the next capacity step
+   * more than wins it back) and only when its weighted value is positive.
+   */
+  satisfactionMaxDrop: 0.05,
   /** Satisfaction strategy: the price keeps at least this share of the best long-term profit. */
   satisfactionPriceShare: 0.9,
   /** Candidates per decision checked with the full long-term forecast (after a quick ranking). */
@@ -644,7 +650,7 @@ export const AUTOPILOT = {
    * the reserve is more than `ratio` times the price, the acceptable payback
    * grows with it, up to `maxStretch` times the strategy's limit.
    */
-  idleCapital: { ratio: 10, maxStretch: 8 },
+  idleCapital: { ratio: 10, maxStretch: 20 },
   /** Bounded management log. */
   logSize: 40,
   /** Actions listed in one report at most. */

@@ -653,7 +653,7 @@ function Autopilot() {
         <p className="set-note" data-testid="autopilot-reserve-text">
           Reserve = das Grössere von {ap.reserveHours} Std. Betriebskosten ({formatCHF(budget.costsPerHour)}/Std inkl. bestellter Anlagen) und dem Mindestguthaben. Sie wird nie
           angetastet; jede Investition nutzt höchstens {formatPercent(ap.maxShare)} des Betrags darüber.
-          {ap.enabled && ceo ? <> Nächste Entscheidung in {formatDuration(nextIn)}.</> : null}
+          {ap.enabled && ceo ? <> Nächste Entscheidung in {formatDuration(nextIn).replace(/\.$/, '')}.</> : null}
         </p>
         <Choice label="Reserve (Betriebsstunden)" options={AUTOPILOT.reserveHoursOptions} value={ap.reserveHours as (typeof AUTOPILOT.reserveHoursOptions)[number]} format={(v) => (v === 0 ? 'keine' : `${v} Std`)} onChange={(v) => set({ reserveHours: v })} testId="reserve" />
         <Choice label="Mindestguthaben (CHF)" options={AUTOPILOT.minBalanceOptions} value={ap.minBalance as (typeof AUTOPILOT.minBalanceOptions)[number]} format={chf} onChange={(v) => set({ minBalance: v })} testId="minbalance" />

@@ -2,8 +2,70 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen SemVer (0.x = Entwicklungsphase).
 
+## [0.5.0-alpha] – 2026-12-11 – Phase 05: Personal, Automatisierung & Alpine Autopilot
+**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-05`, PR nach `main` ohne Merge. Live bleibt 0.4.0-alpha bis zur Freigabe.
+
+### Hinzugefügt
+- **Menü «Betrieb»** (6. Reiter der Navigation) mit sechs Bereichen: Personal, Abteilungen, Manager, Schulung, Autopilot, Berichte. Per Touch bedienbar, Hoch- und Querformat, auch in der 2D-Ansicht.
+- **12 Personalgruppen**, aggregiert und ohne Einzelpersonen: Liftpersonal, Seilbahntechniker, Pistenraupenfahrer, Schneemeister, Wartungspersonal, Gastronomie, Hotel, Skilehrer, Verwaltung, Marketing, Rettung, Baupersonal.
+  - Je Gruppe: Grundbesetzung, Zusatzpersonal, Lohn, Qualifikation, Stärke und Wirkung.
+  - Jede Karte zeigt die Prognose für «+1 Person».
+  - Die Grundbesetzung ist schon in den bisherigen Kosten enthalten. Bestehende Spielstände zahlen nichts mehr.
+- **8 Abteilungen** und **9 Manager** (8 Abteilungsleitungen + Geschäftsführer).
+  - Jeder Manager hat Einstellungskosten, Lohn, drei Erfahrungsstufen über Seminare, Freischaltbedingungen, Wirkungen und Befugnisse.
+  - Alle Wirkungen laufen über 17 gedeckelte Wirkungskanäle in `EconomyModifiers`. Sie werden summiert, nie multipliziert.
+- **Weiterbildungen:** 8 Programme × 3 Stufen (technisch, Sicherheit, Effizienz, Service) und Manager-Seminare.
+  - Höchstens 2 laufen gleichzeitig.
+  - Sie laufen offline weiter, nur über Zeitstempel.
+- **Wartung:**
+  - Zustand mit drei Plänen; die Werkstatt hilft nur mit technischem Leiter.
+  - Untergrenze 0,90 für Standard und Intensiv, also keine Ausfälle durch Abwesenheit.
+  - Exakte Exponentialformel, online und offline gleich.
+- **Alpine Autopilot:** regelbasiert, ohne externe KI.
+  - Aktiv nur mit Geschäftsführer; offline nur mit eigener Erlaubnis.
+  - Vier Strategien: Wachstum, Nettogewinn, Zufriedenheit, Ausgewogen.
+  - Neun Erlaubnisse; alle Investitionen sind standardmässig aus.
+  - Reserve, Mindestguthaben, Anteil und Höchstbetrag pro Investition, Tageslimit.
+  - Manuelle Preise und Wartungspläne haben 24 Std. Vorrang.
+  - Chronologisch und deterministisch, auch offline.
+  - Details: `docs/AUTOPILOT.md`.
+- **CEO-Bericht** im Offline-Bericht:
+  - Betriebsergebnis getrennt von den Investitionen, Veränderung des Guthabens.
+  - Vorher/Nachher von Gästen, Ruf, Zufriedenheit, Personal und Managern.
+  - Entscheidungen mit Begründung, abgeschlossene Weiterbildungen.
+  - Protokoll der letzten 40 Entscheidungen im Spiel.
+- **Sichtbares Personal in 3D:** Liftpersonal, Techniker, Service, Skilehrer, Bau- und Rettungspersonal an ihren Anlagen. Zwei InstancedMeshes; die Anzahl ist je Qualitätsstufe begrenzt.
+- Punkt am Reiter «Betrieb», solange der Autopilot aktiv ist.
+- Tests:
+  - Unit: `management.test.ts`, `autopilot.test.ts`, `migration-040.test.ts` (echte 0.4.0-Spielstände aus der Live-Version), `autopilot-perf.test.ts`, `longterm-autopilot.test.ts`.
+  - E2E: `phase05.spec.ts`.
+- Dokumente: `docs/STAFF_MANAGEMENT.md`, `docs/AUTOPILOT.md`.
+
+### Geändert
+- **Spielstand-Version 5:**
+  - Migration 4 → 5 legt den Management-Block mit neutralen Standardwerten an.
+  - Ein Spielstand ohne Management rechnet bitgleich wie 0.4.0 (Vergleich aller Offline-Szenarien).
+- **Offline-Bericht:** bei Autopilot-Investitionen heisst die Netto-Zeile «Betriebsergebnis».
+- `npm test`: Der Zeitgrenzwert-Test des Autopiloten läuft nach den übrigen Tests allein. Der Grenzwert bleibt 500 ms.
+- `npm run bench:offline` misst zusätzlich fünf Autopilot-Szenarien.
+- Optionen zeigen «Phase 05» statt «Phase 03».
+
+### Behoben
+- Doppelter Punkt nach Zeitangaben («24 Std..») im Offline-Bericht und im Autopilot-Menü.
+
+## [0.4.0-alpha] – veröffentlicht am 2026-12-11 (Phase 04.1)
+- PR #5 gemergt (`f3716656`), Deploy-Lauf 48780872279 erfolgreich; live `version.json` = `0.4.0-alpha-202c3749e7`. Die Live-Dateien sind byte-identisch mit dem getesteten Build.
+- Sicherung des vorherigen Live-Stands 0.3.0 als Archiv; byte-identisch mit einem Neubau von `ae83f5e`. Ein Git-Tag war in der Umgebung nicht möglich (Tag-API gesperrt).
+- Live-Prüfung:
+  - Chromium: 123 bestanden, 6 übersprungen, 0 fehlgeschlagen.
+  - WebKit/Firefox: 118 bestanden, 11 übersprungen, 0 fehlgeschlagen.
+  - Details: `docs/TEST_REPORT.md`, Abschnitt «Phase 04.1».
+- **Bekannte Einschränkung:**
+  - Wer direkt von 0.3.0 aktualisiert, sieht einen noch ungelesenen Offline-Bericht unter Umständen nicht, weil beim Update noch der alte Code läuft.
+  - Einnahmen gehen dabei nicht verloren und werden nicht doppelt gutgeschrieben: Die Gutschrift hängt am gespeicherten `lastTickAt`.
+
 ## [0.4.0-alpha] – 2026-12-11 – Phase 04: Infrastruktur, Bauen & Resort-Ausbau
-**Nicht veröffentlicht.** Branch `claude/alpine-empire-phase-04`. Live bleibt 0.3.0-alpha, bis die Projektleitung freigibt.
+Entwickelt in Phase 04, veröffentlicht in Phase 04.1 (siehe oben).
 
 ### Hinzugefügt
 - **Bausystem mit Bauprojekten:**

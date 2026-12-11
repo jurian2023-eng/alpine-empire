@@ -274,9 +274,11 @@ function judge(strategy: AutopilotStrategyId, before: Economy, after: Economy, c
   if (!(effective > 0.5) || !(cost > 0)) return null;
   if (cost / effective > maxPayback) return null;
   if (strategy === 'satisfaction') {
-    // Guest experience weighs heavily; nothing that makes guests less happy
-    // and nothing that makes the resort lose money.
-    if (dSat < -AUTOPILOT.satisfactionTolerance || after.netPerHour <= 0) return null;
+    // Guest experience weighs heavily (in `effective`); a single step may
+    // cost little satisfaction and the resort never loses money. A strict
+    // "never any less" rule got stuck: every new lift first brings crowds,
+    // so the resort stopped growing – and ended with less happy guests.
+    if (dSat < -AUTOPILOT.satisfactionMaxDrop || after.netPerHour <= 0) return null;
     return dSat > AUTOPILOT.satisfactionTolerance
       ? { candidate: c, score: effective / cost, reason: 'satisfaction', value: dSat }
       : { candidate: c, score: effective / cost, reason: 'payback', value: dNet > 0.5 ? cost / dNet : cost / effective };

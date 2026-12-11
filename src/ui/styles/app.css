@@ -2830,6 +2830,10 @@ h3 {
 .mgmt-summary > div {
   min-width: 0;
   padding: 8px 10px;
+  /* label above the value also on narrow phones (the shared rule puts them side by side) */
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
 }
 .mgmt-summary .fin-summary__label {
   white-space: normal;
@@ -2839,7 +2843,6 @@ h3 {
   font-size: clamp(13px, 3.5vw, 15px);
   /* «CHF» may move to its own line in a narrow tile instead of overflowing */
   white-space: normal;
-  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 .mgmt-facts {

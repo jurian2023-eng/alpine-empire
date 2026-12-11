@@ -130,7 +130,7 @@ export function OfflineReportDialog() {
             <h2 id="offline-title" className="modal__title">Willkommen zurück!</h2>
             <p className="report__sub">
               Du warst <strong data-testid="offline-elapsed">{formatDuration(report.elapsedMs / 1000)}</strong> abwesend.
-              {report.capped ? <> Angerechnet wurden maximal {formatDuration(report.creditedSeconds)}.</> : null}
+              {report.capped ? <> Angerechnet wurden maximal {formatDuration(report.creditedSeconds).replace(/\.$/, '')}.</> : null}
             </p>
           </div>
         </div>
